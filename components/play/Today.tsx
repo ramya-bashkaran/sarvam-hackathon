@@ -3,7 +3,7 @@ import type { PlayStatus } from "@/lib/play/types";
 import { Lives } from "./Lives";
 
 /** Today at a glance: reading time against the reader's own goal, streak, XP and lives. */
-export function Today({ status, goal }: { status: PlayStatus; goal: number }) {
+export function Today({ status, goal, due }: { status: PlayStatus; goal: number; due: number }) {
   const minutes = Math.floor(status.secondsToday / 60);
   return (
     <section className="today" aria-label="Today">
@@ -16,7 +16,10 @@ export function Today({ status, goal }: { status: PlayStatus; goal: number }) {
         <div><dt>XP</dt><dd>{status.xp.toLocaleString("en-IN")}{status.xpToday > 0 && <small> +{status.xpToday} today</small>}</dd></div>
         <div><dt>Lives</dt><dd><Lives left={status.lives} /></dd></div>
       </dl>
-      <Link className="button quiet" href="/play">Play a game</Link>
+      <div className="row">
+        <Link className={due ? "button" : "button quiet"} href="/practise">{due ? `Practise ${due} ${due === 1 ? "card" : "cards"}` : "Practise"}</Link>
+        <Link className="button quiet" href="/play">Play a game</Link>
+      </div>
     </section>
   );
 }

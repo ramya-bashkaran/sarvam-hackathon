@@ -14,6 +14,13 @@ begin
   raise exception 'FAILED, was allowed: %', label;
 end $$;
 
+-- Makes a card due, answers it right, and tells how many days until it returns. -1 means never.
+create function pg_temp.next_wait(card uuid) returns integer language plpgsql security definer as $$
+begin
+  update public.reviews set due = private.today() where card_id = card;
+  return coalesce((public.answer_recall(public.create_recall(card, 'en', 'x', '{Right,Wrong}', 0), 0) ->> 'due')::date - private.today(), -1);
+end $$;
+
 -- Asha saves a book.
 set role authenticated;
 select set_config('request.jwt.claim.sub', :asha, false);
@@ -329,12 +336,47 @@ select pg_temp.expect('another reader sees no games or words', (select count(*) 
 select pg_temp.blocked('finishing someone else''s game', format('select public.finish_ladder(%L, ''{cold,cord}'')', current_setting('test.ladder')));
 select set_config('request.jwt.claim.sub', :asha, false);
 
+-- Recall.
+select id as card from public.cards limit 1 \gset
+select set_config('test.card', :'card', false) \g /dev/null
+select pg_temp.expect('a kept card comes back the next day', (select step = 1 and due = (now() at time zone 'Asia/Kolkata')::date + 1 from public.reviews where card_id = :'card'));
+select public.create_recall(:'card', 'en', 'A meeting runs on because nobody asks why it exists.', '{Right,Wrong}', 0, 'Because.') as recall \gset
+select set_config('test.recall', :'recall', false) \g /dev/null
+select pg_temp.blocked('reading the answer to a recall', 'select answer from public.recalls');
+select pg_temp.blocked('reading which card is right', 'select card_id from public.recalls');
+select pg_temp.blocked('marking a recall by hand', 'update public.recalls set correct = true');
+with saved as (update public.recalls set reply = 'x', feedback = 'y' where id = :'recall' returning 1) select pg_temp.expect('no reply before answering', (select count(*) = 0 from saved));
+select pg_temp.expect('a right answer gives 10 XP, and practising early skips no wait', public.answer_recall(:'recall', 0) @> jsonb_build_object('correct', true, 'xp', 10, 'cardId', :'card', 'due', (now() at time zone 'Asia/Kolkata')::date + 1));
+select pg_temp.blocked('answering a recall twice', format('select public.answer_recall(%L, 0)', :'recall'));
+with saved as (update public.recalls set reply = 'x', feedback = 'y' where id = :'recall' returning 1) select pg_temp.expect('a reply is saved after answering', (select count(*) = 1 from saved));
+select pg_temp.expect('the same card gives no more XP that day', public.answer_recall(public.create_recall(:'card', 'en', 'Another situation.', '{Wrong,Right}', 1), 1) @> '{"correct":true,"xp":0}');
+select pg_temp.expect('waits grow to 3, 7 and 21 days, then the card is learnt', array[3, 7, 21, -1] = (select array_agg(pg_temp.next_wait(:'card') order by n) from generate_series(1, 4) n));
+select pg_temp.expect('a miss starts again tomorrow', (public.answer_recall(public.create_recall(:'card', 'en', 'One more.', '{Right,Wrong}', 0), 1) ->> 'due')::date = (now() at time zone 'Asia/Kolkata')::date + 1);
+select pg_temp.expect('at the first step', (select step = 1 from public.reviews where card_id = :'card'));
+select pg_temp.blocked('a recall whose answer isn''t a choice', format('select public.create_recall(%L, ''en'', ''x'', ''{a,b}'', 2)', :'card'));
+select pg_temp.blocked('changing when a card comes back', 'update public.reviews set due = null');
+reset role; update public.chapter_words set words = (select jsonb_agg(jsonb_build_object('word', 'word' || n, 'meaning', 'm', 'clue', 'c')) from generate_series(1, 4) n); set role authenticated;
+select pg_temp.expect('learning a chapter''s words adds each once', public.learn_words(:'book_id', 0, 'en') > 3 and public.learn_words(:'book_id', 0, 'en') = 0);
+select pg_temp.blocked('words past the reader''s chapter', format('select public.learn_words(%L, 1, ''en'')', :'book_id'));
+select id as word from public.reviews where word is not null limit 1 \gset
+select set_config('test.word', :'word', false) \g /dev/null
+select pg_temp.expect('a known word returns tomorrow', public.mark_word(:'word', true) = (now() at time zone 'Asia/Kolkata')::date + 1);
+select pg_temp.expect('and marking it again changes nothing', public.mark_word(:'word', true) = (now() at time zone 'Asia/Kolkata')::date + 1);
+select count(public.claim_speech()) from generate_series(1, 29) \g /dev/null
+select pg_temp.expect('thirty recordings a day', public.claim_speech() and not public.claim_speech());
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no recall', (select count(*) from public.reviews) + (select count(*) from public.recalls r where r.id = :'recall') = 0);
+select pg_temp.blocked('practising someone else''s card', format('select public.create_recall(%L, ''en'', ''x'', ''{a,b}'', 0)', current_setting('test.card')));
+select pg_temp.blocked('answering someone else''s recall', format('select public.answer_recall(%L, 0)', current_setting('test.recall')));
+select pg_temp.blocked('marking someone else''s word', format('select public.mark_word(%L, true)', current_setting('test.word')));
+select set_config('request.jwt.claim.sub', :asha, false);
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')']) f;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));
