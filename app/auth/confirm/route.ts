@@ -1,5 +1,5 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 const TYPES: EmailOtpType[] = ["email", "magiclink", "signup", "email_change"];
@@ -18,5 +18,6 @@ export async function GET(request: NextRequest) {
 
   // A guest who saved their email needs a new token that no longer says "guest".
   if (ok) await supabase.auth.refreshSession();
-  return NextResponse.redirect(new URL(ok ? "/home" : "/?link=expired", request.nextUrl.origin));
+  // A relative address keeps the reader on the host they opened, where their cookies are.
+  return new Response(null, { status: 303, headers: { Location: ok ? "/home" : "/?link=expired" } });
 }

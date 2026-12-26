@@ -25,7 +25,7 @@ export default async function ProfilePage() {
           <h2>{reader.isGuest ? "Keep your library" : "Your account"}</h2>
           {reader.isGuest ? (
             <>
-              <p>You&apos;re reading as a guest, so your books live only in this browser. Add an email to open them anywhere.</p>
+              <p>You&apos;re reading as a guest, so you can open your library only in this browser. Add an email to open it anywhere.</p>
               <EmailForm purpose="keep" />
             </>
           ) : (

@@ -10,12 +10,12 @@ export function Bee({ outfit = "general", size = 96, label = false }: { outfit?:
         <ellipse cx="27" cy="62" rx="20" ry="12" transform="rotate(24 27 62)" />
         <ellipse cx="93" cy="62" rx="20" ry="12" transform="rotate(-24 93 62)" />
       </g>
-      <g stroke="#24323a" strokeWidth="2.5" strokeLinecap="round" fill="none">
+      <g stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" fill="none">
         <path d="M50 30 Q46 16 38 15" />
         <path d="M70 30 Q74 16 82 15" />
       </g>
-      <circle cx="37" cy="15" r="3.5" fill="#24323a" />
-      <circle cx="83" cy="15" r="3.5" fill="#24323a" />
+      <circle cx="37" cy="15" r="3.5" fill="var(--ink)" />
+      <circle cx="83" cy="15" r="3.5" fill="var(--ink)" />
       <ellipse cx="60" cy="84" rx="25" ry="27" fill="#ffc93c" stroke="#24323a" strokeWidth="2.5" />
       <path d="M37 76 Q60 86 83 76 L85 84 Q60 95 35 84Z M38 96 Q60 105 82 96 L77 103 Q60 111 43 103Z" fill="#24323a" />
       <circle cx="60" cy="47" r="25" fill="#ffd75e" stroke="#24323a" strokeWidth="2.5" />

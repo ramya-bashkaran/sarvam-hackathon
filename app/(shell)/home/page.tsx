@@ -54,7 +54,7 @@ export default async function HomePage() {
         </section>
       )}
       {reader.isGuest && library.length > 0 && (
-        <p className="notice">This library lives only in this browser. <Link href="/profile">Add your email</Link> to keep it.</p>
+        <p className="notice">You can open this library only in this browser. <Link href="/profile">Add your email</Link> to keep it.</p>
       )}
     </>
   );

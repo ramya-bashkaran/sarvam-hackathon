@@ -7,7 +7,8 @@ export function SignOut({ isGuest }: { isGuest: boolean }) {
 
   async function signOut() {
     await createClient().auth.signOut({ scope: "local" });
-    window.location.assign("/");
+    // A full page load clears everything this reader had open.
+    window.location.replace("/");
   }
 
   if (!isGuest) return <button className="button quiet" onClick={signOut}>Sign out</button>;

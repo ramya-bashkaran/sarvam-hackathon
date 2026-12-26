@@ -133,6 +133,21 @@ Reported limits, to check at https://docs.sarvam.ai before first use:
 - Voice Agents cost about Rs 3.50 a minute, and speech about Rs 20 per 10,000 characters.
 - Hackathon credits are 1,000 per participant. Check use daily, and keep enough for judging.
 
+## Running it
+
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill it in.
+3. `npm run dev`, then open http://127.0.0.1:3000.
+
+| Command | Checks |
+|---|---|
+| `npm test` | File reading, themes, reader logic |
+| `npm run typecheck` and `npm run lint` | Types and code style |
+| `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
+| `npm run build` | The production build |
+
+Run the first three before every pull request, and `test:db` after any migration.
+
 ## Engineering rules
 
 - Call Sarvam only from `lib/sarvam/` on the server, with timeouts and readable errors. The live voice connection is the only exception.
