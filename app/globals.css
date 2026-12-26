@@ -187,3 +187,29 @@ dialog > * + * { margin-top: 1rem; }
   .welcome-bees .bee-wings { transform-origin: 60px 66px; animation: flutter 0.18s ease-in-out 12 alternate; }
   @keyframes flutter { to { transform: scaleY(0.7); } }
 }
+
+/* BookieBee */
+.bee-button { position: fixed; z-index: 3; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 0.35rem; min-height: 56px; padding: 0.2rem 1.1rem 0.2rem 0.5rem; border: 1.5px solid var(--accent); border-radius: 18px; background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
+.bee-button:hover { background: var(--mark); }
+.analysis { max-width: none; border-radius: 0; text-align: center; }
+.analysis .link { color: inherit; font-weight: 600; min-height: 0; }
+.panel:has(.talk) { grid-template-rows: auto auto auto 1fr auto; align-content: stretch; height: 85dvh; max-height: 85dvh; padding-bottom: calc(0.75rem + env(safe-area-inset-bottom)); overflow: hidden; }
+.panel:has(.talk) > .talk { grid-row: 4; }
+.panel:has(.talk) > .ask { grid-row: 5; }
+@media (min-width: 48rem) { .panel:has(.talk) { width: 27rem; height: auto; max-height: none; } }
+.bee-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.check input { width: 20px; min-height: 20px; height: 20px; accent-color: var(--accent); }
+.talk { display: grid; gap: 0.9rem; align-content: start; overflow-y: auto; min-height: 0; padding-right: 0.25rem; }
+.talk-start { display: grid; justify-items: center; gap: 0.5rem; padding: 1.5rem 0.5rem; text-align: center; }
+.message { display: grid; gap: 0.4rem; overflow-wrap: anywhere; }
+.message > p { white-space: pre-line; }
+.message.from-reader { justify-self: end; max-width: 88%; padding: 0.6rem 0.9rem; border-radius: 16px 16px 4px 16px; background: var(--mark); color: var(--ink); }
+.message q, .quoted q { font-size: 0.9375rem; font-style: italic; }
+.source { min-height: 26px; margin: 0 0.15rem; padding: 0 0.45rem; border: 1px solid var(--accent); border-radius: 8px; background: none; color: var(--accent); font-size: 0.8125rem; font-weight: 600; }
+.source:hover { background: var(--accent); color: var(--on-accent); }
+.ask { display: grid; gap: 0.35rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.quoted { display: flex; align-items: center; gap: 0.5rem; }
+.pick-bar:not(.note) { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 1.5rem); }
+/* On wide screens the book moves over, so a panel never covers the text being discussed. */
+@media (min-width: 64rem) { .reader:has(.panel) main { margin-right: 23rem; } .reader:has(.talk) main { margin-right: 27rem; } }

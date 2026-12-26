@@ -15,15 +15,15 @@ export function cleanText(text: string): string {
 }
 
 /** Splits very long paragraphs at sentence ends, so pages stay readable. */
-export function splitLongParagraph(text: string): string[] {
-  if (text.length <= MAX_PARAGRAPH) return [text];
+export function splitLongParagraph(text: string, max = MAX_PARAGRAPH): string[] {
+  if (text.length <= max) return [text];
   const parts: string[] = [];
   let rest = text;
-  while (rest.length > MAX_PARAGRAPH) {
-    const window = rest.slice(0, MAX_PARAGRAPH);
+  while (rest.length > max) {
+    const window = rest.slice(0, max);
     const sentence = Math.max(window.lastIndexOf(". "), window.lastIndexOf("? "), window.lastIndexOf("! "), window.lastIndexOf("। "));
     const space = window.lastIndexOf(" ");
-    const cut = sentence > MAX_PARAGRAPH / 3 ? sentence + 1 : space > 0 ? space : MAX_PARAGRAPH;
+    const cut = sentence > max / 3 ? sentence + 1 : space > 0 ? space : max;
     parts.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
   }
@@ -108,7 +108,7 @@ export function finishBook(raw: RawBook, format: BookFormat, filename: string): 
   const chapters = raw.chapters
     .map((chapter) => ({
       title: cleanText(chapter.title).slice(0, 200) || "Untitled chapter",
-      paragraphs: chapter.paragraphs.map(cleanText).filter(Boolean).flatMap(splitLongParagraph),
+      paragraphs: chapter.paragraphs.map(cleanText).filter(Boolean).flatMap((paragraph) => splitLongParagraph(paragraph)),
     }))
     .filter((chapter) => chapter.paragraphs.length > 0);
 

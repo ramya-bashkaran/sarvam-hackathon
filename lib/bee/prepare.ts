@@ -1,0 +1,83 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ChatRequest } from "@/lib/sarvam/client";
+import { aroundFocus, budgetFor, keywords, numberPassages, type Passage } from "./context";
+import { buildMessages } from "./prompts";
+import type { BeeMessage, BeeRequest, Source } from "./types";
+
+export class BeeProblem extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export interface Prepared {
+  chat: ChatRequest;
+  sources: Source[];
+  /** True when the chapter was too long to send whole. */
+  partial: boolean;
+}
+
+function must<T>({ data, error }: { data: T | null; error: { message: string } | null }): T | null {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export interface Reading {
+  furthest: number;
+  book: { title: string; author: string; genre: string; chapter_count: number };
+}
+
+/** Checks the reader has this book and has reached this chapter. This is where spoilers are stopped. */
+export async function checkReading(supabase: SupabaseClient, readerId: string, request: BeeRequest): Promise<Reading> {
+  const entry = must(
+    await supabase.from("library_entries").select("furthest_chapter, books(title, author, genre, chapter_count)")
+      .eq("user_id", readerId).eq("book_id", request.bookId).maybeSingle(),
+  ) as { furthest_chapter: number; books: Reading["book"] | null } | null;
+  if (!entry?.books) throw new BeeProblem(404, "This book isn't in your library.");
+  if (request.chapter > entry.furthest_chapter && !request.wholeBook) {
+    throw new BeeProblem(409, "You haven't reached that chapter yet, so BookieBee won't spoil it.");
+  }
+  return { furthest: entry.furthest_chapter, book: entry.books };
+}
+
+/** Collects only what BookieBee may see, then writes the prompt. */
+export async function prepareChat(supabase: SupabaseClient, readerId: string, request: BeeRequest, reading: Reading, level: "beginner" | "experienced"): Promise<Prepared> {
+  const lastChapter = request.wholeBook ? reading.book.chapter_count - 1 : reading.furthest;
+  const summary = request.action === "summarise";
+  const words = summary ? [] : keywords(`${request.question} ${request.quote}`);
+
+  const [chapterRow, foundRows, historyRows] = await Promise.all([
+    supabase.from("chapters").select("title, paragraphs").eq("book_id", request.bookId).eq("position", request.chapter).maybeSingle(),
+    words.length
+      ? supabase.rpc("find_passages", { book: request.bookId, words, last_chapter: lastChapter, max_results: 8 })
+      : { data: [], error: null },
+    request.action === "ask"
+      ? supabase.from("bee_messages").select("role, content").eq("user_id", readerId).eq("book_id", request.bookId)
+          .eq("chapter_position", request.chapter).order("id", { ascending: false }).limit(6)
+      : { data: [], error: null },
+  ]);
+  const chapter = must(chapterRow) as { title: string; paragraphs: string[] } | null;
+  if (!chapter) throw new BeeProblem(404, "We couldn't find that chapter.");
+  const found = (must(foundRows) ?? []) as { chapter_position: number; paragraph: number; content: string }[];
+  const history = ((must(historyRows) ?? []) as Pick<BeeMessage, "role" | "content">[]).reverse();
+
+  const sample = chapter.paragraphs.slice(0, 20).join(" ").slice(0, 4000);
+  const { from, to } = aroundFocus(chapter.paragraphs, summary ? 0 : request.paragraph, budgetFor(sample, summary ? "chapter" : "chat"));
+  const current: Passage[] = chapter.paragraphs.slice(from, to).map((text, i) => ({ chapter: request.chapter, paragraph: from + i, text }));
+  const others: Passage[] = found
+    .filter((p) => p.chapter_position <= lastChapter && !(p.chapter_position === request.chapter && p.paragraph >= from && p.paragraph < to))
+    .map((p) => ({ chapter: p.chapter_position, paragraph: p.paragraph, text: p.content }))
+    .sort((a, b) => a.chapter - b.chapter || a.paragraph - b.paragraph);
+  const { sources, text } = numberPassages([...others, ...current]);
+
+  return {
+    sources,
+    partial: summary && to < chapter.paragraphs.length,
+    chat: {
+      model: summary ? "sarvam-105b" : "sarvam-105b-conversations",
+      maxTokens: request.language === "ta" ? 2000 : 1000,
+      messages: buildMessages({ request, book: reading.book, chapterTitle: chapter.title, lastChapter, level, passages: text, history }),
+    },
+  };
+}

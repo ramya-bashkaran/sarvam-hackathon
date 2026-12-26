@@ -1,0 +1,146 @@
+import "server-only";
+import { z } from "zod";
+
+/** The only place that talks to Sarvam. Documentation: https://docs.sarvam.ai */
+
+export type ChatModel = "sarvam-105b" | "sarvam-105b-conversations";
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+export interface ChatRequest {
+  model: ChatModel;
+  messages: ChatMessage[];
+  maxTokens: number;
+  temperature?: number;
+  signal?: AbortSignal;
+}
+
+export type SarvamErrorCode = "setup" | "credits" | "busy" | "timeout" | "failed" | "invalid";
+
+const MESSAGES: Record<SarvamErrorCode, string> = {
+  setup: "BookieBee isn't connected yet. The team needs to add the Sarvam key.",
+  credits: "BookieBee has run out of Sarvam credits. The team needs to top them up.",
+  busy: "BookieBee is helping a lot of readers right now. Try again in a minute.",
+  timeout: "BookieBee took too long to answer. Try again.",
+  failed: "BookieBee couldn't answer that. Try again.",
+  invalid: "BookieBee's answer didn't make sense. Try again.",
+};
+
+/** A problem that is safe to show to readers. Details go to the server log only. */
+export class SarvamError extends Error {
+  constructor(readonly code: SarvamErrorCode) {
+    super(MESSAGES[code]);
+    this.name = "SarvamError";
+  }
+}
+
+export function sarvamIsReady() {
+  return Boolean(process.env.SARVAM_API_KEY);
+}
+
+function errorFor(status: number): SarvamErrorCode {
+  if (status === 401 || status === 403) return "setup";
+  if (status === 402) return "credits";
+  if (status === 429 || status === 503) return "busy";
+  return "failed";
+}
+
+async function post(path: string, body: unknown, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+  const key = process.env.SARVAM_API_KEY;
+  if (!key) throw new SarvamError("setup");
+  const base = process.env.SARVAM_API_URL || "https://api.sarvam.ai";
+
+  for (let attempt = 1; ; attempt++) {
+    const deadline = AbortSignal.timeout(timeoutMs);
+    let code: SarvamErrorCode;
+    try {
+      const response = await fetch(base + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "api-subscription-key": key },
+        body: JSON.stringify(body),
+        signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+        cache: "no-store",
+      });
+      if (response.ok) return response;
+      code = errorFor(response.status);
+      console.error(`Sarvam ${path} answered ${response.status}`, (await response.text().catch(() => "")).slice(0, 300));
+      if (response.status < 500 && response.status !== 429) throw new SarvamError(code);
+    } catch (error) {
+      if (error instanceof SarvamError || signal?.aborted) throw error;
+      if (deadline.aborted) throw new SarvamError("timeout");
+      console.error(`Could not reach Sarvam ${path}`, (error as Error).message);
+      code = "failed";
+    }
+    if (attempt === 2) throw new SarvamError(code);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+  }
+}
+
+function chatBody({ model, messages, maxTokens, temperature = 0.4 }: ChatRequest) {
+  return {
+    model, messages, temperature, max_tokens: maxTokens,
+    // sarvam-105b thinks by default, which is slower and uses up max_tokens.
+    ...(model === "sarvam-105b" && { reasoning_effort: "none" }),
+  };
+}
+
+/** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. */
+export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: string, schema: T, timeoutMs = 25_000): Promise<z.infer<T>> {
+  const body = {
+    ...chatBody(request),
+    response_format: { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema) } },
+  };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const response = await post("/v2/chat/completions", body, timeoutMs, request.signal);
+    try {
+      const data = await response.json();
+      return schema.parse(JSON.parse(data.choices[0].message.content));
+    } catch (error) {
+      console.error(`Sarvam gave unusable JSON for ${name}`, (error as Error).message.slice(0, 300));
+    }
+  }
+  throw new SarvamError("invalid");
+}
+
+/** Streams an answer piece by piece. Returns true when the answer was cut short by its length limit. */
+export async function* chatStream(request: ChatRequest, timeoutMs = 50_000): AsyncGenerator<string, boolean> {
+  const response = await post("/v2/chat/completions", { ...chatBody(request), stream: true }, timeoutMs, request.signal);
+  if (!response.body) throw new SarvamError("failed");
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let cut = false;
+  try {
+    for await (const bytes of response.body as unknown as AsyncIterable<Uint8Array>) {
+      buffer += decoder.decode(bytes, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") return cut;
+        const event = JSON.parse(data);
+        if (event.error) throw new SarvamError("failed");
+        // The last event reports token use and has no choices.
+        const choice = event.choices?.[0];
+        if (choice?.finish_reason === "length") cut = true;
+        if (choice?.delta?.content) yield choice.delta.content;
+      }
+    }
+  } catch (error) {
+    if (error instanceof SarvamError || request.signal?.aborted) throw error;
+    console.error("Sarvam stream stopped", (error as Error).message);
+    throw new SarvamError((error as Error).name === "TimeoutError" ? "timeout" : "failed");
+  }
+  return cut;
+}
+
+/** Mayura takes up to 1,000 characters at a time. */
+export async function translate(text: string, target: "en-IN" | "ta-IN", signal?: AbortSignal): Promise<string> {
+  const response = await post("/translate", {
+    input: text, source_language_code: "auto", target_language_code: target, model: "mayura:v1", mode: "formal",
+  }, 20_000, signal);
+  const data = await response.json().catch(() => null);
+  if (typeof data?.translated_text !== "string" || !data.translated_text.trim()) throw new SarvamError("invalid");
+  return data.translated_text;
+}

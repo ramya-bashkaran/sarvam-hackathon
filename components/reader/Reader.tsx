@@ -5,8 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
 import { pickedText, segments, type PickedText } from "@/lib/reader";
 import { createClient } from "@/lib/supabase/client";
-import { themeStyle, type ThemeKey } from "@/lib/themes";
+import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
 import type { Annotation, LibraryItem } from "@/lib/types";
+import { BeeChat, type BeeAsk } from "@/components/bee/BeeChat";
+import { useAnalysis } from "@/components/bee/useAnalysis";
+import { MAX_QUOTE } from "@/lib/bee/types";
 import { Contents } from "./Contents";
 import { ReaderSettings } from "./ReaderSettings";
 import { useProgress } from "./useProgress";
@@ -19,11 +22,13 @@ interface Props {
   paragraphs: string[];
   initialAnnotations: Annotation[];
   startAt: number;
+  readerId: string;
+  language: "en" | "ta";
 }
 
-type Panel = "contents" | "settings" | null;
+type Panel = "contents" | "settings" | "bee" | null;
 
-export function Reader({ item, position, chapters, paragraphs, initialAnnotations, startAt }: Props) {
+export function Reader({ item, position, chapters, paragraphs, initialAnnotations, startAt, readerId, language }: Props) {
   const router = useRouter();
   const book = item.books;
   const text = useRef<HTMLDivElement>(null);
@@ -33,9 +38,11 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
   const [picked, setPicked] = useState<PickedText[]>([]);
   const [writing, setWriting] = useState<{ picked: PickedText[]; note: string } | null>(null);
   const [message, setMessage] = useState("");
+  const [ask, setAsk] = useState<BeeAsk | null>(null);
+  const analysis = useAnalysis(book, readerId);
   const { settings, change, mode, changeMode } = useSettings();
   const { place, save } = useProgress(item, position, paragraphs.length, startAt, text);
-  const theme = override ?? book.genre;
+  const theme = override ?? analysis.genre;
   const lang = book.language === "other" ? undefined : book.language;
   const last = position === chapters.length - 1;
 
@@ -73,6 +80,15 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
     const { error } = await createClient().from("annotations").delete().eq("id", id);
     if (error) return setMessage("We couldn't remove that. Try again.");
     setAnnotations((all) => all.filter((a) => a.id !== id));
+  }
+
+  /** Opens BookieBee, with the selected text if there is any. */
+  function openBee(action?: BeeAsk["action"]) {
+    const quote = picked.map((p) => p.quote).join("\n").slice(0, MAX_QUOTE);
+    setAsk(quote ? { action, quote, paragraph: picked[0].paragraph } : null);
+    document.getSelection()?.removeAllRanges();
+    setPicked([]);
+    setPanel("bee");
   }
 
   const bookmark = () => {
@@ -127,10 +143,24 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
         <Contents chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p) => void goTo(c, p)} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
       )}
       {panel === "settings" && (
-        <ReaderSettings settings={settings} change={change} mode={mode} changeMode={changeMode} genre={book.genre} override={override} changeTheme={(t) => void changeTheme(t)} onClose={() => setPanel(null)} />
+        <ReaderSettings settings={settings} change={change} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} onClose={() => setPanel(null)} />
+      )}
+
+      {panel === "bee" && (
+        <BeeChat
+          bookId={item.book_id} chapter={position} place={place} language={language} isStudy={analysis.genre === "study"} outfit={theme}
+          ask={ask} onAsked={() => setAsk(null)} onGo={(c, p) => void goTo(c, p)} onClose={() => setPanel(null)}
+        />
       )}
 
       <main>
+        {analysis.state !== "idle" && (
+          <p className="notice analysis" role="status">
+            {analysis.state === "working" ? "BookieBee is looking at your book to set the scene…" : (
+              <>This looks like {THEMES[analysis.genre].name.toLowerCase()}, so BookieBee dressed for it. <button className="link" onClick={() => setPanel("settings")}>Change the look</button></>
+            )}
+          </p>
+        )}
         <div className="chapter-head atmosphere">
           <div>
             <p>Chapter {position + 1} of {chapters.length}</p>
@@ -166,6 +196,10 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
         <div className="pick-bar" role="toolbar" aria-label="Selected text">
           <button onMouseDown={(e) => e.preventDefault()} onClick={() => void annotate("highlight", picked)}>Highlight</button>
           <button onMouseDown={(e) => e.preventDefault()} onClick={() => setWriting({ picked, note: "" })}>Add note</button>
+          <button onMouseDown={(e) => e.preventDefault()} onClick={() => openBee("explain")}>Explain</button>
+          <button onMouseDown={(e) => e.preventDefault()} onClick={() => openBee("simplify")}>Make simpler</button>
+          <button onMouseDown={(e) => e.preventDefault()} onClick={() => openBee("translate")}>Translate</button>
+          <button onMouseDown={(e) => e.preventDefault()} onClick={() => openBee()}>Ask</button>
         </div>
       )}
       {writing && (
@@ -179,6 +213,9 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
             <button type="button" className="button quiet" onClick={() => setWriting(null)}>Cancel</button>
           </div>
         </form>
+      )}
+      {picked.length === 0 && !writing && panel === null && (
+        <button className="bee-button" onClick={() => openBee()}><Bee outfit={theme} size={52} />Ask BookieBee</button>
       )}
       <p className="toast" role="status" key={message} hidden={!message} onAnimationEnd={() => setMessage("")}>{message}</p>
     </div>

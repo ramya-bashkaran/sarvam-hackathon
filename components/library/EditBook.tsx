@@ -13,7 +13,9 @@ export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwne
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => dialog.current?.showModal(), []);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
 
   async function run(action: PromiseLike<{ error: unknown }>, message: string) {
     setBusy(true);
@@ -26,7 +28,7 @@ export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwne
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    void run(createClient().from("books").update({ title: form.title.trim(), author: form.author.trim(), genre: form.genre }).eq("id", item.book_id), "We couldn't save that. Try again.");
+    void run(createClient().from("books").update({ title: form.title.trim(), author: form.author.trim(), genre: form.genre, ...(form.genre !== item.books.genre && { analysis_status: "done" }) }).eq("id", item.book_id), "We couldn't save that. Try again.");
   };
   const remove = () => {
     const supabase = createClient();

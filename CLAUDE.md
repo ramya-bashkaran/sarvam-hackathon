@@ -125,13 +125,20 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Podcast voices and reading aloud | `bulbul:v4-flash` |
 | Short translations | `mayura:v1` |
 
-Reported limits, to check at https://docs.sarvam.ai before first use:
+Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 
 - Chat uses `POST /v2/chat/completions`. `sarvam-105b` holds 128K tokens and `sarvam-105b-conversations` holds 32K.
+- Always set `max_tokens`. The starter plan allows up to 4,096.
+- `sarvam-105b` thinks by default, and that uses up `max_tokens`. Send `reasoning_effort: "none"` for quick or JSON answers.
+- The whole account shares 60 chat requests a minute on the starter plan.
+- `mayura:v1` translates up to 1,000 characters per request.
+- Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
+
+Reported but not checked yet:
+
 - Instant speech to text takes up to 30 seconds per clip.
 - Text to speech takes up to 2,500 characters per request, with one voice each. Play podcast turns in order.
-- Voice Agents cost about Rs 3.50 a minute, and speech about Rs 20 per 10,000 characters.
-- Hackathon credits are 1,000 per participant. Check use daily, and keep enough for judging.
+- Hackathon credits are 1,000 per participant. The docs list Rs 100 for a normal sign-up. Check use daily, and keep enough for judging.
 
 ## Running it
 
@@ -141,7 +148,7 @@ Reported limits, to check at https://docs.sarvam.ai before first use:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File reading, themes, reader logic |
+| `npm test` | File reading, themes, reader logic, BookieBee |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |
