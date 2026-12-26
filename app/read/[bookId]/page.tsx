@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Reader } from "@/components/reader/Reader";
+import { BEFORE } from "@/lib/books/extras";
 import type { ParagraphStyle } from "@/lib/books/types";
 import { requireReader } from "@/lib/supabase/server";
 import type { Annotation, LibraryItem } from "@/lib/types";
@@ -25,7 +26,9 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
   if (problem) throw new Error(`Could not open the book: ${problem.message}`);
   if (!entry.data?.books || !contents.data?.length) notFound();
 
-  const wanted = typeof asked === "string" && /^\d{1,3}$/.test(asked) ? Number(asked) : entry.data.chapter_position;
+  // A new book opens at its first real chapter, past the title and copyright pages.
+  const start = !entry.data.last_opened_at && contents.data[0].title === BEFORE ? 1 : entry.data.chapter_position;
+  const wanted = typeof asked === "string" && /^\d{1,3}$/.test(asked) ? Number(asked) : start;
   const position = Math.min(wanted, contents.data.length - 1);
   // A link to one passage, such as a card's source. Looking at it keeps the reader's own place.
   const passage = typeof p === "string" && /^\d{1,5}$/.test(p) ? Number(p) : null;
