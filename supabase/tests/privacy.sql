@@ -223,6 +223,16 @@ delete from storage.objects;
 select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('the audio survived', (select count(*) = 1 from storage.objects));
 
+-- Avatars and favourite genres.
+update public.profiles set avatar = '{"eyes": "happy"}', favourite_genres = '{fantasy,poetry-drama}' where id = auth.uid();
+select pg_temp.expect('a reader saves their avatar and genres', (select avatar ->> 'eyes' = 'happy' and cardinality(favourite_genres) = 2 from public.profiles where id = auth.uid()));
+select pg_temp.blocked('an unknown genre', $$update public.profiles set favourite_genres = '{nonsense}'$$);
+select pg_temp.blocked('an avatar that is not a set of choices', $$update public.profiles set avatar = '"text"'$$);
+select pg_temp.blocked('an oversized avatar', $$update public.profiles set avatar = jsonb_build_object('eyes', repeat('x', 900))$$);
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader does not see them', (select count(*) = 0 from public.profiles where avatar is not null));
+select set_config('request.jwt.claim.sub', :asha, false);
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);

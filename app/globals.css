@@ -182,6 +182,19 @@ dialog > * + * { margin-top: 1rem; }
 .book-text mark[data-kind="note"] { border-bottom: 2px solid var(--accent); }
 .chapter-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; width: min(var(--reader-width), 100%); margin: 0 auto; padding: 1rem 1.25rem 7rem; }
 .chapter-nav > :only-child { margin-left: auto; }
+.avatar { display: block; border-radius: 50%; }
+.hello { display: flex; align-items: center; gap: 0.9rem; }
+.hello a { flex: none; }
+.preview-avatar { display: grid; justify-items: center; }
+.looks, .chips { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.looks legend, .chips legend { padding: 0 0 0.4rem; font-weight: 600; }
+.looks label, .chips label { position: relative; display: grid; justify-items: center; gap: 0.25rem; cursor: pointer; font-weight: 500; }
+.looks label { width: 4.75rem; padding: 0.4rem 0.25rem; border: 2px solid transparent; border-radius: 14px; font-size: 0.875rem; }
+.chips label { padding: 0.45rem 0.9rem; border: 1px solid var(--line); border-radius: 99px; }
+.looks input, .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.looks label:has(:checked) { border-color: var(--accent); }
+.chips label:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.looks label:has(:focus-visible), .chips label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .listen { margin-top: 0.9rem; }
 .hosts { display: flex; justify-content: center; gap: 1.5rem; }
 @media (prefers-reduced-motion: no-preference) { .hosts > [data-speaking] { animation: speaking 0.9s ease-in-out infinite alternate; } }

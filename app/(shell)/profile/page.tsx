@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { EmailForm } from "@/components/account/EmailForm";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { SignOut } from "@/components/account/SignOut";
+import { AvatarBuilder } from "@/components/avatar/AvatarBuilder";
 import { requireReader } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
@@ -11,12 +12,16 @@ export default async function ProfilePage() {
   const { supabase, reader } = await requireReader();
   const { data, error } = await supabase.from("profiles").select("*").eq("id", reader.id).maybeSingle<Profile>();
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
-  const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10 };
+  const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null };
 
   return (
     <>
       <h1>Profile</h1>
       <div className="columns">
+        <section className="card stack">
+          <h2>Your avatar</h2>
+          <AvatarBuilder readerId={reader.id} saved={profile.avatar} />
+        </section>
         <section className="card">
           <h2>About you</h2>
           <ProfileForm profile={profile} />
