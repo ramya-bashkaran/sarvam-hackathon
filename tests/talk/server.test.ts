@@ -23,6 +23,7 @@ function table(name: string) {
     const saved = { data: { id: ID }, error: null };
     return { select: () => ({ single: async () => saved }), then: (done: (v: unknown) => void) => done(saved) };
   };
+  query.update = (row: unknown) => (h.saved.push([`${name} update`, row]), query);
   return query;
 }
 vi.mock("@/lib/supabase/server", () => ({
@@ -234,6 +235,7 @@ describe("making a card", () => {
     expect(card.links).toEqual([{ id: "old", name: "Compounding", reason: "Both grow slowly." }]);
     expect(saved("card_drafts")).toEqual([{ talk_id: ID, content: card }]);
     expect(saved("cards")).toEqual([]);
+    expect(saved("talks update")).toEqual([{ finished_at: expect.any(String) }]);
   });
   it("sends the conversation in order", async () => {
     await make();
