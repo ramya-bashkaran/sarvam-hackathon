@@ -1,8 +1,8 @@
-# PageWise – Read. Understand. Remember.
+# Readora – Read. Understand. Remember.
 
-PageWise is an AI-powered, gamified social reading platform designed to help people read more books, improve comprehension and retain knowledge.
+Readora is an AI-powered, gamified social reading platform designed to help people read more books, improve comprehension and retain knowledge.
 
-Powered by [Sarvam AI](https://docs.sarvam.ai), PageWise turns traditional reading into an interactive experience through personalised AI assistance, adaptive reading environments, knowledge-based challenges and social competition.
+Powered by [Sarvam AI](https://docs.sarvam.ai), Readora turns traditional reading into an interactive experience through personalised AI assistance, adaptive reading environments, knowledge-based challenges and social competition.
 
 **Our goal:** to transform reading from a passive activity into an engaging, personalised and social experience where people don't just finish books, but understand, remember and enjoy what they read.
 
@@ -10,7 +10,7 @@ Powered by [Sarvam AI](https://docs.sarvam.ai), PageWise turns traditional readi
 
 ## Table of contents
 
-1. [What PageWise does](#what-pagewise-does)
+1. [What Readora does](#what-Readora-does)
 2. [Business outcomes](#business-outcomes)
 3. [Key features](#key-features)
 4. [Sarvam AI integration](#sarvam-ai-integration)
@@ -22,9 +22,9 @@ Powered by [Sarvam AI](https://docs.sarvam.ai), PageWise turns traditional readi
 
 ---
 
-## What PageWise does
+## What Readora does
 
-A reader uploads a book. PageWise then:
+A reader uploads a book. Readora then:
 
 1. **Reads the book for them.** Extracts the text (including from scans), splits it into chapters and analyses the genre.
 2. **Sets the scene.** Adapts the reading interface, colours and visual atmosphere to the book's genre.
