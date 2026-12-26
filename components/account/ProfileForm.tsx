@@ -1,14 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { usePhoneFrame } from "@/components/shell/PhoneFrame";
 import { GENRES, type FavouriteGenre } from "@/lib/genres";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 
 export function ProfileForm({ profile }: { profile: Profile }) {
   const router = useRouter();
-  const phoneFrame = usePhoneFrame();
   const [form, setForm] = useState(profile);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const change = (part: Partial<Profile>) => {
@@ -49,13 +47,6 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         Daily reading goal (minutes)
         <input type="number" min={5} max={180} required value={form.daily_minutes || ""} onChange={(e) => change({ daily_minutes: Number(e.target.value) })} />
       </label>
-      <div className="stack">
-        <span>Desktop display</span>
-        <div className="tabs" role="group" aria-label="Desktop display">
-          <button type="button" aria-pressed={!phoneFrame.enabled} onClick={() => phoneFrame.setEnabled(false)}>Desktop View</button>
-          <button type="button" aria-pressed={phoneFrame.enabled} onClick={() => phoneFrame.setEnabled(true)}>Android Phone View</button>
-        </div>
-      </div>
       <fieldset className="chips">
         <legend>Favourite genres</legend>
         {(Object.keys(GENRES) as FavouriteGenre[]).map((genre) => (

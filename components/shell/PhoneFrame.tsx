@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ThemeButton } from "@/components/account/ThemeButton";
 
 const KEY = "readora-phone-frame";
 const listeners = new Set<() => void>();
@@ -56,6 +57,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   return (
     <>
       <div className="phone-mode-switcher" role="region" aria-label="Device view toggle">
+        <ThemeButton className="phone-mode-theme-btn" />
         <button
           type="button"
           className="phone-mode-toggle-btn"

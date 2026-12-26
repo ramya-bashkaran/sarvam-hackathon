@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/avatar/Avatar";
 import { createClient } from "@/lib/supabase/client";
 
 const MAIN_ITEMS = [
@@ -11,13 +12,13 @@ const MAIN_ITEMS = [
   { href: "/leaderboard", label: "Leaderboard", icon: "M3 20v-7h5v7m1 0V6h6v14m1 0V10h5v10" },
 ];
 
-export function Nav() {
+/** `avatar` is the reader's saved avatar. It stands in for the profile icon once they have made one. */
+export function Nav({ avatar }: { avatar: unknown }) {
   const path = usePathname();
   const [prevPath, setPrevPath] = useState(path);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const desktopNotifRef = useRef<HTMLLIElement>(null);
 
@@ -29,9 +30,6 @@ export function Nav() {
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMobileMenuOpen(false);
-      }
       if (
         notifRef.current && !notifRef.current.contains(e.target as Node) &&
         (!desktopNotifRef.current || !desktopNotifRef.current.contains(e.target as Node))
@@ -53,50 +51,27 @@ export function Nav() {
       {/* Top Mobile Header (Phone / Mobile viewports) */}
       <header className="mobile-top-bar" aria-label="Mobile navigation header">
         {/* Left: Avatar with Hamburger Dropdown */}
-        <div className="mobile-nav-corner left" ref={menuRef}>
+        <div className="mobile-nav-corner left">
           <button
             type="button"
             className="mobile-avatar-btn"
             onClick={() => { setMobileMenuOpen((prev) => !prev); setNotifOpen(false); }}
             aria-expanded={mobileMenuOpen}
-            aria-haspopup="true"
-            aria-label="Profile and account menu"
-            title="Profile & Menu"
+            aria-controls="mobile-drawer"
+            aria-label="Open menu"
+            title="Menu"
           >
-            <svg viewBox="0 0 25 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4.5 3-7 8-7s8 2.5 8 7" />
-            </svg>
-            <span className="avatar-menu-badge" aria-hidden="true">☰</span>
+            {avatar ? <Avatar traits={avatar} size={36} /> : (
+              <svg viewBox="0 0 25 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4.5 3-7 8-7s8 2.5 8 7" />
+              </svg>
+            )}
+            <span className="avatar-menu-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </span>
           </button>
-
-          {mobileMenuOpen && (
-            <div className="mobile-dropdown-menu" role="menu">
-              <div className="dropdown-header">
-                <span className="dropdown-title">Account</span>
-              </div>
-              <Link href="/profile#avatar" className="dropdown-item" role="menuitem" onClick={() => setMobileMenuOpen(false)}>
-                <span className="item-icon" aria-hidden="true">🎨</span>
-                <div className="item-text">
-                  <strong>Avatar</strong>
-                  <span className="item-sub">Customize look</span>
-                </div>
-              </Link>
-              <Link href="/profile#settings" className="dropdown-item" role="menuitem" onClick={() => setMobileMenuOpen(false)}>
-                <span className="item-icon" aria-hidden="true">⚙️</span>
-                <div className="item-text">
-                  <strong>Settings</strong>
-                  <span className="item-sub">Display & preferences</span>
-                </div>
-              </Link>
-              <button type="button" className="dropdown-item danger" role="menuitem" onClick={handleSignOut}>
-                <span className="item-icon" aria-hidden="true">🚪</span>
-                <div className="item-text">
-                  <strong>Log out</strong>
-                  <span className="item-sub">Sign out of account</span>
-                </div>
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Center: Brand */}
@@ -143,6 +118,40 @@ export function Nav() {
           )}
         </div>
       </header>
+
+      {/* Hamburger menu: slides in from the left, the full height of the screen */}
+      {mobileMenuOpen && (
+        <>
+          <button type="button" className="mobile-drawer-backdrop" aria-label="Close menu" onClick={() => setMobileMenuOpen(false)} />
+          <aside id="mobile-drawer" className="mobile-drawer" aria-label="Menu">
+            <div className="drawer-head">
+              {avatar ? <Avatar traits={avatar} size={48} /> : <span className="drawer-logo" aria-hidden="true" />}
+              <strong>Readora</strong>
+              <button type="button" className="drawer-close" aria-label="Close menu" onClick={() => setMobileMenuOpen(false)}>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+            <nav className="drawer-links" aria-label="Menu">
+              <Link href="/profile" className="dropdown-item" aria-current={path.startsWith("/profile") ? "page" : undefined} onClick={() => setMobileMenuOpen(false)}>
+                <svg className="item-icon" viewBox="0 0 25 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4.5 3-7 8-7s8 2.5 8 7" />
+                </svg>
+                <strong>Profile</strong>
+              </Link>
+            </nav>
+            <button type="button" className="dropdown-item danger drawer-logout" onClick={handleSignOut}>
+              <svg className="item-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <strong>Log out</strong>
+            </button>
+          </aside>
+        </>
+      )}
 
       {/* Main navigation:
           - Bottom navigation on Mobile (Home, Library, Community, Leaderboard)
@@ -239,9 +248,11 @@ export function Nav() {
               aria-current={path.startsWith("/profile") ? "page" : undefined}
               title="Profile & Settings"
             >
-              <svg className="nav-icon" viewBox="0 0 25 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4.5 3-7 8-7s8 2.5 8 7" />
-              </svg>
+              {avatar ? <Avatar traits={avatar} size={28} /> : (
+                <svg className="nav-icon" viewBox="0 0 25 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4.5 3-7 8-7s8 2.5 8 7" />
+                </svg>
+              )}
               <span className="nav-label">Profile</span>
             </Link>
           </li>

@@ -18,8 +18,7 @@ export default async function ProfilePage() {
     <>
       <h1>Profile</h1>
       <div className="columns">
-        <section id="avatar" className="card stack">
-          <h2>Your avatar</h2>
+        <section id="avatar" className="avatar-section">
           <AvatarBuilder readerId={reader.id} saved={profile.avatar} />
         </section>
         <section id="settings" className="card">
