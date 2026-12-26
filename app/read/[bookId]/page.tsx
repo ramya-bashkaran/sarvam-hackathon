@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export default async function ReadPage({ params, searchParams }: PageProps<"/read/[bookId]">) {
   const { bookId } = await params;
-  const { chapter: asked } = await searchParams;
+  const { chapter: asked, p } = await searchParams;
   if (!UUID.test(bookId)) notFound();
   const { supabase, reader } = await requireReader();
 
@@ -26,12 +26,14 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
 
   const wanted = typeof asked === "string" && /^\d{1,3}$/.test(asked) ? Number(asked) : entry.data.chapter_position;
   const position = Math.min(wanted, contents.data.length - 1);
+  // A link to one passage, such as a card's source. Looking at it keeps the reader's own place.
+  const passage = typeof p === "string" && /^\d{1,5}$/.test(p) ? Number(p) : null;
   const chapter = await supabase.from("chapters").select("paragraphs").eq("book_id", bookId).eq("position", position).single();
   if (chapter.error) throw new Error(`Could not open the chapter: ${chapter.error.message}`);
 
   return (
     <Reader
-      key={`${bookId}-${position}`}
+      key={`${bookId}-${position}-${passage}`}
       item={entry.data}
       position={position}
       chapters={contents.data.map((c) => c.title as string)}
@@ -39,7 +41,8 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
       initialAnnotations={annotations.data as Annotation[]}
       readerId={reader.id}
       language={profile.data?.language === "ta" || (!profile.data && entry.data.books.language === "ta") ? "ta" : "en"}
-      startAt={position === entry.data.chapter_position ? entry.data.paragraph : 0}
+      startAt={passage ?? (position === entry.data.chapter_position ? entry.data.paragraph : 0)}
+      visiting={passage !== null}
     />
   );
 }

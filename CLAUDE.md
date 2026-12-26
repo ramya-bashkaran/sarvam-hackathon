@@ -149,7 +149,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File reading, themes, reader logic, BookieBee, talks |
+| `npm test` | File reading, themes, reader logic, BookieBee, talks, cards |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bee } from "@/components/bee/Bee";
 import { BookCover } from "@/components/library/BookCover";
+import { CardTile } from "@/components/cards/CardTile";
+import { CARD_COLUMNS, type Card } from "@/lib/cards/types";
 import { getLibrary } from "@/lib/library";
 import { requireReader } from "@/lib/supabase/server";
 import { themeStyle } from "@/lib/themes";
@@ -10,10 +12,12 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, reader } = await requireReader();
-  const [library, { data: profile }] = await Promise.all([
+  const [library, { data: profile }, { data: newest }] = await Promise.all([
     getLibrary(supabase),
     supabase.from("profiles").select("display_name").eq("id", reader.id).maybeSingle(),
+    supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const card = newest as unknown as Card | null;
   const current = library.find((item) => item.shelf === "reading");
   const next = library.filter((item) => item !== current && item.shelf !== "finished").slice(0, 4);
   const theme = current ? (current.theme_override ?? current.books.genre) : "general";
@@ -37,6 +41,13 @@ export default async function HomePage() {
           <h2>{library.length ? "Pick something to read" : "Your first book goes here"}</h2>
           <p>{library.length ? "Open any book in your library to pick up where you left off." : "Add a PDF, EPUB, TXT or DOCX file, and Readora will set the scene."}</p>
           <Link className="button" href="/library">{library.length ? "Open library" : "Add a book"}</Link>
+        </section>
+      )}
+      {card && (
+        <section className="stack">
+          <h2>Your newest card</h2>
+          <CardTile card={card} />
+          <Link href="/library/cards">See all your cards</Link>
         </section>
       )}
       {next.length > 0 && (

@@ -125,13 +125,50 @@ create temp table claims as select public.claim_voice_call(id) as result from pu
 select pg_temp.expect('three voice calls a day, even after deleting talks',
   (select count(*) filter (where result = 'ok') = 2 and count(*) filter (where result = 'reader_limit') = 2 from claims));
 
+-- Cards: kept only by their reader, linked only to their own, and safe when the book goes.
+select id as card_talk from public.talks order by id limit 1 \gset
+select id as other_talk from public.talks order by id offset 1 limit 1 \gset
+select set_config('test.card_talk', :'card_talk', false), set_config('test.other_talk', :'other_talk', false);
+insert into public.card_drafts (talk_id, content) values (:'card_talk', '{"name":"secret draft"}');
+select public.keep_card(:'card_talk', '{"name":" First ","idea":"An idea"}', 1) as first_card \gset
+select set_config('test.first_card', :'first_card', false);
+select pg_temp.expect('a card copies its passage from the book',
+  (select name = 'First' and source_quote = 'Second' and book_title = 'Private book' and my_example = '' from public.cards));
+select pg_temp.expect('keeping a card clears its draft', (select count(*) = 0 from public.card_drafts));
+select pg_temp.blocked('a second card from one talk', format('select public.keep_card(%L, ''{"name":"x","idea":"y"}'')', current_setting('test.card_talk')));
+select pg_temp.blocked('a card without an idea', format('select public.keep_card(%L, ''{"name":"x"}'')', current_setting('test.other_talk')));
+select public.keep_card(:'other_talk', '{"name":"Second","idea":"Another"}', 99, jsonb_build_array(jsonb_build_object('id', :'first_card', 'reason', 'Alike'))) as second_card \gset
+select pg_temp.expect('a passage that does not exist is left out', (select source_paragraph is null and source_quote = '' from public.cards where id = :'second_card'));
+select pg_temp.expect('cards link', (select linked_id = :'first_card' from public.card_links));
+select pg_temp.blocked('changing where a card came from', $$update public.cards set book_title = 'x'$$);
+
+select set_config('request.jwt.claim.sub', :bala, false);
+insert into public.talks (book_id, chapter_position, language) values ('10000000-0000-0000-0000-000000000000', 0, 'en') returning id as bala_talk \gset
+select set_config('test.bala_talk', :'bala_talk', false);
+select pg_temp.expect('another reader sees no cards, links or drafts',
+  (select count(*) = 0 from public.cards) and (select count(*) = 0 from public.card_links) and (select count(*) = 0 from public.card_drafts));
+select pg_temp.blocked('keeping a card from someone else''s talk', format('select public.keep_card(%L, ''{"name":"x","idea":"y"}'')', current_setting('test.card_talk')));
+select pg_temp.blocked('linking to someone else''s card', format('select public.keep_card(%L, ''{"name":"x","idea":"y"}'', null, ''[{"id":"%s"}]'')', current_setting('test.bala_talk'), current_setting('test.first_card')));
+select pg_temp.expect('a refused link leaves no card behind', (select count(*) = 0 from public.cards));
+update public.cards set name = 'hacked';
+delete from public.cards;
+delete from public.talks;
+
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('the cards survived', (select count(*) = 2 and bool_and(name <> 'hacked') from public.cards));
+begin;
+delete from public.books where title = 'Private book';
+select pg_temp.expect('cards stay when their book is removed', (select count(*) = 2 and bool_and(book_id is null and talk_id is null) from public.cards));
+rollback;
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines']) t;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links']) t;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor starts a voice call', 'select public.claim_voice_call(gen_random_uuid())');
+select pg_temp.blocked('visitor keeps a card', $$select public.keep_card(gen_random_uuid(), '{}')$$);
 select pg_temp.blocked('visitor creates a book', $$select public.create_book('{}','[]')$$);
 reset role;
 
