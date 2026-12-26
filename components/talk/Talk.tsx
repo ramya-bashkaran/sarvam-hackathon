@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
+import { CardMaker } from "@/components/cards/CardMaker";
 import { Panel } from "@/components/reader/Panel";
 import { readEvents } from "@/lib/bee/events";
 import { createClient } from "@/lib/supabase/client";
@@ -76,7 +77,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
   useEffect(() => () => work.current?.abort(), []);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [lines, answer, message]);
+  }, [lines, answer, message, phase]);
 
   async function begin(mode: "voice" | "type") {
     setBusy(mode);
@@ -213,7 +214,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
               </>
             )}
             {message && <p className="notice" role="alert">{message}</p>}
-            {phase === "done" && <p className="notice" role="status">Good talk! It&apos;s saved with this chapter.</p>}
+            {phase === "done" && (spoken ? <CardMaker talkId={talkId} language={language} /> : <p className="notice" role="status">Come back and talk whenever you like.</p>)}
             <div ref={bottom} />
           </div>
           <div className="ask">
@@ -227,7 +228,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
             <div className="row spread">
               {live && <button className="button quiet" aria-pressed={voice.muted} disabled={voice.state === "connecting" || voice.state === "ending"} onClick={voice.toggleMute}>{voice.muted ? "Unmute" : "Mute"}</button>}
               {phase === "done" ? (
-                <button className="button" onClick={onClose}>Back to the book</button>
+                <button className={spoken ? "button quiet" : "button"} onClick={onClose}>Back to the book</button>
               ) : (
                 <button className={live || spoken ? "button" : "button quiet"} disabled={busy !== null && !(live && busy === "voice")} onClick={() => void finish()}>{busy === "finish" ? "Finishing…" : "Finish"}</button>
               )}

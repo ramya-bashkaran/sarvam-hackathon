@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   calls: [] as string[],
   requests: [] as { model: string; messages: { role: string; content: string }[] }[],
   guide: null as unknown,
+  card: null as unknown,
 }));
 
 /** A stand-in database. Every filter returns the row set for that table. */
@@ -35,10 +36,11 @@ vi.mock("@/lib/sarvam/client", async (original) => {
   return {
     ...real,
     sarvamIsReady: () => true,
-    chatJson: async (request: (typeof h.requests)[0]) => {
+    chatJson: async (request: (typeof h.requests)[0], name: string) => {
       h.requests.push(request);
-      if (!h.guide) throw new real.SarvamError("invalid");
-      return h.guide;
+      const answer = name === "mental_model_card" ? h.card : h.guide;
+      if (!answer) throw new real.SarvamError("invalid");
+      return answer;
     },
     chatStream: async function* (request: (typeof h.requests)[0]) {
       h.requests.push(request);
@@ -51,6 +53,8 @@ vi.mock("@/lib/sarvam/client", async (original) => {
 const { POST: startTalk } = await import("@/app/api/talk/route");
 const { GET: connect } = await import("@/app/api/talk/[talkId]/connect/[...path]/route");
 const { POST: reply } = await import("@/app/api/talk/[talkId]/reply/route");
+
+const { POST: makeCard } = await import("@/app/api/talk/[talkId]/card/route");
 
 const post = (body: unknown) => new Request("http://local/", { method: "POST", body: JSON.stringify(body) });
 const start = (extra = {}) => startTalk(post({ bookId: ID, chapter: 0, language: "en", mode: "type", ...extra }));
@@ -204,5 +208,61 @@ describe("talking by typing", () => {
     expect((await say("  ")).status).toBe(400);
     h.tables.talks = null;
     expect((await say()).status).toBe(404);
+  });
+});
+
+describe("making a card", () => {
+  const draft = { fields: { name: "Saved" }, source: null, links: [] };
+  beforeEach(() => {
+    h.tables.talks = {
+      book_id: ID, chapter_position: 0, language: "en", card_drafts: null, cards: null,
+      talk_lines: [{ position: 1, role: "reader", content: "I practise a little every day." }, { position: 0, role: "bee", content: "Why?" }],
+    };
+    h.tables.chapter_guides = { question: "Why?", notes: "A race.", ideas: [{ text: "Steady wins.", paragraph: 1 }] };
+    h.tables.cards = [{ id: "old", name: "Compounding", idea: "Small gains grow.", book_title: "Money" }];
+    h.card = {
+      name: "Steady wins", idea: "Small steps add up.", use_when: "", fails_when: "", from_idea: 1,
+      example: { line: 1, words: "I practise a little every day" }, next_step: { line: 0, words: "Run a marathon" }, links: [{ card: 1, reason: "Both grow slowly." }],
+    };
+  });
+  const make = () => makeCard(post({}), params());
+
+  it("drafts from the conversation, saves the draft, and keeps no card", async () => {
+    const card = await (await make()).json();
+    expect(card.fields).toMatchObject({ name: "Steady wins", my_example: "I practise a little every day", next_step: "" });
+    expect(card.source).toEqual({ paragraph: 1, quote: "The tortoise walked." });
+    expect(card.links).toEqual([{ id: "old", name: "Compounding", reason: "Both grow slowly." }]);
+    expect(saved("card_drafts")).toEqual([{ talk_id: ID, content: card }]);
+    expect(saved("cards")).toEqual([]);
+  });
+  it("sends the conversation in order", async () => {
+    await make();
+    expect(h.requests[0].messages[1].content).toContain("[0] BookieBee: Why?\n[1] Reader: I practise a little every day.");
+  });
+  it("reuses a saved draft for free", async () => {
+    Object.assign(h.tables.talks as object, { card_drafts: { content: draft } });
+    expect(await (await make()).json()).toEqual(draft);
+    expect(h.calls).toEqual([]);
+    expect(h.requests).toEqual([]);
+  });
+  it("needs something the reader said, and allows one card for each talk", async () => {
+    Object.assign(h.tables.talks as object, { cards: { id: "kept" } });
+    expect((await make()).status).toBe(409);
+    Object.assign(h.tables.talks as object, { cards: null, talk_lines: [{ position: 0, role: "bee", content: "Why?" }] });
+    expect((await make()).status).toBe(409);
+    expect(h.requests).toEqual([]);
+  });
+  it("saves nothing when the answer is unusable or the allowance is gone", async () => {
+    h.card = null;
+    expect((await make()).status).toBe(503);
+    h.rpc.use_ai_allowance = -1;
+    expect((await make()).status).toBe(429);
+    expect(saved("card_drafts")).toEqual([]);
+  });
+  it("refuses other readers' talks and signed-out visitors", async () => {
+    h.tables.talks = null;
+    expect((await make()).status).toBe(404);
+    h.reader = null;
+    expect((await make()).status).toBe(401);
   });
 });

@@ -23,13 +23,15 @@ interface Props {
   paragraphs: string[];
   initialAnnotations: Annotation[];
   startAt: number;
+  /** Opened from a link to one passage, so the reader's own place stays where it was. */
+  visiting: boolean;
   readerId: string;
   language: "en" | "ta";
 }
 
 type Panel = "contents" | "settings" | "bee" | "talk" | null;
 
-export function Reader({ item, position, chapters, paragraphs, initialAnnotations, startAt, readerId, language }: Props) {
+export function Reader({ item, position, chapters, paragraphs, initialAnnotations, startAt, visiting, readerId, language }: Props) {
   const router = useRouter();
   const book = item.books;
   const text = useRef<HTMLDivElement>(null);
@@ -42,7 +44,7 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
   const [ask, setAsk] = useState<BeeAsk | null>(null);
   const analysis = useAnalysis(book, readerId);
   const { settings, change, mode, changeMode } = useSettings();
-  const { place, save } = useProgress(item, position, paragraphs.length, startAt, text);
+  const { place, save } = useProgress(item, position, paragraphs.length, startAt, text, !visiting);
   const theme = override ?? analysis.genre;
   const lang = book.language === "other" ? undefined : book.language;
   const last = position === chapters.length - 1;
@@ -166,6 +168,9 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
             )}
           </p>
         )}
+        {visiting && (
+          <p className="notice analysis">You&apos;re looking at one passage. <Link href={`/read/${item.book_id}`}>Go back to your place</Link></p>
+        )}
         <div className="chapter-head atmosphere">
           <div>
             <p>Chapter {position + 1} of {chapters.length}</p>
@@ -178,7 +183,7 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
           {paragraphs.map((paragraph, i) => {
             const marks = here.filter((a) => a.paragraph === i);
             return (
-              <p key={i} data-p={i} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
+              <p key={i} data-p={i} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
                 {segments(paragraph, marks).map((part, n) =>
                   part.annotation ? (
                     <mark key={n} data-kind={part.annotation.kind} title={part.annotation.note || undefined}>{part.text}</mark>

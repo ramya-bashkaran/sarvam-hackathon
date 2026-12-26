@@ -8,6 +8,7 @@ import type { LibraryItem, Shelf } from "@/lib/types";
 import { AddBook } from "./AddBook";
 import { BookCover } from "./BookCover";
 import { EditBook } from "./EditBook";
+import { LibraryTabs } from "./LibraryTabs";
 
 const SHELVES: { key: Shelf | "all"; label: string }[] = [
   { key: "all", label: "All" },
@@ -50,6 +51,7 @@ export function Library({ items, readerId }: { items: LibraryItem[]; readerId: s
   return (
     <>
       <h1>Library</h1>
+      <LibraryTabs current="books" />
       <AddBook />
       {items.length > 0 && (
         <>
