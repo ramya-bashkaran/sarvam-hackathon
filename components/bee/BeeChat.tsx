@@ -90,7 +90,9 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
     void createClient().from("bee_messages").select("id, role, action, content, quote, sources")
       .eq("book_id", bookId).eq("chapter_position", chapter).order("id", { ascending: false }).limit(40)
       .then(({ data }) => {
-        setMessages(((data ?? []) as BeeMessage[]).reverse().map(({ id, ...m }) => ({ ...m, key: String(id), sources: readSources(m.sources) })));
+        const earlier = ((data ?? []) as BeeMessage[]).reverse().map(({ id, ...m }) => ({ ...m, key: String(id), sources: readSources(m.sources) }));
+        // The reader may already have asked something while this was loading.
+        setMessages((asked) => [...earlier, ...(asked ?? [])]);
         if (ask?.action) void send(ask.action, "", ask);
         if (ask) onAsked();
       });
