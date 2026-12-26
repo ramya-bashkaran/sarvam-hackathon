@@ -5,7 +5,9 @@ import { Bee } from "@/components/bee/Bee";
 import { BookCover } from "@/components/library/BookCover";
 import { CardTile } from "@/components/cards/CardTile";
 import { CARD_COLUMNS, type Card } from "@/lib/cards/types";
+import { Today } from "@/components/play/Today";
 import { getLibrary } from "@/lib/library";
+import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
 import { requireReader } from "@/lib/supabase/server";
 import { themeStyle } from "@/lib/themes";
 
@@ -13,10 +15,11 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, reader } = await requireReader();
-  const [library, { data: profile }, { data: newest }] = await Promise.all([
+  const [library, { data: profile }, { data: newest }, { data: play }] = await Promise.all([
     getLibrary(supabase),
-    supabase.from("profiles").select("display_name, avatar").eq("id", reader.id).maybeSingle(),
+    supabase.from("profiles").select("display_name, avatar, daily_minutes").eq("id", reader.id).maybeSingle(),
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.rpc("play_status"),
   ]);
   const card = newest as unknown as Card | null;
   const current = library.find((item) => item.shelf === "reading");
@@ -47,6 +50,7 @@ export default async function HomePage() {
           <Link className="button" href="/library">{library.length ? "Open library" : "Add a book"}</Link>
         </section>
       )}
+      {library.length > 0 && <Today status={(play as PlayStatus | null) ?? NEW_DAY} goal={profile?.daily_minutes ?? 10} />}
       {card && (
         <section className="stack">
           <h2>Your newest card</h2>
