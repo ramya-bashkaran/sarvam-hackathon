@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
 import type { Annotation, LibraryItem } from "@/lib/types";
 import { BeeChat, type BeeAsk } from "@/components/bee/BeeChat";
+import { Listen } from "@/components/podcast/Listen";
 import { Talk } from "@/components/talk/Talk";
 import { useAnalysis } from "@/components/bee/useAnalysis";
 import { MAX_QUOTE } from "@/lib/bee/types";
@@ -31,7 +32,7 @@ interface Props {
   language: "en" | "ta";
 }
 
-type Panel = "contents" | "settings" | "bee" | "talk" | null;
+type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | null;
 
 export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, readerId, language }: Props) {
   const router = useRouter();
@@ -158,6 +159,10 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         />
       )}
 
+      {panel === "listen" && (
+        <Listen bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme} onClose={() => setPanel(null)} />
+      )}
+
       {panel === "talk" && (
         <Talk
           bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} isStudy={analysis.genre === "study"} outfit={theme}
@@ -183,6 +188,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           <div>
             <p>Chapter {position + 1} of {chapters.length}</p>
             <h1 className="book-title" lang={lang}>{chapters[position]}</h1>
+            <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>
           </div>
           <Bee outfit={theme} size={104} label />
         </div>

@@ -182,6 +182,15 @@ dialog > * + * { margin-top: 1rem; }
 .book-text mark[data-kind="note"] { border-bottom: 2px solid var(--accent); }
 .chapter-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; width: min(var(--reader-width), 100%); margin: 0 auto; padding: 1rem 1.25rem 7rem; }
 .chapter-nav > :only-child { margin-left: auto; }
+.listen { margin-top: 0.9rem; }
+.hosts { display: flex; justify-content: center; gap: 1.5rem; }
+@media (prefers-reduced-motion: no-preference) { .hosts > [data-speaking] { animation: speaking 0.9s ease-in-out infinite alternate; } }
+@keyframes speaking { to { translate: 0 -6px; } }
+.center { text-align: center; justify-content: center; margin-inline: auto; }
+.row .speed { width: auto; }
+.transcript { display: grid; gap: 0.5rem; }
+.transcript li { padding: 0.5rem 0.75rem; border-left: 3px solid transparent; border-radius: 0 10px 10px 0; }
+.transcript li[aria-current] { border-color: var(--accent); background: var(--mark); }
 .panel { position: fixed; z-index: 6; inset: auto 0 0; max-height: 75dvh; overflow-y: auto; display: grid; gap: 1rem; align-content: start; padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 40px rgb(0 0 0 / 0.25); }
 @media (min-width: 48rem) { .panel { inset: 3.5rem 0 0 auto; width: 23rem; max-height: none; border-radius: 0; border-top: 0; border-left: 1px solid var(--line); } }
 .contents button, .saved li > button:first-child { width: 100%; min-height: 44px; padding: 0.5rem 0.7rem; border: 0; border-radius: 10px; background: none; text-align: left; overflow-wrap: anywhere; }

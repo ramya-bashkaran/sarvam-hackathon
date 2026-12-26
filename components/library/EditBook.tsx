@@ -30,8 +30,13 @@ export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwne
     event.preventDefault();
     void run(createClient().from("books").update({ title: form.title.trim(), author: form.author.trim(), genre: form.genre, ...(form.genre !== item.books.genre && { analysis_status: "done" }) }).eq("id", item.book_id), "We couldn't save that. Try again.");
   };
-  const remove = () => {
+  const remove = async () => {
     const supabase = createClient();
+    setBusy(true);
+    // Podcast audio is kept as files, which don't go away with the book.
+    const { data: podcasts } = isOwner ? await supabase.from("podcasts").select("id, user_id, lines").eq("book_id", item.book_id) : { data: [] };
+    const files = (podcasts ?? []).flatMap((p) => (p.lines as unknown[]).map((_, turn) => `${p.user_id}/${p.id}/${turn}.mp3`));
+    if (files.length) await supabase.storage.from("podcasts").remove(files);
     void run(
       isOwner ? supabase.from("books").delete().eq("id", item.book_id) : supabase.from("library_entries").delete().eq("book_id", item.book_id).eq("user_id", item.user_id),
       "We couldn't remove that book. Try again.",
@@ -46,7 +51,7 @@ export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwne
         <>
           <p>This deletes <strong>{item.books.title}</strong>, along with your place, highlights, notes and conversations about it. Cards you kept will stay.</p>
           <div className="row">
-            <button className="button danger" disabled={busy} onClick={remove}>Remove book</button>
+            <button className="button danger" disabled={busy} onClick={() => void remove()}>Remove book</button>
             <button className="button quiet" disabled={busy} onClick={() => setConfirming(false)}>Keep it</button>
           </div>
         </>
