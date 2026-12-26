@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Avatar } from "@/components/avatar/Avatar";
 import { Bee } from "@/components/bee/Bee";
 import { BookCover } from "@/components/library/BookCover";
 import { CardTile } from "@/components/cards/CardTile";
@@ -14,7 +15,7 @@ export default async function HomePage() {
   const { supabase, reader } = await requireReader();
   const [library, { data: profile }, { data: newest }] = await Promise.all([
     getLibrary(supabase),
-    supabase.from("profiles").select("display_name").eq("id", reader.id).maybeSingle(),
+    supabase.from("profiles").select("display_name, avatar").eq("id", reader.id).maybeSingle(),
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const card = newest as unknown as Card | null;
@@ -24,7 +25,10 @@ export default async function HomePage() {
 
   return (
     <>
-      <h1>{profile?.display_name ? `Hello, ${profile.display_name}` : "Hello, reader"}</h1>
+      <div className="hello">
+        {profile?.avatar && <Link href="/profile" aria-label="Your profile"><Avatar traits={profile.avatar} size={56} /></Link>}
+        <h1>{profile?.display_name ? `Hello, ${profile.display_name}` : "Hello, reader"}</h1>
+      </div>
       {current ? (
         <section className="continue" data-theme={theme} style={themeStyle(theme)}>
           <div>

@@ -44,6 +44,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 1 | Accounts and library | Guest and email link, four formats, shelves, search |
 | 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
 | 1 | Reader | Position, bookmarks, highlights, notes, text settings |
+| 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each |
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
 | 1 | Quizzes | Five questions per chapter, three question types |
@@ -126,6 +127,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Backup voice clips to text | `saaras:v4` |
 | Podcast voices | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
+| Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Short translations | `mayura:v1` |
 
 Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
@@ -164,7 +166,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, themes, reader logic, BookieBee, talks, cards, podcast scripts |
+| `npm test` | File and page reading, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |

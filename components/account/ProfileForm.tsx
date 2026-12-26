@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GENRES, type FavouriteGenre } from "@/lib/genres";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 
@@ -16,8 +17,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setState("saving");
-    const { display_name, level, language, daily_minutes } = form;
-    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, language, daily_minutes });
+    const { display_name, level, language, daily_minutes, favourite_genres } = form;
+    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, language, daily_minutes, favourite_genres });
     setState(error ? "failed" : "saved");
     if (!error) router.refresh();
   }
@@ -46,6 +47,16 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         Daily reading goal (minutes)
         <input type="number" min={5} max={180} required value={form.daily_minutes || ""} onChange={(e) => change({ daily_minutes: Number(e.target.value) })} />
       </label>
+      <fieldset className="chips">
+        <legend>Favourite genres</legend>
+        {(Object.keys(GENRES) as FavouriteGenre[]).map((genre) => (
+          <label key={genre}>
+            <input type="checkbox" checked={form.favourite_genres.includes(genre)}
+              onChange={(e) => change({ favourite_genres: e.target.checked ? [...form.favourite_genres, genre] : form.favourite_genres.filter((g) => g !== genre) })} />
+            {GENRES[genre]}
+          </label>
+        ))}
+      </fieldset>
       <button className="button" disabled={state === "saving"}>{state === "saving" ? "Saving…" : "Save"}</button>
       <p role="status" className={state === "failed" ? "error" : "muted"}>
         {state === "saved" && "Saved."}
