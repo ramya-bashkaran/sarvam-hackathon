@@ -18,7 +18,7 @@ export function Nav() {
       <ul>
         {ITEMS.map(({ href, label, icon }) => (
           <li key={href}>
-            <Link href={href} aria-current={path.startsWith(href) ? "page" : undefined}>
+            <Link href={href} aria-current={path.startsWith(href) || (href === "/profile" && path === "/insights") ? "page" : undefined}>
               <svg viewBox="0 0 25 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={icon} /></svg>
               {label}
             </Link>
