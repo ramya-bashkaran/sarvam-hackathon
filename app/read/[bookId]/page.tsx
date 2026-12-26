@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Reader } from "@/components/reader/Reader";
+import { requireReader } from "@/lib/supabase/server";
+import type { Annotation, LibraryItem } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Reading" };
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export default async function ReadPage({ params, searchParams }: PageProps<"/read/[bookId]">) {
+  const { bookId } = await params;
+  const { chapter: asked } = await searchParams;
+  if (!UUID.test(bookId)) notFound();
+  const { supabase, reader } = await requireReader();
+
+  const [entry, contents, annotations] = await Promise.all([
+    supabase.from("library_entries").select("*, books(*)").eq("book_id", bookId).eq("user_id", reader.id).maybeSingle<LibraryItem>(),
+    supabase.from("chapters").select("position, title").eq("book_id", bookId).order("position"),
+    supabase.from("annotations").select("*").eq("book_id", bookId).order("chapter_position").order("paragraph").order("created_at").limit(1000),
+  ]);
+  const problem = entry.error ?? contents.error ?? annotations.error;
+  if (problem) throw new Error(`Could not open the book: ${problem.message}`);
+  if (!entry.data?.books || !contents.data?.length) notFound();
+
+  const wanted = typeof asked === "string" && /^\d{1,3}$/.test(asked) ? Number(asked) : entry.data.chapter_position;
+  const position = Math.min(wanted, contents.data.length - 1);
+  const chapter = await supabase.from("chapters").select("paragraphs").eq("book_id", bookId).eq("position", position).single();
+  if (chapter.error) throw new Error(`Could not open the chapter: ${chapter.error.message}`);
+
+  return (
+    <Reader
+      key={`${bookId}-${position}`}
+      item={entry.data}
+      position={position}
+      chapters={contents.data.map((c) => c.title as string)}
+      paragraphs={chapter.data.paragraphs as string[]}
+      initialAnnotations={annotations.data as Annotation[]}
+      startAt={position === entry.data.chapter_position ? entry.data.paragraph : 0}
+    />
+  );
+}

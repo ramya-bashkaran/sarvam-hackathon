@@ -1,0 +1,186 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Bee } from "@/components/bee/Bee";
+import { pickedText, segments, type PickedText } from "@/lib/reader";
+import { createClient } from "@/lib/supabase/client";
+import { themeStyle, type ThemeKey } from "@/lib/themes";
+import type { Annotation, LibraryItem } from "@/lib/types";
+import { Contents } from "./Contents";
+import { ReaderSettings } from "./ReaderSettings";
+import { useProgress } from "./useProgress";
+import { useSettings } from "./useSettings";
+
+interface Props {
+  item: LibraryItem;
+  position: number;
+  chapters: string[];
+  paragraphs: string[];
+  initialAnnotations: Annotation[];
+  startAt: number;
+}
+
+type Panel = "contents" | "settings" | null;
+
+export function Reader({ item, position, chapters, paragraphs, initialAnnotations, startAt }: Props) {
+  const router = useRouter();
+  const book = item.books;
+  const text = useRef<HTMLDivElement>(null);
+  const [annotations, setAnnotations] = useState(initialAnnotations);
+  const [override, setOverride] = useState<ThemeKey | null>(item.theme_override);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [picked, setPicked] = useState<PickedText[]>([]);
+  const [writing, setWriting] = useState<{ picked: PickedText[]; note: string } | null>(null);
+  const [message, setMessage] = useState("");
+  const { settings, change, mode, changeMode } = useSettings();
+  const { place, save } = useProgress(item, position, paragraphs.length, startAt, text);
+  const theme = override ?? book.genre;
+  const lang = book.language === "other" ? undefined : book.language;
+  const last = position === chapters.length - 1;
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const onSelect = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setPicked(text.current ? pickedText(text.current, document.getSelection()) : []), 150);
+    };
+    document.addEventListener("selectionchange", onSelect);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("selectionchange", onSelect);
+    };
+  }, []);
+
+  async function annotate(kind: Annotation["kind"], where: PickedText[], note = "") {
+    const rows = where.map((p, i) => ({
+      book_id: item.book_id, kind, chapter_position: position, paragraph: p.paragraph,
+      start_offset: p.start, end_offset: p.end, quote: p.quote.slice(0, 5000), note: i === 0 ? note : "",
+    }));
+    const { data, error } = await createClient().from("annotations").insert(rows).select();
+    if (error) {
+      setMessage("We couldn't save that. Check your connection and try again.");
+      return false;
+    }
+    setAnnotations((all) => [...all, ...(data as Annotation[])]);
+    document.getSelection()?.removeAllRanges();
+    setPicked([]);
+    setMessage({ bookmark: "Bookmark added.", highlight: "Highlighted.", note: "Note saved." }[kind]);
+    return true;
+  }
+
+  async function removeAnnotation(id: string) {
+    const { error } = await createClient().from("annotations").delete().eq("id", id);
+    if (error) return setMessage("We couldn't remove that. Try again.");
+    setAnnotations((all) => all.filter((a) => a.id !== id));
+  }
+
+  const bookmark = () => {
+    const p = place.current;
+    return annotate("bookmark", [{ paragraph: p, start: 0, end: 0, quote: paragraphs[p]?.slice(0, 120) ?? "" }]);
+  };
+
+  async function changeTheme(next: ThemeKey | null) {
+    const before = override;
+    setOverride(next);
+    const { error } = await createClient().from("library_entries").update({ theme_override: next }).eq("book_id", item.book_id).eq("user_id", item.user_id);
+    if (error) {
+      setOverride(before);
+      setMessage("We couldn't change the look. Try again.");
+    }
+  }
+
+  async function finish() {
+    const { error } = await createClient().from("library_entries").update({ shelf: "finished", percent: 100 }).eq("book_id", item.book_id).eq("user_id", item.user_id);
+    if (error) return setMessage("We couldn't mark this as finished. Try again.");
+    router.push("/library");
+    router.refresh();
+  }
+
+  async function goTo(chapter: number, paragraph = 0) {
+    if (chapter === position) {
+      text.current?.querySelector(`[data-p="${paragraph}"]`)?.scrollIntoView({ block: "center" });
+      setPanel(null);
+      return;
+    }
+    await save();
+    router.push(`/read/${item.book_id}?chapter=${chapter}`);
+  }
+
+  const here = annotations.filter((a) => a.chapter_position === position);
+  const style = {
+    ...themeStyle(theme),
+    "--reader-size": `${settings.size}px`, "--reader-spacing": settings.spacing, "--reader-width": `${settings.width}rem`,
+  } as React.CSSProperties;
+
+  return (
+    <div className="reader" data-theme={theme} style={style}>
+      <header className="reader-bar">
+        <Link href="/library" className="bar-button" onClick={() => void save()}>Library</Link>
+        <span className="bar-title" lang={lang}>{book.title}</span>
+        <button className="bar-button" aria-expanded={panel === "contents"} onClick={() => setPanel(panel === "contents" ? null : "contents")}>Contents</button>
+        <button className="bar-button" onClick={() => void bookmark()}>Bookmark</button>
+        <button className="bar-button" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? null : "settings")}>Display</button>
+      </header>
+
+      {panel === "contents" && (
+        <Contents chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p) => void goTo(c, p)} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
+      )}
+      {panel === "settings" && (
+        <ReaderSettings settings={settings} change={change} mode={mode} changeMode={changeMode} genre={book.genre} override={override} changeTheme={(t) => void changeTheme(t)} onClose={() => setPanel(null)} />
+      )}
+
+      <main>
+        <div className="chapter-head atmosphere">
+          <div>
+            <p>Chapter {position + 1} of {chapters.length}</p>
+            <h1 className="book-title" lang={lang}>{chapters[position]}</h1>
+          </div>
+          <Bee outfit={theme} size={104} label />
+        </div>
+
+        <div className="book-text" ref={text} lang={lang}>
+          {paragraphs.map((paragraph, i) => {
+            const marks = here.filter((a) => a.paragraph === i);
+            return (
+              <p key={i} data-p={i} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
+                {segments(paragraph, marks).map((part, n) =>
+                  part.annotation ? (
+                    <mark key={n} data-kind={part.annotation.kind} title={part.annotation.note || undefined}>{part.text}</mark>
+                  ) : (
+                    <span key={n}>{part.text}</span>
+                  ),
+                )}
+              </p>
+            );
+          })}
+        </div>
+
+        <nav className="chapter-nav" aria-label="Chapters">
+          {position > 0 && <button className="button quiet" onClick={() => void goTo(position - 1)}>Previous chapter</button>}
+          {last ? <button className="button" onClick={() => void finish()}>I finished this book</button> : <button className="button" onClick={() => void goTo(position + 1)}>Next chapter</button>}
+        </nav>
+      </main>
+
+      {picked.length > 0 && !writing && (
+        <div className="pick-bar" role="toolbar" aria-label="Selected text">
+          <button onMouseDown={(e) => e.preventDefault()} onClick={() => void annotate("highlight", picked)}>Highlight</button>
+          <button onMouseDown={(e) => e.preventDefault()} onClick={() => setWriting({ picked, note: "" })}>Add note</button>
+        </div>
+      )}
+      {writing && (
+        <form className="pick-bar note" onSubmit={async (event) => { event.preventDefault(); if (await annotate("note", writing.picked, writing.note.trim())) setWriting(null); }}>
+          <label>
+            Your note
+            <textarea autoFocus required maxLength={5000} rows={3} value={writing.note} onChange={(e) => setWriting({ ...writing, note: e.target.value })} />
+          </label>
+          <div className="row">
+            <button className="button" disabled={!writing.note.trim()}>Save note</button>
+            <button type="button" className="button quiet" onClick={() => setWriting(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
+      <p className="toast" role="status" key={message} hidden={!message} onAnimationEnd={() => setMessage("")}>{message}</p>
+    </div>
+  );
+}
