@@ -156,7 +156,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           aria-pressed={lamp}
         >
           <span className="lamp-icon" aria-hidden="true">{lamp ? "💡" : "🌙"}</span>
-          <span className="lamp-text">{lamp ? "Lamp" : "Night"}</span>
+          <span className="lamp-text">{lamp ? "Lamp" : "Turn on"}</span>
         </button>
         <button className="bar-button" onClick={() => void bookmark()}>Bookmark</button>
         <button className="bar-button" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? null : "settings")}>Display</button>

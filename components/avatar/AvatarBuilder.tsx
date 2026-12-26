@@ -8,6 +8,12 @@ import { Avatar } from "./Avatar";
 
 const words = (option: string) => option.charAt(0).toUpperCase() + option.slice(1).replace("-", " ");
 
+const BURST = Array.from({ length: 12 }, (_, i) => {
+  const angle = (i / 12) * Math.PI * 2;
+  const reach = 90 + (i % 3) * 30;
+  return { x: `${Math.round(Math.cos(angle) * reach)}px`, y: `${Math.round(Math.sin(angle) * reach)}px`, symbol: ["✨", "⭐", "✦", "💜"][i % 4] };
+});
+
 /** Draws the reader. They can describe themselves for a first version, then change every part. */
 export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: unknown }) {
   const router = useRouter();
@@ -15,6 +21,8 @@ export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: un
   // Each change bumps this, which replays the bee's fly-in and the avatar's pop.
   const [tick, setTick] = useState(0);
   const [celebrate, setCelebrate] = useState(false);
+  // Bumped to replay the sparkle burst on the stage.
+  const [burst, setBurst] = useState(0);
   const update = (next: Traits | ((now: Traits) => Traits)) => {
     setTraits(next);
     setTick((n) => n + 1);
@@ -58,6 +66,7 @@ export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: un
     if (error) return setProblem("We couldn't save your avatar. Try again.");
     setMessage("Avatar saved.");
     setCelebrate(true);
+    setBurst((n) => n + 1);
     router.refresh();
   }
 
@@ -67,6 +76,7 @@ export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: un
       return [key, options[Math.floor(Math.random() * options.length)]];
     }))));
     setMessage("");
+    setBurst((n) => n + 1);
   }
 
   return (
@@ -82,6 +92,11 @@ export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: un
           <div className="av-stage">
             <div key={`bee-${tick}`} className="av-bee"><Bee size={64} action={celebrate ? "hearts" : "flutter"} /></div>
             <div key={`pop-${tick}`} className="av-pop"><div className="av-float"><Avatar traits={traits} size={200} label="Your avatar" /></div></div>
+            {burst > 0 && (
+              <div key={`burst-${burst}`} className="av-burst" aria-hidden="true">
+                {BURST.map(({ x, y, symbol }, i) => <span key={i} style={{ "--x": x, "--y": y } as CSSProperties}>{symbol}</span>)}
+              </div>
+            )}
           </div>
           <form className="stack tight" onSubmit={suggest}>
             <label>

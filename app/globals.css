@@ -836,6 +836,8 @@ dialog > * + * { margin-top: 1rem; }
 .bar-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.6rem; border: 0; border-radius: 10px; background: none; color: var(--ink); font-weight: 600; font-size: 0.9688rem; text-decoration: none; }
 .bar-button:hover, .bar-button[aria-expanded="true"] { background: var(--mark); }
 @media (max-width: 34rem) { .bar-title { visibility: hidden; } }
+/* The theme and phone-view switcher floats over the top right on wide windows, so keep the bar's buttons clear of it. */
+@media (min-width: 48rem) { html:not([data-phone-frame="true"]) .reader-bar { padding-right: 14rem; } }
 .chapter-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; padding: clamp(2rem, 8vw, 4.5rem) max(1.25rem, calc((100% - var(--reader-width)) / 2 + 1.25rem)) 1.5rem; border-bottom: 1px solid var(--line); background-color: var(--surface); }
 .chapter-head > div { min-width: 0; }
 .chapter-head p { color: var(--muted); font-weight: 600; }
@@ -1033,9 +1035,16 @@ dialog > * + * { margin-top: 1rem; }
 .reader[data-lamp="off"] .bar-title {
   color: #6a6b7a;
 }
+/* Lamp off: the book stays lit and readable. Only the lamp button and the previous and next buttons remain besides it. */
 .reader[data-lamp="off"] .book-frame {
   filter: brightness(0.9) contrast(1.04);
   transition: filter 0.8s ease;
+}
+.reader[data-lamp="off"] .reader-bar > :not(.lamp-toggle),
+.reader[data-lamp="off"] .page-count,
+.reader[data-lamp="off"] .notice,
+.reader[data-lamp="off"] .bee-capsule-widget {
+  visibility: hidden;
 }
 
 /* Bee Light Scene & Glow */
@@ -1612,22 +1621,22 @@ dialog > * + * { margin-top: 1rem; }
   transform: translateY(-2px);
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
 }
-.bee-capsule-orb {
-  position: relative;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  background: var(--surface);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.capsule-glass {
-  font-size: 1.5rem;
-}
+.bee-floating-hub { position: relative; display: flex; align-items: center; gap: 0.4rem; }
+.bee-bubble { position: absolute; right: 0; bottom: calc(100% + 0.6rem); width: max-content; max-width: 14rem; margin: 0; padding: 0.45rem 0.85rem; border-radius: 16px 16px 4px 16px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); font-size: 0.8125rem; font-weight: 600; }
+.bee-home-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); box-shadow: 0 4px 12px rgb(0 0 0 / 0.15); transition: transform 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+.bee-home-btn:hover { color: var(--accent); border-color: var(--accent); transform: translateY(-2px); }
+
+/* The capsule: the top half takes the theme colour */
+.pokeball { position: relative; display: block; width: 64px; height: 64px; padding: 0; overflow: hidden; border: 3px solid var(--ink); border-radius: 50%; background: var(--surface); box-shadow: 0 8px 20px rgb(0 0 0 / 0.25); cursor: pointer; transition: transform 0.2s ease; }
+.pokeball:hover:not(:disabled) { transform: translateY(-3px) rotate(-6deg); }
+.pokeball-top { position: absolute; inset: 0 0 50% 0; border-bottom: 3px solid var(--ink); background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 65%, #fff), var(--accent)); }
+.pokeball-bottom { position: absolute; inset: 50% 0 0 0; background: var(--surface); }
+.pokeball-button { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 24px; height: 24px; translate: -50% -50%; border: 3px solid var(--ink); border-radius: 50%; background: var(--surface); }
+.pokeball-button::after { content: "✦"; color: var(--accent); font-size: 0.75rem; line-height: 1; }
+.pokeball-ghost { position: absolute; right: 20px; bottom: 20px; width: 64px; height: 64px; }
+.pokeball-ghost i { position: absolute; left: 0; width: 100%; height: 50%; border: 3px solid var(--ink); background: var(--surface); }
+.pokeball-ghost i.top { top: 0; border-radius: 64px 64px 0 0; background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 65%, #fff), var(--accent)); transform-origin: center bottom; }
+.pokeball-ghost i.bottom { bottom: 0; border-radius: 0 0 64px 64px; transform-origin: center top; }
 .bee-burst-effect {
   position: absolute;
   inset: -20px;
@@ -1637,6 +1646,8 @@ dialog > * + * { margin-top: 1rem; }
   justify-content: center;
   z-index: 10;
 }
+.bee-burst-effect::before { content: ""; position: absolute; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, var(--mark), transparent 70%); animation: magic-burst 1.3s ease-out forwards; }
+@keyframes magic-burst { 0% { opacity: 0; transform: scale(0.1); } 35% { opacity: 1; transform: scale(1.4); } 100% { opacity: 0; transform: scale(2.2); } }
 .burst-ring {
   position: absolute;
   width: 30px;
@@ -1651,12 +1662,24 @@ dialog > * + * { margin-top: 1rem; }
 }
 .burst-sparkle {
   position: absolute;
-  animation: sparkle-fly 0.65s ease-out forwards;
+  color: var(--accent);
+  font-size: 1.4rem;
+  animation: sparkle-fly 0.9s ease-out forwards;
 }
 .burst-sparkle.s1 { top: -10px; left: 10px; }
 .burst-sparkle.s2 { top: 10px; right: -10px; }
 .burst-sparkle.s3 { bottom: -10px; left: 15px; }
 .burst-sparkle.s4 { bottom: 10px; right: -15px; }
+.bee-capsule-widget .pokeball { animation: pokeball-drop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.bee-capsule-widget .pokeball.is-shaking { animation: pokeball-shake 0.15s infinite; }
+.bee-floating-hub { animation: bee-summon 0.9s 0.25s cubic-bezier(0.2, 1.6, 0.5, 1) both; transform-origin: right bottom; }
+.pokeball-ghost i.top { animation: ghost-top 0.7s ease-in forwards; }
+.pokeball-ghost i.bottom { animation: ghost-bottom 0.7s ease-in forwards; }
+@keyframes pokeball-drop { from { opacity: 0; translate: 0 -40px; scale: 0.6; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes pokeball-shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-6px) rotate(-8deg); } 75% { transform: translateX(6px) rotate(8deg); } }
+@keyframes bee-summon { 0% { opacity: 0; scale: 0.1; translate: 30px 40px; } 70% { opacity: 1; scale: 1.15; translate: 0 -10px; } 100% { opacity: 1; scale: 1; translate: 0 0; } }
+@keyframes ghost-top { to { transform: translateY(-90px) rotate(-30deg); opacity: 0; } }
+@keyframes ghost-bottom { to { transform: translateY(90px) rotate(30deg); opacity: 0; } }
 @keyframes sparkle-fly {
   0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
   100% { transform: translate(var(--tx, 15px), var(--ty, -15px)) scale(1.4); opacity: 0; }
@@ -1676,7 +1699,11 @@ dialog > * + * { margin-top: 1rem; }
   .bee-sleep-zzzs .zzz,
   .bee-hearts-particles .heart,
   .burst-ring,
-  .burst-sparkle {
+  .burst-sparkle,
+  .bee-burst-effect::before,
+  .bee-capsule-widget .pokeball,
+  .bee-floating-hub,
+  .pokeball-ghost i {
     animation: none !important;
     transition: none !important;
   }
@@ -2034,7 +2061,6 @@ a.model-card:hover { border-color: var(--accent); }
 .auth-quote { max-width: none; color: #6b5480; font-size: 0.875rem; font-style: italic; text-align: center; }
 
 .auth-panel { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 3.4rem 4rem; }
-.auth-theme { position: absolute; top: 1.5rem; right: 1.9rem; width: 40px; height: 40px; border: 1px solid var(--a-border); border-radius: 50%; background: var(--a-card); color: var(--a-text); font-size: 1.1rem; line-height: 1; }
 .auth-heading { margin-bottom: 1.8rem; }
 .auth-heading h2 { margin-bottom: 0.5rem; font-size: 2.1rem; }
 .auth-heading p { color: var(--a-muted); font-size: 0.9375rem; }
@@ -2116,10 +2142,17 @@ a.model-card:hover { border-color: var(--accent); }
 .av-options label:hover { transform: translateY(-4px); border-color: var(--accent); }
 .av-soft:hover:not(:disabled) { transform: translateY(-2px); }
 .av-dice { display: inline-block; }
+.av-save { position: relative; overflow: hidden; }
+.av-save::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.4) 50%, transparent 70%); translate: -120% 0; pointer-events: none; }
+.av-burst { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.av-burst span { position: absolute; left: 50%; top: 50%; font-size: 1.5rem; opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .av-bee { animation: av-bee-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both, av-bob 3s ease-in-out 1.2s infinite; }
   .av-pop { animation: av-pop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
   .av-float { animation: av-float 3.5s ease-in-out infinite; }
+  .av-stage { animation: av-glow 4s ease-in-out infinite; }
+  .av-save::before { animation: av-shine 3s infinite; }
+  .av-burst span { animation: av-burst 1.2s ease-out forwards; }
   .av-stage::before, .av-stage::after { animation: auth-twinkle 2s infinite alternate; }
   .av-stage::after { animation-delay: 0.8s; }
   .av-options label { animation: av-rise 0.35s ease-out both; animation-delay: calc(var(--i, 0) * 45ms); }
@@ -2133,6 +2166,9 @@ a.model-card:hover { border-color: var(--accent); }
 @keyframes av-float { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-10px) rotate(1.5deg); } }
 @keyframes av-rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 @keyframes av-roll { to { transform: rotate(360deg) scale(1.2); } }
+@keyframes av-glow { 0%, 100% { box-shadow: inset 0 0 25px rgb(255 255 255 / 0.25), 0 0 10px color-mix(in srgb, var(--accent) 20%, transparent); } 50% { box-shadow: inset 0 0 55px rgb(255 255 255 / 0.45), 0 0 28px color-mix(in srgb, var(--accent) 50%, transparent); } }
+@keyframes av-shine { 0% { translate: -120% 0; } 40%, 100% { translate: 120% 0; } }
+@keyframes av-burst { 0% { translate: -50% -50%; scale: 0.2; opacity: 1; } 100% { translate: calc(-50% + var(--x)) calc(-50% + var(--y)); scale: 1.5; rotate: 180deg; opacity: 0; } }
 
 /* The login screen inside the phone frame: the frame is narrow even on a wide window, so use the phone layout */
 html[data-phone-frame="true"] .auth { flex: none; min-height: 100%; padding: 0; }
@@ -2170,4 +2206,32 @@ html[data-phone-frame="true"] .auth-heading h2 { font-size: 1.7rem; }
 @keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 60rem) {
   html:not([data-phone-frame="true"]) .mobile-drawer, html:not([data-phone-frame="true"]) .mobile-drawer-backdrop { display: none; }
+}
+
+/* Magic: twinkling stars, pages that rise in, and a shimmer on buttons */
+.page { position: relative; z-index: 1; }
+.magic-sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.magic-sky span { position: absolute; left: var(--x); top: var(--y); color: var(--accent); font-size: var(--s); line-height: 1; opacity: 0; }
+.magic-sky i { position: absolute; left: var(--x); bottom: -2rem; color: var(--accent); font-size: var(--s); font-style: normal; line-height: 1; opacity: 0; }
+.button { position: relative; overflow: hidden; }
+.button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%); translate: -120% 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .magic-sky span { animation: magic-twinkle 5s ease-in-out infinite; animation-delay: var(--d); }
+  .magic-sky i { animation: magic-rise-up var(--t) linear infinite; animation-delay: var(--d); }
+  .page > * { animation: magic-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .page > :nth-child(2) { animation-delay: 0.08s; }
+  .page > :nth-child(3) { animation-delay: 0.16s; }
+  .page > :nth-child(n + 4) { animation-delay: 0.24s; }
+  .button:hover:not(:disabled)::after { translate: 120% 0; transition: translate 0.6s ease; }
+}
+@keyframes magic-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  50% { opacity: 0.35; transform: scale(1) rotate(90deg); }
+}
+@keyframes magic-rise { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes magic-rise-up {
+  0% { transform: translateY(0) rotate(0deg) scale(0.4); opacity: 0; }
+  15% { opacity: 0.35; }
+  80% { opacity: 0.3; }
+  100% { transform: translateY(-110vh) rotate(300deg) scale(1.2); opacity: 0; }
 }

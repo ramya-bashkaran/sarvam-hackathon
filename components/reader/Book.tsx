@@ -4,6 +4,7 @@ import type { ParagraphStyle } from "@/lib/books/types";
 import { pageOf, paginate, type Page } from "@/lib/pagination";
 import { segments } from "@/lib/reader";
 import type { Annotation } from "@/lib/types";
+import { usePhoneFrame } from "@/components/shell/PhoneFrame";
 import { measurer } from "./measure";
 
 export interface BookHandle {
@@ -52,7 +53,9 @@ export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutK
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [pages, setPages] = useState<Page[] | null>(null);
   const [narrow, setNarrow] = useState(false);
-  const single = narrow || phone;
+  // The Android phone frame is narrow on a wide window, so the screen size alone would still show a two-page spread.
+  const { enabled: framed } = usePhoneFrame();
+  const single = narrow || phone || framed;
   const [where, setWhere] = useState<Place>(() => ({ kind: startAt === 0 ? "title" : "text", paragraph: startAt, offset: 0 }));
 
   useEffect(() => {

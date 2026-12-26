@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { GoogleButton } from "./GoogleButton";
-import { ThemeButton } from "./ThemeButton";
 
 type Mode = "login" | "signup";
 type Note = { kind: "error" | "ok"; text: string } | null;
@@ -100,7 +99,6 @@ export function AuthScreen({ linkExpired }: { linkExpired: boolean }) {
         </section>
 
         <section className="auth-panel">
-          <ThemeButton />
           <div className="auth-heading">
             <h2>{signup ? "Create your account ✨" : "Welcome back! 👋"}</h2>
             <p>{signup ? "Your reading adventure starts here." : "Your next chapter is waiting for you."}</p>

@@ -2,7 +2,7 @@
 import { useSettings } from "@/components/reader/useSettings";
 
 /** Switches the whole app between light and dark. The choice is saved on this device. */
-export function ThemeButton({ className = "auth-theme" }: { className?: string }) {
+export function ThemeButton({ className }: { className: string }) {
   const { mode, changeMode } = useSettings();
   function toggle() {
     const dark = mode === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : mode === "dark";
