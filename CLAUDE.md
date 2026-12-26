@@ -23,7 +23,7 @@ These points come from search results for the official FAQ. Confirm them on Disc
 
 ## Main flow
 
-1. **Upload** a PDF, EPUB, TXT or DOCX, or pick a ready book.
+1. **Upload** a PDF, EPUB, TXT or DOCX, photograph pages of a printed book, or pick a ready book.
 2. **Settle in.** Readora suggests a genre, then applies a matching theme and bee.
 3. **Listen** to a short two-host podcast about the chapter. It avoids spoilers and ends with a question to carry into the reading.
 4. **Read,** and ask BookieBee about any passage.
@@ -42,6 +42,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | Phase | Feature | First version |
 |---|---|---|
 | 1 | Accounts and library | Guest and email link, four formats, shelves, search |
+| 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
 | 1 | Reader | Position, bookmarks, highlights, notes, text settings |
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each |
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
@@ -61,7 +62,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 3 | Recommendations | Next book from ready books and the reader's library |
 | 3 | Adaptive quizzes | Difficulty follows recent scores |
 
-Not in this build: Apple and Google sign-in, scanned books, downloadable podcasts, notifications, seasonal events.
+Not in this build: Apple and Google sign-in, downloadable podcasts, notifications, seasonal events.
 
 ## Who builds what
 
@@ -114,6 +115,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 - Supabase for sign-in, Postgres and audio storage.
 - Sarvam AI for all AI features.
 - Books are read in the browser. We save the text, not the original file.
+- Pictures of single pages go to Sarvam only when the reader agrees. The notice says Sarvam may keep them for up to 45 days.
 - No vector store. BookieBee uses the current chapter plus Postgres text search over earlier ones.
 
 | Job | Sarvam product |
@@ -121,6 +123,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. Setup is in `docs/voice-agent.md` |
 | Text chat | `sarvam-105b-conversations` |
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
+| Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Backup voice clips to text | `saaras:v4` |
 | Podcast voices and reading aloud | `bulbul:v4-flash` |
 | Short translations | `mayura:v1` |
@@ -133,7 +136,18 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - The whole account shares 60 chat requests a minute on the starter plan.
 - `mayura:v1` translates up to 1,000 characters per request.
 - Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
+- Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
 - Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
+
+Our own daily limits are in the `private.daily_limits` table. Change them in Supabase's SQL editor, with no deploy:
+
+| Name | Each reader | Everyone |
+|---|---|---|
+| `chat` | 60 requests | 2,000 requests |
+| `voice` | 3 calls | 6 calls |
+| `pages` | 40 pages | 120 pages |
+
+Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
 Reported but not checked yet:
 
@@ -149,7 +163,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File reading, themes, reader logic, BookieBee, talks, cards |
+| `npm test` | File and page reading, themes, reader logic, BookieBee, talks, cards |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |

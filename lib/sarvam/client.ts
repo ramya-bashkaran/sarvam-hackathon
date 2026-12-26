@@ -46,7 +46,18 @@ export function errorFor(status: number): SarvamErrorCode {
   return "failed";
 }
 
-async function post(path: string, body: unknown, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+export interface Call {
+  /** Sent as JSON. Leave out for a GET request. */
+  json?: unknown;
+  /** Sent as a form with files. */
+  form?: FormData;
+  headers?: Record<string, string>;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}
+
+/** One call to Sarvam. Busy moments and dropped connections get a second try. */
+export async function call(path: string, { json, form, headers, timeoutMs, signal }: Call): Promise<Response> {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new SarvamError("setup");
   const base = process.env.SARVAM_API_URL || "https://api.sarvam.ai";
@@ -56,9 +67,9 @@ async function post(path: string, body: unknown, timeoutMs: number, signal?: Abo
     let code: SarvamErrorCode;
     try {
       const response = await fetch(base + path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "api-subscription-key": key },
-        body: JSON.stringify(body),
+        method: json || form ? "POST" : "GET",
+        headers: { ...(json ? { "Content-Type": "application/json" } : {}), "api-subscription-key": key, ...headers },
+        body: json ? JSON.stringify(json) : form,
         signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
         cache: "no-store",
       });
@@ -76,6 +87,8 @@ async function post(path: string, body: unknown, timeoutMs: number, signal?: Abo
     await new Promise((resolve) => setTimeout(resolve, 800));
   }
 }
+
+const post = (path: string, json: unknown, timeoutMs: number, signal?: AbortSignal) => call(path, { json, timeoutMs, signal });
 
 function chatBody({ model, messages, maxTokens, temperature = 0.4 }: ChatRequest) {
   return {

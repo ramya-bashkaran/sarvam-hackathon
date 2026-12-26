@@ -1,4 +1,4 @@
-import type { Block, RawBook, RawChapter } from "./types";
+import type { Block, Bookmark, RawBook, RawChapter } from "./types";
 import { BookError } from "./types";
 import { compact, continues, dropRunningText, joinLines, measure, pageQuality, readPage, toBlocks, type PageBlock, type Piece } from "./layout";
 import { countWords, isChapterHeading, splitByLength, splitIntoChapters, textOf } from "./text";
@@ -9,7 +9,7 @@ type PdfDocument = Awaited<ReturnType<PdfLib["getDocument"]>["promise"]>;
 /** Chapters longer than this are cut into parts. */
 const LONG_CHAPTER = 9000;
 
-async function loadPdfLib(): Promise<PdfLib> {
+export async function loadPdfLib(): Promise<PdfLib> {
   if (process.env.VITEST) return (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfLib;
   const lib = await import("pdfjs-dist");
   lib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
@@ -31,17 +31,26 @@ async function readPieces(doc: PdfDocument, n: number): Promise<Piece[]> {
   return pieces;
 }
 
-export async function readPdf(bytes: Uint8Array): Promise<RawBook> {
+/** Whether a page with no text shows a picture, which may be a scan. */
+async function hasPicture(lib: PdfLib, doc: PdfDocument, n: number): Promise<boolean> {
+  const { fnArray } = await (await doc.getPage(n)).getOperatorList();
+  const pictures: number[] = [lib.OPS.paintImageXObject, lib.OPS.paintInlineImageXObject, lib.OPS.paintImageMaskXObject];
+  return fnArray.some((fn: number) => pictures.includes(fn));
+}
+
+export async function openPdf(bytes: Uint8Array): Promise<{ lib: PdfLib; doc: PdfDocument; close: () => Promise<void> }> {
   const lib = await loadPdfLib();
   // pdf.js takes over the buffer it is given, so pass a copy.
   const task = lib.getDocument({ data: bytes.slice(), isEvalSupported: false, verbosity: 0 } as Parameters<PdfLib["getDocument"]>[0]);
-  let doc: PdfDocument;
   try {
-    doc = await task.promise;
+    return { lib, doc: await task.promise, close: () => task.destroy() };
   } catch (error) {
     throw new BookError((error as Error)?.name === "PasswordException" ? "locked" : "unreadable");
   }
+}
 
+export async function readPdf(bytes: Uint8Array): Promise<RawBook> {
+  const { lib, doc, close } = await openPdf(bytes);
   try {
     if (doc.numPages > 3000) throw new BookError("too_long");
     const pages = [];
@@ -51,34 +60,29 @@ export async function readPdf(bytes: Uint8Array): Promise<RawBook> {
       characters += pieces.reduce((sum, p) => sum + p.text.trim().length, 0);
       pages.push(readPage(pieces));
     }
-    if (characters / doc.numPages < 25) throw new BookError("scanned");
+    const info = (await doc.getMetadata().catch(() => null))?.info as { Title?: string; Author?: string } | undefined;
+    const title = info?.Title && !/^(untitled|microsoft word)|\.(docx?|indd|pdf|qxd)$/i.test(info.Title) ? info.Title : "";
+    const about = { title, author: info?.Author ?? "", bookmarks: await readBookmarks(doc) };
+    if (characters / doc.numPages < 25) throw new BookError("scanned", { ...about, pages: pages.map(() => []) });
 
     const body = dropRunningText(pages);
     const measures = measure(body);
     const blocks = body.map((columns) => toBlocks(columns, measures));
 
-    const info = (await doc.getMetadata().catch(() => null))?.info as { Title?: string; Author?: string } | undefined;
-    const title = info?.Title && !/^(untitled|microsoft word)|\.(docx?|indd|pdf|qxd)$/i.test(info.Title) ? info.Title : "";
-    return {
-      title,
-      author: info?.Author ?? "",
-      chapters: toChapters(blocks, await readBookmarks(doc)),
-      untidyPages: body.flatMap((columns, i) => (pageQuality(columns) === "jumbled" ? [i + 1] : [])),
-    };
+    const untidyPages: number[] = [];
+    for (const [i, columns] of body.entries()) {
+      const quality = pageQuality(columns);
+      // A first or last page with no text is nearly always the cover.
+      const inside = i > 0 && i < body.length - 1;
+      if (quality === "jumbled" || (quality === "empty" && inside && (await hasPicture(lib, doc, i + 1)))) untidyPages.push(i + 1);
+    }
+    return { title: about.title, author: about.author, chapters: toChapters(blocks, about.bookmarks), untidyPages, pdf: { ...about, pages: blocks } };
   } finally {
-    await task.destroy();
+    await close();
   }
 }
 
 // Chapters -------------------------------------------------------------------
-
-export interface Bookmark {
-  title: string;
-  page: number;
-  /** How far up the page it points, when the file says. */
-  top: number | null;
-  children: Bookmark[];
-}
 
 type Outline = NonNullable<Awaited<ReturnType<PdfDocument["getOutline"]>>>;
 
@@ -105,7 +109,7 @@ async function readBookmarks(doc: PdfDocument): Promise<Bookmark[]> {
 }
 
 /** Joins paragraphs that run across a page break. */
-function flow(pages: Block[][]): Block[] {
+export function flow(pages: Block[][]): Block[] {
   const out: Block[] = [];
   for (const page of pages) {
     page.forEach(({ text, style }, i) => {
@@ -172,7 +176,7 @@ function fromBookmarks(pages: PageBlock[][], bookmarks: Bookmark[]): RawChapter[
 }
 
 /** The title is shown above the chapter, so it doesn't need to be the first line too. */
-function withoutTitle(paragraphs: Block[], title: string): Block[] {
+export function withoutTitle(paragraphs: Block[], title: string): Block[] {
   let rest = compact(title);
   let skip = 0;
   while (skip < Math.min(3, paragraphs.length - 1)) {

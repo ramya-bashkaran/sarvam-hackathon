@@ -1,9 +1,10 @@
-import type { BookFormat, ParsedBook, RawBook } from "./types";
+import type { PageBlock } from "./layout";
+import type { BookFormat, ParsedBook, PdfPages, RawBook } from "./types";
 import { BookError } from "./types";
 import { finishBook } from "./text";
 
 export { BookError } from "./types";
-export type { BookFormat, BookLanguage, ParagraphStyle, ParsedBook, ParsedChapter } from "./types";
+export type { BookFormat, BookLanguage, ParagraphStyle, ParsedBook, ParsedChapter, PdfPages } from "./types";
 
 export const ACCEPTED_FILES = ".pdf,.epub,.txt,.docx";
 const MAX_FILE_BYTES = 30 * 1024 * 1024;
@@ -36,5 +37,27 @@ export async function parseBook(file: { name: string; size: number; arrayBuffer(
     console.error("Could not read this book", error);
     throw new BookError("unreadable");
   }
-  return finishBook(raw, format, file.name);
+  try {
+    return { ...finishBook(raw, format, file.name), ...(raw.pdf && { pdf: raw.pdf }) };
+  } catch (error) {
+    // Old fonts can hide the letters of a PDF that looks fine. Its pages can still be read as pictures.
+    if (raw.pdf && error instanceof BookError && error.code === "unreadable") throw new BookError("scanned", { ...raw.pdf, pages: raw.pdf.pages.map(() => []) });
+    throw error;
+  }
+}
+
+/** Puts pages that were read again back in their place, and builds the chapters afresh. */
+export async function withPages(pdf: PdfPages, read: Map<number, PageBlock[]>, filename: string, untidy: number[] = []): Promise<ParsedBook> {
+  const { toChapters } = await import("./pdf");
+  const next = { ...pdf, pages: pdf.pages.map((blocks, i) => read.get(i + 1) ?? blocks) };
+  const book = finishBook({ ...next, chapters: toChapters(next.pages, next.bookmarks), untidyPages: untidy.filter((n) => !read.has(n)) }, "pdf", filename);
+  return { ...book, pdf: next };
+}
+
+/** Photographed pages, in order, become one chapter. */
+export async function chapterFromPages(pages: PageBlock[][], title: string): Promise<ParsedBook> {
+  const { flow, withoutTitle } = await import("./pdf");
+  const all = flow(pages);
+  const own = all[0]?.style === "heading" ? all[0].text : "";
+  return finishBook({ chapters: [{ title: own || title, paragraphs: withoutTitle(all, own) }] }, "photo", title);
 }

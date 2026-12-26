@@ -166,12 +166,45 @@ delete from public.books where title = 'Private book';
 select pg_temp.expect('cards stay when their book is removed', (select count(*) = 2 and bool_and(book_id is null and talk_id is null) from public.cards));
 rollback;
 
+-- Pages: limited for each reader and for everyone, and a job belongs to whoever started it.
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('a reader starts with 40 pages', public.pages_left() = 40);
+select public.claim_pages(10) as page_job \gset
+select set_config('test.page_job', :'page_job', false);
+select pg_temp.expect('pages are counted', public.pages_left() = 30);
+update public.page_jobs set sarvam_job = 'job-1' where id = :'page_job';
+update public.page_jobs set sarvam_job = 'job-2';
+select pg_temp.expect('a job is named once', (select sarvam_job = 'job-1' from public.page_jobs));
+select pg_temp.blocked('changing the page count', 'update public.page_jobs set pages = 1');
+select pg_temp.blocked('deleting a page job', 'delete from public.page_jobs');
+select pg_temp.blocked('making a page job by hand', $$insert into public.page_jobs (user_id, day, pages) values (auth.uid(), current_date, 1)$$);
+select pg_temp.blocked('eleven pages at once', 'select public.claim_pages(11)');
+select pg_temp.blocked('reading the limits', 'select * from private.daily_limits');
+select public.claim_pages(10), public.claim_pages(10), public.claim_pages(5);
+select pg_temp.expect('too few pages left', public.claim_pages(6) is null and public.claim_pages(5) is not null and public.claim_pages(1) is null);
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no page jobs, and has their own pages', (select count(*) = 0 from public.page_jobs) and public.pages_left() = 40);
+select public.claim_pages(1) as bala_job \gset
+select pg_temp.blocked('naming someone else''s Sarvam job as your own', $$update public.page_jobs set sarvam_job = 'job-1'$$);
+
+-- Pages added later go at the end of the reader's own book.
+delete from public.books where owner_id = :bala;
+select public.create_book('{"title":"Photos","language":"en","format":"photo","wordCount":1}', '[{"title":"One","paragraphs":["Hello"]}]') as photos \gset
+select pg_temp.expect('new chapters go last', public.add_chapters(:'photos', '[{"title":"Two","paragraphs":["Two more words here","And three"],"styles":{"0":"heading"}}]') = 1);
+select pg_temp.expect('the book knows its new size', (select chapter_count = 2 and word_count = 7 from public.books where id = :'photos'));
+select pg_temp.blocked('adding to a ready book', $$select public.add_chapters('10000000-0000-0000-0000-000000000000', '[{"title":"x","paragraphs":["x"]}]')$$);
+select set_config('test.photos', :'photos', false);
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.blocked('adding to someone else''s book', format('select public.add_chapters(%L, ''[{"title":"x","paragraphs":["x"]}]'')', current_setting('test.photos')));
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links']) t;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs']) t;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
+select pg_temp.blocked('visitor claims pages', 'select public.claim_pages(1)');
+select pg_temp.blocked('visitor adds chapters', $$select public.add_chapters(gen_random_uuid(), '[]')$$);
 select pg_temp.blocked('visitor starts a voice call', 'select public.claim_voice_call(gen_random_uuid())');
 select pg_temp.blocked('visitor keeps a card', $$select public.keep_card(gen_random_uuid(), '{}')$$);
 select pg_temp.blocked('visitor creates a book', $$select public.create_book('{}','[]')$$);
@@ -184,7 +217,12 @@ select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('the shared cap applies', public.use_ai_allowance() = -1);
 reset role;
 update private.voice_usage set calls = 0 where user_id = :asha;
-insert into private.voice_usage values (:bala, (now() at time zone 'Asia/Kolkata')::date, 20);
+insert into private.voice_usage values (:bala, (now() at time zone 'Asia/Kolkata')::date, 6);
 set role authenticated;
 select pg_temp.expect('the shared voice cap applies',
   (select public.claim_voice_call(id) = 'shared_limit' from public.talks where voice_at is null limit 1));
+reset role;
+update private.daily_limits set everyone = 41 where name = 'pages';
+set role authenticated;
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('the shared page cap applies, and changes at once', public.pages_left() = 0);
