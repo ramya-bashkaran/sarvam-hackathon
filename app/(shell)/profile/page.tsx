@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { EmailForm } from "@/components/account/EmailForm";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { SignOut } from "@/components/account/SignOut";
@@ -16,7 +17,7 @@ export default async function ProfilePage() {
 
   return (
     <>
-      <h1>Profile</h1>
+      <div className="row spread"><h1>Profile</h1><Link className="button quiet" href="/insights">Your reading</Link></div>
       <div className="columns">
         <section className="card stack">
           <h2>Your avatar</h2>

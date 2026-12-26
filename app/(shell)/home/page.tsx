@@ -7,6 +7,9 @@ import { ReadyBooks } from "@/components/library/ReadyBooks";
 import { CardTile } from "@/components/cards/CardTile";
 import { CARD_COLUMNS, type Card } from "@/lib/cards/types";
 import { Today } from "@/components/play/Today";
+import { NextRead } from "@/components/insights/NextRead";
+import { getDays, getWeek } from "@/lib/insights/load";
+import { recommend } from "@/lib/insights/recommend";
 import { getLibrary, getReadyBooks } from "@/lib/library";
 import { today } from "@/lib/recall/types";
 import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
@@ -17,17 +20,21 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, reader } = await requireReader();
-  const [library, { data: profile }, { data: newest }, { data: play }, { count: due }] = await Promise.all([
+  const [library, { data: profile }, { data: newest }, { data: play }, { count: due }, days] = await Promise.all([
     getLibrary(supabase),
-    supabase.from("profiles").select("display_name, avatar, daily_minutes").eq("id", reader.id).maybeSingle(),
+    supabase.from("profiles").select("display_name, avatar, daily_minutes, favourite_genres, level, language").eq("id", reader.id).maybeSingle(),
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.rpc("play_status"),
     supabase.from("reviews").select("id", { count: "exact", head: true }).lte("due", today()),
+    getDays(supabase, reader.id),
   ]);
-  const ready = library.length ? [] : await getReadyBooks(supabase, library);
+  const [ready, week] = await Promise.all([getReadyBooks(supabase, library), getWeek(supabase, reader.id, days)]);
   const card = newest as unknown as Card | null;
   const current = library.find((item) => item.shelf === "reading");
-  const next = library.filter((item) => item !== current && item.shelf !== "finished").slice(0, 4);
+  const others = library.filter((item) => item !== current && item.shelf !== "finished").slice(0, 4);
+  // A suggestion helps between books, and near the end of one.
+  const suggestion = library.length > 0 && (!current || current.percent >= 80)
+    ? recommend(library, ready, { favourite_genres: profile?.favourite_genres ?? [], level: profile?.level ?? "beginner", language: profile?.language ?? "en" }) : null;
   const theme = current ? (current.theme_override ?? current.books.genre) : "general";
 
   return (
@@ -54,8 +61,15 @@ export default async function HomePage() {
           <Link className="button" href="/library">{library.length ? "Open library" : "Add your own book"}</Link>
         </section>
       )}
-      <ReadyBooks books={ready} />
+      {library.length === 0 && <ReadyBooks books={ready} />}
       {library.length > 0 && <Today status={(play as PlayStatus | null) ?? NEW_DAY} goal={profile?.daily_minutes ?? 10} due={due ?? 0} />}
+      {week.active > 0 && (
+        <section className="notice row spread">
+          <span>This week: <strong>{week.minutes} {week.minutes === 1 ? "minute" : "minutes"}</strong> of reading, {week.talks} {week.talks === 1 ? "conversation" : "conversations"} and {week.cards} {week.cards === 1 ? "card" : "cards"}.</span>
+          <Link href="/insights">See your week</Link>
+        </section>
+      )}
+      {suggestion && <NextRead next={suggestion} />}
       {card && (
         <section className="stack">
           <h2>Your newest card</h2>
@@ -63,11 +77,11 @@ export default async function HomePage() {
           <Link href="/library/cards">See all your cards</Link>
         </section>
       )}
-      {next.length > 0 && (
+      {others.length > 0 && (
         <section>
           <h2>Also in your library</h2>
           <ul className="shelf">
-            {next.map((item) => (
+            {others.map((item) => (
               <li key={item.book_id}>
                 <Link href={`/read/${item.book_id}`}>
                   <BookCover book={item.books} theme={item.theme_override ?? item.books.genre} />
