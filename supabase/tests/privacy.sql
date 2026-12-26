@@ -371,12 +371,83 @@ select pg_temp.blocked('answering someone else''s recall', format('select public
 select pg_temp.blocked('marking someone else''s word', format('select public.mark_word(%L, true)', current_setting('test.word')));
 select set_config('request.jwt.claim.sub', :asha, false);
 
+-- Reading groups. Asha owns one for her uploaded book, and Bala joins.
+insert into public.profiles (id, display_name) values (:asha, 'Asha') on conflict (id) do update set display_name = 'Asha';
+select furthest_chapter as asha_at from public.library_entries where book_id = :'book_id' \gset
+select pg_temp.expect('the group test starts at the first of two or more chapters', :asha_at = 0 and (select chapter_count > 1 from public.books where id = :'book_id'));
+select public.create_group('Quiet readers', '', false, :'book_id', (now() at time zone 'Asia/Kolkata')::date + 14) as grp \gset
+select set_config('test.group', :'grp', false) \g /dev/null
+select invite_code as code from public.groups where id = :'grp' \gset
+select set_config('test.code', :'code', false) \g /dev/null
+select pg_temp.expect('an uploaded book is never attached to the group', (select book_id is null and title <> '' from public.groups where id = :'grp'));
+select public.add_post(:'grp', 0, ' First thought. ') as post \gset
+select set_config('test.post', :'post', false) \g /dev/null
+select pg_temp.blocked('posting past your chapter', format('select public.add_post(%L, 1, ''x'')', :'grp'));
+reset role; update public.cards set book_id = :'book_id', my_example = 'My secret', chapter_position = 0 where id = :'card'; set role authenticated;
+select public.add_post(:'grp', 0, 'My card', :'card') as shared \gset
+select pg_temp.expect('a shared card leaves the private parts out', (select card ? 'idea' and card::text not like '%secret%' and not card ? 'my_example' from public.group_posts where id = :'shared'));
+select public.remove_post(:'shared');
+reset role; update public.cards set chapter_position = 1 where id = :'card'; set role authenticated;
+select pg_temp.blocked('sharing a card from a later chapter', format('select public.add_post(%L, 0, ''x'', %L)', :'grp', :'card'));
+reset role; update public.cards set chapter_position = 0, book_id = null where id = :'card'; set role authenticated;
+select pg_temp.blocked('sharing a card from another book', format('select public.add_post(%L, 0, ''x'', %L)', :'grp', :'card'));
+select pg_temp.blocked('writing a post by hand', format('insert into public.group_posts (group_id, user_id, chapter_position, body) values (%L, auth.uid(), 1, ''x'')', :'grp'));
+select pg_temp.blocked('a group for a book you don''t have', 'select public.create_group(''x'', '''', true, gen_random_uuid(), current_date + 5)');
+
+select set_config('request.jwt.claim.sub', :bala, false);
+insert into public.profiles (id, display_name) values (:bala, 'Bala') on conflict (id) do update set display_name = 'Bala';
+select pg_temp.expect('a private group is hidden from everyone else', public.group_home(:'grp') is null and public.group_talk(:'grp', 0) is null
+  and (select count(*) from public.groups) + (select count(*) from public.group_members) + (select count(*) from public.group_posts) = 0
+  and jsonb_array_length(public.groups_list() -> 'open') = 0);
+select pg_temp.blocked('joining a private group without its code', format('select public.join_group(%L)', :'grp'));
+select pg_temp.blocked('joining with a wrong code', 'select public.join_group(null, ''nope'')');
+select pg_temp.expect('the invite shows the group, and never its code or members', (select g ->> 'name' = 'Quiet readers' and not g ? 'inviteCode' and not g ? 'people' from public.group_by_code(:'code') g));
+select pg_temp.expect('the code lets you in', public.join_group(null, :'code') = :'grp');
+select pg_temp.expect('joining shares no book', (select count(*) = 0 from public.books where id = :'book_id') and (select count(*) = 0 from public.chapters where book_id = :'book_id'));
+select pg_temp.expect('without a copy, the discussion stays shut', public.group_talk(:'grp', 0) is null and (select count(*) = 0 from public.group_posts));
+select pg_temp.expect('but members see each other and how many posts wait', (select jsonb_array_length(g -> 'people') = 2 and g -> 'posts' = '{"0":1}' and g -> 'reported' = '[]' from public.group_home(:'grp') g));
+select pg_temp.blocked('linking a copy you don''t have', format('select public.link_copy(%L, %L)', :'grp', :'book_id'));
+select public.create_book('{"title":"Bala''s copy","author":"","format":"txt","language":"en"}', '[{"title":"One","paragraphs":["a"]},{"title":"Two","paragraphs":["b"]},{"title":"Three","paragraphs":["c"]},{"title":"Four","paragraphs":["d"]},{"title":"Five","paragraphs":["e"]},{"title":"Six","paragraphs":["f"]},{"title":"Seven","paragraphs":["g"]},{"title":"Eight","paragraphs":["h"]}]') as copy \gset
+select public.link_copy(:'grp', :'copy');
+select pg_temp.expect('a copy with more chapters isn''t counted as further along', public.group_talk(:'grp', 0) is null);
+update public.library_entries set furthest_chapter = 7 where book_id = :'copy';
+select pg_temp.expect('reaching the chapter opens it', (select jsonb_array_length(t) = 1 and t -> 0 ->> 'body' = 'First thought.' and t -> 0 ->> 'name' = 'Asha' from public.group_talk(:'grp', 0) t) and (select count(*) = 1 from public.group_posts));
+select public.add_post(:'grp', 1, 'A spoiler!') as spoiler \gset
+select set_config('test.spoiler', :'spoiler', false) \g /dev/null
+select pg_temp.blocked('removing someone else''s post', format('select public.remove_post(%s)', :'post'));
+select pg_temp.blocked('removing the owner', format('select public.remove_member(%L, %L)', :'grp', :asha));
+select pg_temp.blocked('following someone who hasn''t allowed it', format('select public.follow_reader(%L, true)', :asha));
+select public.report_post(:'post', 'x');
+select pg_temp.expect('a reported post disappears for the reader who reported it', jsonb_array_length(public.group_talk(:'grp', 0)) = 0 and (select count(*) = 0 from public.group_posts where id = :'post'));
+select pg_temp.blocked('reading the reports', 'select * from private.post_reports');
+select pg_temp.blocked('clearing reports as a member', format('select public.clear_reports(%s)', :'post'));
+
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('a later chapter''s post is hidden, even from the owner', public.group_talk(:'grp', 1) is null and (select count(*) = 0 from public.group_posts where id = :'spoiler'));
+select pg_temp.blocked('reporting a post you can''t see', format('select public.report_post(%s)', :'spoiler'));
+select pg_temp.expect('the owner sees what was reported', (select g -> 'reported' -> 0 ->> 'reports' = '1' from public.group_home(:'grp') g));
+update public.profiles set can_be_followed = true where id = auth.uid();
+select set_config('request.jwt.claim.sub', :bala, false);
+select public.follow_reader(:asha, true);
+select pg_temp.expect('following works once it is allowed', (select count(*) = 1 from public.follows));
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('nobody sees who others follow', (select count(*) = 0 from public.follows));
+select public.remove_member(:'grp', :bala);
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('a removed member loses everything', public.group_home(:'grp') is null and public.group_talk(:'grp', 0) is null and (select count(*) from public.group_members) + (select count(*) from public.group_posts) + (select count(*) from public.groups) = 0);
+select pg_temp.blocked('coming back with the old link', format('select public.join_group(null, %L)', current_setting('test.code')));
+select pg_temp.blocked('posting after being removed', format('select public.add_post(%L, 0, ''x'')', :'grp'));
+reset role; select pg_temp.expect('and their posts went too', (select count(*) = 0 from public.group_posts where id = :'spoiler')); set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select public.leave_group(:'grp');
+select pg_temp.expect('closing a group removes its posts, and keeps the book', (select count(*) = 0 from public.group_posts) and (select count(*) = 1 from public.books where id = :'book_id'));
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()']) f;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));

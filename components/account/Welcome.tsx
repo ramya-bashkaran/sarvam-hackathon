@@ -4,7 +4,8 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { EmailForm } from "./EmailForm";
 
-export function Welcome() {
+/** `next` is where a guest goes, such as the group that invited them. */
+export function Welcome({ next = "/home" }: { next?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -18,7 +19,7 @@ export function Welcome() {
       setBusy(false);
       return;
     }
-    router.replace("/home");
+    router.replace(next);
     router.refresh();
   }
 

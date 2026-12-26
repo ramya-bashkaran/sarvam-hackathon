@@ -31,13 +31,15 @@ interface Props {
   startAt: number;
   /** Opened from a link to one passage, so the reader's own place stays where it was. */
   visiting: boolean;
+  /** Groups reading this book. `same` means their chapters match this copy's. */
+  groups: { id: string; name: string; same: boolean }[];
   readerId: string;
   language: "en" | "ta";
 }
 
 type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | "quiz" | null;
 
-export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, readerId, language }: Props) {
+export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, groups, readerId, language }: Props) {
   const router = useRouter();
   const book = item.books;
   const text = useRef<HTMLDivElement>(null);
@@ -232,6 +234,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           </div>
           <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
           <button className="button quiet" onClick={() => setPanel("quiz")}>Take the quiz</button>
+          {groups.map((g) => <Link key={g.id} className="button quiet" href={g.same ? `/community/${g.id}/${position}` : `/community/${g.id}`}>Discuss in {g.name}</Link>)}
         </section>}
 
         <nav className="chapter-nav" aria-label="Chapters">

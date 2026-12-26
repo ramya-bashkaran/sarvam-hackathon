@@ -12,7 +12,7 @@ export default async function ProfilePage() {
   const { supabase, reader } = await requireReader();
   const { data, error } = await supabase.from("profiles").select("*").eq("id", reader.id).maybeSingle<Profile>();
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
-  const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null };
+  const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null, can_be_followed: false };
 
   return (
     <>
