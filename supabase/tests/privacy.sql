@@ -135,6 +135,7 @@ select set_config('test.first_card', :'first_card', false);
 select pg_temp.expect('a card copies its passage from the book',
   (select name = 'First' and source_quote = 'Second' and book_title = 'Private book' and my_example = '' from public.cards));
 select pg_temp.expect('keeping a card clears its draft', (select count(*) = 0 from public.card_drafts));
+select pg_temp.expect('keeping a card settles its talk', (select card_settled_at is not null from public.talks where id = :'card_talk'));
 select pg_temp.blocked('a second card from one talk', format('select public.keep_card(%L, ''{"name":"x","idea":"y"}'')', current_setting('test.card_talk')));
 select pg_temp.blocked('a card without an idea', format('select public.keep_card(%L, ''{"name":"x"}'')', current_setting('test.other_talk')));
 select public.keep_card(:'other_talk', '{"name":"Second","idea":"Another"}', 99, jsonb_build_array(jsonb_build_object('id', :'first_card', 'reason', 'Alike'))) as second_card \gset
@@ -147,6 +148,8 @@ insert into public.talks (book_id, chapter_position, language) values ('10000000
 select set_config('test.bala_talk', :'bala_talk', false);
 select pg_temp.expect('another reader sees no cards, links or drafts',
   (select count(*) = 0 from public.cards) and (select count(*) = 0 from public.card_links) and (select count(*) = 0 from public.card_drafts));
+update public.talks set card_settled_at = null;
+select pg_temp.expect('settling only reaches the reader''s own talks', (select count(*) = 1 from public.talks));
 select pg_temp.blocked('keeping a card from someone else''s talk', format('select public.keep_card(%L, ''{"name":"x","idea":"y"}'')', current_setting('test.card_talk')));
 select pg_temp.blocked('linking to someone else''s card', format('select public.keep_card(%L, ''{"name":"x","idea":"y"}'', null, ''[{"id":"%s"}]'')', current_setting('test.bala_talk'), current_setting('test.first_card')));
 select pg_temp.expect('a refused link leaves no card behind', (select count(*) = 0 from public.cards));

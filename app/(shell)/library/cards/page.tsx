@@ -11,15 +11,17 @@ export const metadata: Metadata = { title: "Cards" };
 
 export default async function CardsPage() {
   const { supabase, reader } = await requireReader();
-  const [cardRows, draftRows] = await Promise.all([
+  const [cardRows, talkRows] = await Promise.all([
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(500),
-    supabase.from("card_drafts").select("talk_id, content, talks!inner(language, books(title))").order("created_at", { ascending: false }).limit(20),
+    // Conversations where the reader said something, and hasn't kept or declined a card yet.
+    supabase.from("talks").select("id, language, chapter_position, books(title), card_drafts(content), talk_lines!inner(role)")
+      .eq("user_id", reader.id).is("card_settled_at", null).eq("talk_lines.role", "reader").order("created_at", { ascending: false }).limit(20),
   ]);
-  const problem = cardRows.error ?? draftRows.error;
+  const problem = cardRows.error ?? talkRows.error;
   if (problem) throw new Error(`Could not load the cards: ${problem.message}`);
   const cards = cardRows.data as unknown as Card[];
-  const drafts = (draftRows.data as unknown as { talk_id: string; content: CardDraft; talks: { language: "en" | "ta"; books: { title: string } | null } }[])
-    .map((d): WaitingDraft => ({ talkId: d.talk_id, language: d.talks.language, bookTitle: d.talks.books?.title ?? "", draft: d.content }));
+  const drafts = (talkRows.data as unknown as { id: string; language: "en" | "ta"; chapter_position: number; books: { title: string } | null; card_drafts: { content: CardDraft } | null }[])
+    .map((t): WaitingDraft => ({ talkId: t.id, language: t.language, bookTitle: t.books?.title ?? "", chapter: t.chapter_position, draft: t.card_drafts?.content ?? null }));
 
   return (
     <>
