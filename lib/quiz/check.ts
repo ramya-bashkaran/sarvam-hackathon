@@ -1,0 +1,94 @@
+import { keywords } from "@/lib/bee/context";
+import { compact } from "@/lib/books/words";
+import { GAP, type Key, type Question, type QuestionType } from "./types";
+
+export interface RawQuestion {
+  type: QuestionType;
+  question: string;
+  options: string[];
+  answer: string;
+  passage: number;
+  why: string;
+}
+export interface Checked {
+  questions: Question[];
+  keys: Key[];
+}
+
+const TRUTH = { en: ["True", "False"], ta: ["சரி", "தவறு"] };
+const YES = new Set(["true", "yes", "சரி", "உண்மை"]);
+const NO = new Set(["false", "no", "தவறு", "பொய்"]);
+const LAZY = /\b(all|none|both|neither) (of|are|and)\b|\b[a-d] and [a-d]\b|மேற்கண்ட அனைத்தும்|மேற்கண்ட எதுவும்/i;
+
+const tidy = (text: string, max: number) => text.replace(/\s*\[[\d,\s]+\]/g, "").replace(/[*#`]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+const tidyOption = (text: string) => tidy(text, 160).replace(/^\(?[a-dA-D1-4][.)]\s+/, "").replace(/\.$/, "");
+
+function shuffled<T>(items: T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Whether the question is really about its passage: they share at least one telling word. */
+function grounded(raw: RawQuestion, passage: string): boolean {
+  const text = passage.normalize("NFC").toLowerCase();
+  return keywords(`${raw.answer} ${raw.question} ${raw.why}`).some((word) => text.includes(word));
+}
+
+/** Checks one question a model wrote. Anything doubtful is dropped, because a wrong mark costs a life. */
+export function checkQuestion(raw: RawQuestion, passages: Map<number, { paragraph: number; text: string }>, language: "en" | "ta", random = Math.random): { question: Question; key: Key } | null {
+  const passage = passages.get(raw.passage);
+  const question = tidy(raw.question, 300).replace(/_{2,}|\.{4,}|…{2,}/g, GAP);
+  const why = tidy(raw.why, 500);
+  if (!passage || question.length < 8 || !why || !grounded(raw, passage.text)) return null;
+  const key = (answer: number): Key => ({ answer, why, paragraph: passage.paragraph });
+
+  if (raw.type === "truth") {
+    const said = raw.answer.trim().toLowerCase().replace(/[.!]$/, "");
+    if (!YES.has(said) && !NO.has(said)) return null;
+    return { question: { type: "truth", question, options: TRUTH[language] }, key: key(YES.has(said) ? 0 : 1) };
+  }
+
+  const options = raw.options.map(tidyOption).filter(Boolean);
+  const names = options.map(compact);
+  const right = names.indexOf(compact(tidyOption(raw.answer)));
+  if (right < 0 || options.length < 3 || options.length > 4 || new Set(names).size !== names.length || names.includes("") || options.some((o) => LAZY.test(o))) return null;
+  const answer = options[right];
+
+  const gaps = question.split(GAP).length - 1;
+  if (raw.type === "blank") {
+    // The missing words must be in the book, so there is one answer the reader could have read.
+    if (gaps !== 1 || !compact(passage.text).includes(names[right])) return null;
+    if (options.some((o, i) => i !== right && compact(question).includes(names[i]) && o.length > 3)) return null;
+  } else if (gaps > 0) return null;
+  if (answer.length > 3 && compact(question).includes(names[right])) return null;
+
+  const mixed = shuffled(options, random);
+  return { question: { type: raw.type, question, options: mixed }, key: key(mixed.indexOf(answer)) };
+}
+
+const ORDER: QuestionType[] = ["choice", "blank", "truth", "choice", "choice", "blank", "truth"];
+export const MIN_QUESTIONS = 3;
+const MAX_QUESTIONS = 5;
+
+/** Picks up to five good questions of mixed types. Null when too few are good. */
+export function checkQuiz(raw: RawQuestion[], passages: Map<number, { paragraph: number; text: string }>, language: "en" | "ta", random = Math.random): Checked | null {
+  const seen = new Set<string>();
+  const good = raw.flatMap((q) => {
+    const checked = checkQuestion(q, passages, language, random);
+    if (!checked || seen.has(compact(checked.question.question))) return [];
+    seen.add(compact(checked.question.question));
+    return [checked];
+  });
+  const picked: typeof good = [];
+  for (const type of ORDER) {
+    const next = good.find((q) => q.question.type === type && !picked.includes(q));
+    if (next && picked.length < MAX_QUESTIONS) picked.push(next);
+  }
+  for (const q of good) if (picked.length < MAX_QUESTIONS && !picked.includes(q) && q.question.type !== "truth") picked.push(q);
+  if (picked.length < MIN_QUESTIONS) return null;
+  return { questions: picked.map((q) => q.question), keys: picked.map((q) => q.key) };
+}
