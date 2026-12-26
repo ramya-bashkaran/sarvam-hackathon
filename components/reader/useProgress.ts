@@ -4,10 +4,11 @@ import { createClient } from "@/lib/supabase/client";
 import { percentRead } from "@/lib/reader";
 import type { LibraryItem } from "@/lib/types";
 
-/** Remembers the reader's place: shortly after they stop scrolling, and when they leave. */
-export function useProgress(item: LibraryItem, position: number, count: number, startAt: number, root: React.RefObject<HTMLElement | null>, keep = true) {
+/** Remembers the reader's place: shortly after they turn a page, and when they leave. */
+export function useProgress(item: LibraryItem, position: number, count: number, startAt: number, keep = true) {
   const place = useRef(startAt);
   const saved = useRef(-1);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const save = useCallback(async () => {
     const paragraph = place.current;
@@ -22,43 +23,27 @@ export function useProgress(item: LibraryItem, position: number, count: number, 
       last_opened_at: new Date().toISOString(),
       ...(item.shelf === "want" && { shelf: "reading" }),
     }).eq("book_id", item.book_id).eq("user_id", item.user_id);
-    if (error) saved.current = before; // Try again on the next scroll.
+    if (error) saved.current = before; // Try again on the next page turn.
   }, [item, position, count, keep]);
 
-  useEffect(() => {
-    if (startAt > 0) root.current?.querySelector(`[data-p="${startAt}"]`)?.scrollIntoView({ block: "start" });
-    void save();
+  /** The reader turned to a page that starts at this paragraph. */
+  const move = useCallback((paragraph: number) => {
+    place.current = paragraph;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(), 800);
+  }, [save]);
 
-    let timer: ReturnType<typeof setTimeout>;
-    const locate = () => {
-      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      const all = root.current?.querySelectorAll<HTMLElement>("[data-p]") ?? [];
-      if (atEnd) {
-        place.current = count - 1;
-        return;
-      }
-      for (const element of all) {
-        if (element.getBoundingClientRect().bottom > 90) {
-          place.current = Number(element.dataset.p);
-          return;
-        }
-      }
-    };
-    const onScroll = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => { locate(); void save(); }, 800);
-    };
+  useEffect(() => {
+    void save();
     const onHide = () => {
-      if (document.visibilityState === "hidden") { locate(); void save(); }
+      if (document.visibilityState === "hidden") void save();
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onHide);
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener("scroll", onScroll);
+      clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [root, save, startAt, count]);
+  }, [save]);
 
-  return { place, save };
+  return { place, save, move };
 }

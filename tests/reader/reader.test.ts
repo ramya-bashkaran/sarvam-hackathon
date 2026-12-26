@@ -11,6 +11,18 @@ describe("segments", () => {
     expect(parts.map((p) => p.annotation?.id)).toEqual(["a", "b", "b", undefined]);
   });
   it("ignores ranges outside the text", () => expect(segments("hi", [mark("a", 5, 9)])).toEqual([{ text: "hi" }]));
+  it("lines up paragraph offsets with a piece that starts partway in", () => {
+    const paragraph = "one two three four";
+    const second = paragraph.slice(8);
+    expect(segments(second, [mark("a", 4, 13)], 8)).toEqual([
+      { text: "three", annotation: { id: "a", kind: "highlight", note: "" } },
+      { text: " four" },
+    ]);
+  });
+  it("does not paint a highlight on a piece it does not reach", () => {
+    expect(segments("three four", [mark("a", 0, 7)], 8)).toEqual([{ text: "three four" }]);
+    expect(segments("one two ", [mark("a", 10, 15)], 0)).toEqual([{ text: "one two " }]);
+  });
 });
 
 describe("percentRead", () => {
@@ -30,5 +42,22 @@ describe("pickedText", () => {
       { paragraph: 0, start: 8, end: 13, quote: "three" },
       { paragraph: 1, start: 0, end: 4, quote: "Four" },
     ]);
+  });
+
+  it("counts from the start of the paragraph when an element shows only a piece of it", () => {
+    document.body.innerHTML = `<div id="r"><p data-p="3" data-from="8">three four</p></div>`;
+    const root = document.getElementById("r")!;
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(root.firstChild!.firstChild!, 6, root.firstChild!.firstChild!, 10);
+    expect(pickedText(root, selection)).toEqual([{ paragraph: 3, start: 14, end: 18, quote: "four" }]);
+  });
+
+  it("joins the pieces of one paragraph when a selection crosses a page turn", () => {
+    document.body.innerHTML = `<div id="r"><p data-p="1">one two </p><p data-p="1" data-from="8">three four</p></div>`;
+    const root = document.getElementById("r")!;
+    const selection = document.getSelection()!;
+    const [first, second] = root.querySelectorAll("p");
+    selection.setBaseAndExtent(first.firstChild!, 4, second.firstChild!, 5);
+    expect(pickedText(root, selection)).toEqual([{ paragraph: 1, start: 4, end: 13, quote: "two three" }]);
   });
 });

@@ -182,6 +182,40 @@ dialog > * + * { margin-top: 1rem; }
 .book-text mark[data-kind="note"] { border-bottom: 2px solid var(--accent); }
 .chapter-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; width: min(var(--reader-width), 100%); margin: 0 auto; padding: 1rem 1.25rem 7rem; }
 .chapter-nav > :only-child { margin-left: auto; }
+
+/* The 3D book. Leaves turn around the spine: perspective on the frame, transform-origin on the leaf, backface-visibility on each face. */
+.book-stage { container-type: inline-size; display: grid; justify-items: center; gap: 0.5rem; padding: 1.25rem 0.5rem 6rem; overflow-x: clip; touch-action: pan-y; }
+.book-frame {
+  --ratio: 1.5; --paper: var(--surface);
+  --page-w: min(calc(50cqw - 0.5rem), calc((100dvh - 12rem) / var(--ratio)), 30rem);
+  --page-h: calc(var(--page-w) * var(--ratio));
+  position: relative; width: calc(var(--page-w) * 2); height: var(--page-h); perspective: 2400px; perspective-origin: 50% 35%;
+}
+.book-stage[data-single] .book-frame { --page-w: min(calc(100cqw - 1rem), calc((100dvh - 12rem) / var(--ratio))); width: var(--page-w); }
+.book { position: absolute; inset: 0; transform-style: preserve-3d; transition: translate 0.8s ease; }
+.book[data-edge="start"] { translate: calc(var(--page-w) / -2) 0; }
+.book[data-edge="end"] { translate: calc(var(--page-w) / 2) 0; }
+.book-stage[data-single] .book { translate: none; }
+.leaf { position: absolute; top: 0; left: 50%; width: var(--page-w); height: 100%; transform-origin: left center; transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.5, 0.1, 0.2, 1), z-index 0s 0.45s; }
+.book-stage[data-single] .leaf { left: 0; }
+.leaf.flipped { transform: rotateY(-180deg); }
+.face { position: absolute; inset: 0; padding: 1.6rem 1.5rem 2.6rem; overflow: hidden; background: var(--paper); color: var(--ink); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face.front { border-radius: 2px 8px 8px 2px; box-shadow: inset 16px 0 16px -14px rgb(0 0 0 / 0.3), 0 1px 0 var(--line), 0 12px 28px rgb(0 0 0 / 0.16); }
+.face.back { transform: rotateY(180deg); border-radius: 8px 2px 2px 8px; box-shadow: inset -16px 0 16px -14px rgb(0 0 0 / 0.3), 0 1px 0 var(--line), 0 12px 28px rgb(0 0 0 / 0.16); }
+.page-body { position: relative; height: 100%; }
+.book .book-text { width: auto; margin: 0; padding: 0; overflow: hidden; }
+.book .book-text p { scroll-margin-top: 0; }
+.book-sizer { position: absolute; top: 0; left: 0; width: var(--page-w); height: var(--page-h); visibility: hidden; pointer-events: none; }
+.folio { position: absolute; bottom: 0.9rem; inset-inline: 0; text-align: center; color: var(--muted); font: 0.8rem var(--font-ui), system-ui, sans-serif; }
+.page-title { display: grid; align-content: center; justify-items: center; gap: 0.75rem; text-align: center; border-radius: 12px; }
+.page-title h1 { font-size: clamp(1.3rem, calc(var(--page-w) / 13), 2.4rem); overflow-wrap: anywhere; }
+.page-title p { color: var(--muted); font-weight: 600; }
+.page-end { display: grid; align-content: center; gap: 1rem; overflow-y: auto; }
+.page-end .talk-invite { width: auto; margin: 0; }
+.page-end .chapter-nav { width: auto; margin: 0; padding: 0; }
+.book-controls { display: flex; align-items: center; justify-content: center; gap: 1rem; }
+.page-count { min-width: 12rem; text-align: center; color: var(--muted); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .leaf, .book { transition: none; } }
 .avatar { display: block; border-radius: 50%; }
 .hello { display: flex; align-items: center; gap: 0.9rem; }
 .hello a { flex: none; }
