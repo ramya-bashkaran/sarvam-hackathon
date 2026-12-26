@@ -1,0 +1,241 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Bee } from "@/components/bee/Bee";
+import { Panel } from "@/components/reader/Panel";
+import { readEvents } from "@/lib/bee/events";
+import { createClient } from "@/lib/supabase/client";
+import { hear, MAX_LINES, MAX_REPLY, type TalkLine, type TalkStart } from "@/lib/talk/types";
+import type { ThemeKey } from "@/lib/themes";
+import { checkMicrophone, useVoice, type VoiceEnd } from "./useVoice";
+
+interface Props {
+  bookId: string;
+  chapter: number;
+  chapterTitle: string;
+  language: "en" | "ta";
+  isStudy: boolean;
+  outfit: ThemeKey;
+  onClose: () => void;
+}
+
+type Phase = "start" | "voice" | "typing" | "done";
+
+const ENDED: Record<VoiceEnd, string> = {
+  reader: "",
+  bee: "",
+  time: "That's the end of the call. You can carry on by typing, or finish here.",
+  dropped: "The call dropped. Everything so far is saved, and you can carry on by typing.",
+};
+const TURN = { off: "", connecting: "Connecting…", listening: "Your turn. I'm listening.", speaking: "BookieBee is talking", ending: "Saying goodbye…" };
+
+export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStudy, outfit, onClose }: Props) {
+  const [phase, setPhase] = useState<Phase>("start");
+  const [language, setLanguage] = useState(preferred);
+  const [talkId, setTalkId] = useState("");
+  const [lines, setLines] = useState<TalkLine[]>([]);
+  const [draft, setDraft] = useState("");
+  const [answer, setAnswer] = useState<{ asked: string; text: string } | null>(null);
+  const [busy, setBusy] = useState<"voice" | "type" | "reply" | "finish" | null>(null);
+  const [message, setMessage] = useState("");
+  const now = useRef<{ talkId: string; lines: TalkLine[] }>({ talkId: "", lines: [] });
+  const saves = useRef(new Map<number, Promise<void>>());
+  const work = useRef<AbortController | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  const show = useCallback((next: TalkLine[]) => {
+    now.current.lines = next;
+    setLines(next);
+  }, []);
+
+  /** Saves each turn as it is heard. Later pieces of the same turn wait for earlier ones. */
+  const save = useCallback((line: TalkLine) => {
+    const id = now.current.talkId;
+    const before = saves.current.get(line.position) ?? Promise.resolve();
+    saves.current.set(line.position, before.then(async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { error } = await createClient().from("talk_lines").upsert({ talk_id: id, ...line }, { onConflict: "talk_id,position" });
+        if (!error) return;
+      }
+      setMessage("Part of this conversation couldn't be saved.");
+    }));
+  }, []);
+
+  const voice = useVoice(
+    useCallback((role, text) => {
+      const { lines: next, changed } = hear(now.current.lines, role, text);
+      if (!changed) return;
+      show(next);
+      save(changed);
+    }, [save, show]),
+    useCallback((why) => {
+      setMessage(ENDED[why]);
+      setPhase("typing");
+    }, []),
+  );
+
+  useEffect(() => () => work.current?.abort(), []);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [lines, answer, message]);
+
+  async function begin(mode: "voice" | "type") {
+    setBusy(mode);
+    setMessage("");
+    const blocked = mode === "voice" ? await checkMicrophone() : null;
+    if (blocked) {
+      setMessage(blocked);
+      return setBusy(null);
+    }
+    const controller = new AbortController();
+    work.current = controller;
+    try {
+      const response = await fetch("/api/talk", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+        body: JSON.stringify({ bookId, chapter, language, mode }),
+      });
+      const talk = (await response.json().catch(() => ({}))) as TalkStart & { message?: string };
+      if (!response.ok) return setMessage(talk.message || "Something went wrong. Try again.");
+      now.current.talkId = talk.talkId;
+      saves.current.clear();
+      setTalkId(talk.talkId);
+      show(talk.lines);
+      if (mode === "type") return setPhase("typing");
+      setPhase("voice");
+      const failed = await voice.start(talk);
+      if (failed) {
+        setMessage(failed);
+        setPhase("typing");
+      }
+    } catch {
+      if (!controller.signal.aborted) setMessage("We lost the connection. Try again.");
+    } finally {
+      if (!controller.signal.aborted) setBusy(null);
+    }
+  }
+
+  async function reply(event: React.FormEvent) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || busy) return;
+    const controller = new AbortController();
+    work.current = controller;
+    setBusy("reply");
+    setMessage("");
+    setDraft("");
+    setAnswer({ asked: text, text: "" });
+    let said = "";
+    let problem = "";
+    try {
+      await Promise.all(saves.current.values());
+      const response = await fetch(`/api/talk/${talkId}/reply`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal, body: JSON.stringify({ text }),
+      });
+      if (!response.ok || !response.body) {
+        problem = (await response.json().catch(() => ({}))).message || "Something went wrong. Try again.";
+      } else {
+        const finished = await readEvents(response.body, (e) => {
+          if (e.type === "text") setAnswer({ asked: text, text: (said += e.text) });
+          if (e.type === "error") problem = e.message;
+        });
+        if (!finished) problem = "The answer stopped early. Try again.";
+      }
+    } catch {
+      if (controller.signal.aborted) return;
+      problem = "We lost the connection. Try again.";
+    }
+    if (problem) {
+      // Give the reader their words back, so nothing has to be typed twice.
+      setMessage(problem);
+      setDraft(text);
+    } else {
+      const from = (now.current.lines.at(-1)?.position ?? -1) + 1;
+      show([...now.current.lines, { position: from, role: "reader", content: text }, { position: from + 1, role: "bee", content: said.trim() }]);
+    }
+    setAnswer(null);
+    setBusy(null);
+  }
+
+  async function finish() {
+    setBusy("finish");
+    if (voice.state !== "off") await voice.stop();
+    await Promise.all(saves.current.values());
+    const { error } = await createClient().from("talks").update({ finished_at: new Date().toISOString() }).eq("id", talkId);
+    setBusy(null);
+    if (error) return setMessage("We couldn't finish the conversation. Try again.");
+    setMessage("");
+    setPhase("done");
+  }
+
+  async function remove() {
+    if (voice.state !== "off") await voice.stop();
+    const { error } = await createClient().from("talks").delete().eq("id", talkId);
+    if (error) return setMessage("We couldn't delete the conversation. Try again.");
+    show([]);
+    setMessage("Conversation deleted.");
+    setPhase("start");
+  }
+
+  const live = phase === "voice" && voice.state !== "off";
+  const spoken = lines.some((l) => l.role === "reader");
+  const full = lines.length >= MAX_LINES;
+
+  return (
+    <Panel title="Talk it through" onClose={onClose}>
+      {phase === "start" ? (
+        <div className="talk-start">
+          <Bee outfit={outfit} size={120} />
+          <p>BookieBee asks one question about <strong>{chapterTitle}</strong>, then helps you find an idea you can use.</p>
+          <div className="tabs" role="group" aria-label="Talk in">
+            <button aria-pressed={language === "en"} disabled={busy !== null} onClick={() => setLanguage("en")}>English</button>
+            <button aria-pressed={language === "ta"} disabled={busy !== null} lang="ta" onClick={() => setLanguage("ta")}>தமிழ்</button>
+          </div>
+          <button className="button big" disabled={busy !== null} onClick={() => void begin("voice")}>{busy === "voice" ? "Getting ready…" : "Talk out loud"}</button>
+          <button className="button quiet" disabled={busy !== null} onClick={() => void begin("type")}>{busy === "type" ? "Getting ready…" : "Talk by typing"}</button>
+          {message && <p className="error" role="alert">{message}</p>}
+          <p className="muted small">When you talk out loud, your voice goes to Sarvam AI, which may keep a recording. A call lasts up to 5 minutes. Only you can see the conversation in Readora, and you can delete it here.</p>
+          {isStudy && <p className="muted small">BookieBee explains this book. It doesn&apos;t give medical advice.</p>}
+        </div>
+      ) : (
+        <>
+          {live && (
+            <div className="call" data-state={voice.state}>
+              <Bee outfit={outfit} size={72} />
+              <p role="status">{voice.muted && voice.state !== "ending" ? "You're muted" : TURN[voice.state]}</p>
+              <p className="call-time" aria-label="Time left">{Math.floor(voice.left / 60)}:{String(voice.left % 60).padStart(2, "0")}</p>
+            </div>
+          )}
+          <div className="talk" role="log" aria-label="Conversation" aria-busy={busy === "reply"}>
+            {lines.map((line) => <div key={line.position} className={`message from-${line.role}`}><p>{line.content}</p></div>)}
+            {answer && (
+              <>
+                <div className="message from-reader"><p>{answer.asked}</p></div>
+                <div className="message from-bee"><p className={answer.text ? undefined : "muted"}>{answer.text || "Thinking…"}</p></div>
+              </>
+            )}
+            {message && <p className="notice" role="alert">{message}</p>}
+            {phase === "done" && <p className="notice" role="status">Good talk! It&apos;s saved with this chapter.</p>}
+            <div ref={bottom} />
+          </div>
+          <div className="ask">
+            {phase === "typing" && !full && (
+              <form className="row tight" onSubmit={(event) => void reply(event)}>
+                <input aria-label="Your reply" placeholder="Write your reply" maxLength={MAX_REPLY} value={draft} onChange={(e) => setDraft(e.target.value)} />
+                <button className="button" disabled={busy !== null || !draft.trim()}>Send</button>
+              </form>
+            )}
+            {phase === "typing" && full && <p>You&apos;ve talked about a lot. Finish here, or start a new conversation.</p>}
+            <div className="row spread">
+              {live && <button className="button quiet" aria-pressed={voice.muted} disabled={voice.state === "connecting" || voice.state === "ending"} onClick={voice.toggleMute}>{voice.muted ? "Unmute" : "Mute"}</button>}
+              {phase === "done" ? (
+                <button className="button" onClick={onClose}>Back to the book</button>
+              ) : (
+                <button className={live || spoken ? "button" : "button quiet"} disabled={busy !== null && !(live && busy === "voice")} onClick={() => void finish()}>{busy === "finish" ? "Finishing…" : "Finish"}</button>
+              )}
+              {!live && <button className="link" disabled={busy !== null} onClick={() => void remove()}>Delete conversation</button>}
+            </div>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}

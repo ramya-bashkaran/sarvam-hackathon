@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
 import type { Annotation, LibraryItem } from "@/lib/types";
 import { BeeChat, type BeeAsk } from "@/components/bee/BeeChat";
+import { Talk } from "@/components/talk/Talk";
 import { useAnalysis } from "@/components/bee/useAnalysis";
 import { MAX_QUOTE } from "@/lib/bee/types";
 import { Contents } from "./Contents";
@@ -26,7 +27,7 @@ interface Props {
   language: "en" | "ta";
 }
 
-type Panel = "contents" | "settings" | "bee" | null;
+type Panel = "contents" | "settings" | "bee" | "talk" | null;
 
 export function Reader({ item, position, chapters, paragraphs, initialAnnotations, startAt, readerId, language }: Props) {
   const router = useRouter();
@@ -149,8 +150,12 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
       {panel === "bee" && (
         <BeeChat
           bookId={item.book_id} chapter={position} place={place} language={language} isStudy={analysis.genre === "study"} outfit={theme}
-          ask={ask} onAsked={() => setAsk(null)} onGo={(c, p) => void goTo(c, p)} onClose={() => setPanel(null)}
+          ask={ask} onAsked={() => setAsk(null)} onGo={(c, p) => void goTo(c, p)} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
         />
+      )}
+
+      {panel === "talk" && (
+        <Talk bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} isStudy={analysis.genre === "study"} outfit={theme} onClose={() => setPanel(null)} />
       )}
 
       <main>
@@ -185,6 +190,15 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
             );
           })}
         </div>
+
+        <section className="talk-invite" aria-labelledby="talk-invite">
+          <Bee outfit={theme} size={72} />
+          <div>
+            <h2 id="talk-invite">Finished this chapter?</h2>
+            <p>Talk it through with BookieBee, out loud or by typing.</p>
+          </div>
+          <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
+        </section>
 
         <nav className="chapter-nav" aria-label="Chapters">
           {position > 0 && <button className="button quiet" onClick={() => void goTo(position - 1)}>Previous chapter</button>}

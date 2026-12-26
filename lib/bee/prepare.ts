@@ -18,7 +18,7 @@ export interface Prepared {
   partial: boolean;
 }
 
-function must<T>({ data, error }: { data: T | null; error: { message: string } | null }): T | null {
+export function must<T>({ data, error }: { data: T | null; error: { message: string } | null }): T | null {
   if (error) throw new Error(error.message);
   return data;
 }
@@ -29,7 +29,7 @@ export interface Reading {
 }
 
 /** Checks the reader has this book and has reached this chapter. This is where spoilers are stopped. */
-export async function checkReading(supabase: SupabaseClient, readerId: string, request: BeeRequest): Promise<Reading> {
+export async function checkReading(supabase: SupabaseClient, readerId: string, request: Pick<BeeRequest, "bookId" | "chapter" | "wholeBook">): Promise<Reading> {
   const entry = must(
     await supabase.from("library_entries").select("furthest_chapter, books(title, author, genre, chapter_count)")
       .eq("user_id", readerId).eq("book_id", request.bookId).maybeSingle(),

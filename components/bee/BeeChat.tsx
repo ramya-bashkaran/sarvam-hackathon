@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/reader/Panel";
-import { answerParts, MAX_QUESTION, readSources, type BeeAction, type BeeEvent, type BeeMessage } from "@/lib/bee/types";
+import { answerParts, MAX_QUESTION, readSources, type BeeAction, type BeeMessage } from "@/lib/bee/types";
+import { readEvents } from "@/lib/bee/events";
 import { createClient } from "@/lib/supabase/client";
 import type { ThemeKey } from "@/lib/themes";
 import { Bee } from "./Bee";
@@ -23,6 +24,7 @@ interface Props {
   ask: BeeAsk | null;
   onAsked: () => void;
   onGo: (chapter: number, paragraph: number) => void;
+  onTalk: () => void;
   onClose: () => void;
 }
 
@@ -32,7 +34,7 @@ const SAY: Record<BeeAction, string> = {
   ask: "", explain: "Explain this", simplify: "Make this simpler", summarise: "Summarise this chapter", translate: "Translate this",
 };
 
-export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, outfit, ask, onAsked, onGo, onClose }: Props) {
+export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, outfit, ask, onAsked, onGo, onTalk, onClose }: Props) {
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [language, setLanguage] = useState(preferred);
   const [wholeBook, setWholeBook] = useState(false);
@@ -66,24 +68,13 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
         change(() => ({ error: message || "Something went wrong. Try again." }));
         return;
       }
-      const lines = response.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = "";
-      let finished = false;
-      for (let next = await lines.read(); !next.done; next = await lines.read()) {
-        const pieces = (buffer + next.value).split("\n");
-        buffer = pieces.pop() ?? "";
-        for (const piece of pieces) {
-          const event = JSON.parse(piece) as BeeEvent;
-          if (event.type === "sources") change(() => ({ sources: event.sources }));
-          else if (event.type === "text") change((m) => ({ content: m.content + event.text }));
-          else {
-            finished = true;
-            if (event.type === "error") change(() => ({ error: event.message }));
-            else if (event.partial) change(() => ({ note: "This chapter is very long, so this covers its first part." }));
-            else if (event.cut) change(() => ({ note: "This answer was cut short. Ask BookieBee to go on." }));
-          }
-        }
-      }
+      const finished = await readEvents(response.body, (event) => {
+        if (event.type === "sources") change(() => ({ sources: event.sources }));
+        else if (event.type === "text") change((m) => ({ content: m.content + event.text }));
+        else if (event.type === "error") change(() => ({ error: event.message }));
+        else if (event.partial) change(() => ({ note: "This chapter is very long, so this covers its first part." }));
+        else if (event.cut) change(() => ({ note: "This answer was cut short. Ask BookieBee to go on." }));
+      });
       if (!finished) change(() => ({ error: "The answer stopped early. Try again." }));
     } catch {
       if (!controller.signal.aborted) change(() => ({ error: "We lost the connection. Try again." }));
@@ -177,6 +168,7 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
         </div>
         <div className="row spread">
           <button type="button" className="link" disabled={busy} onClick={() => void send("summarise", "", null)}>Summarise this chapter</button>
+          <button type="button" className="link" onClick={onTalk}>Talk it through</button>
           {Boolean(messages?.length) && <button type="button" className="link" disabled={busy} onClick={() => void clear()}>Clear</button>}
         </div>
       </form>

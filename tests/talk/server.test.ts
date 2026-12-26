@@ -1,0 +1,208 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const ID = "3f0c8a52-7c1e-4a57-9f0e-1f2d3c4b5a69";
+const h = vi.hoisted(() => ({
+  reader: { id: "reader" } as { id: string } | null,
+  tables: {} as Record<string, unknown>,
+  rpc: {} as Record<string, unknown>,
+  saved: [] as [string, unknown][],
+  calls: [] as string[],
+  requests: [] as { model: string; messages: { role: string; content: string }[] }[],
+  guide: null as unknown,
+}));
+
+/** A stand-in database. Every filter returns the row set for that table. */
+function table(name: string) {
+  const result = { data: h.tables[name] ?? null, error: null };
+  const query: Record<string, unknown> = { then: (done: (v: unknown) => void) => done(result) };
+  for (const step of ["select", "eq", "match", "is", "order", "limit", "maybeSingle"]) query[step] = () => query;
+  query.insert = (row: unknown) => {
+    h.saved.push([name, row]);
+    const saved = { data: { id: ID }, error: null };
+    return { select: () => ({ single: async () => saved }), then: (done: (v: unknown) => void) => done(saved) };
+  };
+  return query;
+}
+vi.mock("@/lib/supabase/server", () => ({
+  getReader: async () => ({
+    reader: h.reader,
+    supabase: { from: table, rpc: async (name: string) => (h.calls.push(name), { data: h.rpc[name], error: null }) },
+  }),
+}));
+vi.mock("@/lib/sarvam/client", async (original) => {
+  const real = await original<typeof import("@/lib/sarvam/client")>();
+  return {
+    ...real,
+    sarvamIsReady: () => true,
+    chatJson: async (request: (typeof h.requests)[0]) => {
+      h.requests.push(request);
+      if (!h.guide) throw new real.SarvamError("invalid");
+      return h.guide;
+    },
+    chatStream: async function* (request: (typeof h.requests)[0]) {
+      h.requests.push(request);
+      yield "That is a ";
+      yield "good point.";
+      return false;
+    },
+  };
+});
+const { POST: startTalk } = await import("@/app/api/talk/route");
+const { GET: connect } = await import("@/app/api/talk/[talkId]/connect/[...path]/route");
+const { POST: reply } = await import("@/app/api/talk/[talkId]/reply/route");
+
+const post = (body: unknown) => new Request("http://local/", { method: "POST", body: JSON.stringify(body) });
+const start = (extra = {}) => startTalk(post({ bookId: ID, chapter: 0, language: "en", mode: "type", ...extra }));
+const params = (talkId = ID) => ({ params: Promise.resolve({ talkId, path: ["orgs", "evil", "workspaces", "evil", "apps", "evil", "url"] }) });
+const saved = (name: string) => h.saved.filter(([t]) => t === name).map(([, row]) => row);
+
+beforeEach(() => {
+  h.reader = { id: "reader" };
+  h.saved = [];
+  h.calls = [];
+  h.requests = [];
+  h.rpc = { use_ai_allowance: 10, claim_voice_call: "ok" };
+  h.guide = { question: "Why did he sleep? [1]", summary: "**A race** [2].", ideas: [{ idea: "Steady wins [1].", passage: 2 }, { idea: "Pride costs.", passage: 99 }] };
+  h.tables = {
+    library_entries: { furthest_chapter: 1, books: { title: "Fables", author: "", genre: "children", chapter_count: 3 } },
+    chapters: { title: "The Race", paragraphs: ["A hare laughed.", "The tortoise walked."] },
+    talks: null,
+  };
+  vi.stubEnv("SARVAM_VOICE_API_KEY", "voice-secret");
+  vi.stubEnv("SARVAM_VOICE_ORG_ID", "our-org");
+  vi.stubEnv("SARVAM_VOICE_WORKSPACE_ID", "our-space");
+  vi.stubEnv("SARVAM_VOICE_AGENT_ID", "our-agent");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("starting a talk", () => {
+  it("opens with a question, without anything that would sound odd aloud", async () => {
+    const talk = await (await start()).json();
+    expect(talk.lines).toEqual([{ position: 0, role: "bee", content: "Hi, I'm BookieBee! Why did he sleep?" }]);
+    expect(talk.variables).toBeNull();
+    const [guide] = saved("chapter_guides") as { notes: string; ideas: unknown }[];
+    expect(guide.notes).toBe("A race.\n\nMain ideas:\n- Steady wins.\n- Pride costs.");
+  });
+  it("keeps a passage only when it exists", async () => {
+    await start();
+    expect((saved("chapter_guides")[0] as { ideas: unknown }).ideas).toEqual([{ text: "Steady wins.", paragraph: 1 }, { text: "Pride costs.", paragraph: null }]);
+  });
+  it("refuses a chapter the reader hasn't reached, and sends nothing", async () => {
+    expect((await start({ chapter: 2 })).status).toBe(409);
+    expect(h.requests).toEqual([]);
+  });
+  it("reuses a saved guide for free", async () => {
+    h.tables.chapter_guides = { question: "Saved?", notes: "n", ideas: [] };
+    expect((await (await start()).json()).lines[0].content).toContain("Saved?");
+    expect(h.calls).toEqual([]);
+    expect(h.requests).toEqual([]);
+  });
+  it("still works when the guide is unusable, and doesn't save it", async () => {
+    h.guide = null;
+    expect((await (await start()).json()).lines[0].content).toContain("What stayed with you most");
+    expect(saved("chapter_guides")).toEqual([]);
+  });
+  it("picks up an unfinished typed talk, in order", async () => {
+    h.tables.talks = { id: ID, talk_lines: [{ position: 1, role: "reader", content: "b" }, { position: 0, role: "bee", content: "a" }] };
+    expect((await (await start()).json()).lines.map((l: { content: string }) => l.content)).toEqual(["a", "b"]);
+    expect(saved("talks")).toEqual([]);
+  });
+  it("gives the voice agent its variables, and a medical note for study books", async () => {
+    (h.tables.library_entries as { books: { genre: string } }).books.genre = "study";
+    const { variables } = await (await start({ mode: "voice" })).json();
+    expect(Object.keys(variables).sort()).toEqual(["book_title", "chapter_notes", "chapter_title", "opening_question", "reader_level", "special_note"]);
+    expect(variables.special_note).toContain("medical advice");
+  });
+  it("says when voice isn't set up or the daily allowance is gone", async () => {
+    vi.stubEnv("SARVAM_VOICE_AGENT_ID", "");
+    expect((await start({ mode: "voice" })).status).toBe(503);
+    h.rpc.use_ai_allowance = -1;
+    expect((await start()).status).toBe(429);
+  });
+  it("needs a signed-in reader and a sensible request", async () => {
+    expect((await start({ language: "xx" })).status).toBe(400);
+    h.reader = null;
+    expect((await start()).status).toBe(401);
+  });
+});
+
+describe("connecting voice", () => {
+  const answer = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    h.tables.talks = { voice_at: null };
+    answer.mockReset().mockImplementation(async () => Response.json({ url: "wss://voice.example/one-time", reference_id: "ref", api_key: "voice-secret" }));
+    vi.stubGlobal("fetch", answer);
+  });
+  const get = () => connect(new Request("http://local/"), params());
+
+  it("uses only our agent, whatever the browser asks for, and never returns the key", async () => {
+    const response = await get();
+    const text = await response.text();
+    expect(JSON.parse(text)).toEqual({ url: "wss://voice.example/one-time", reference_id: "ref" });
+    expect(text).not.toContain("voice-secret");
+    const [url, options] = answer.mock.calls[0];
+    expect(String(url)).toBe("https://apps.sarvam.ai/api/app-runtime/orgs/our-org/workspaces/our-space/apps/our-agent/url?interaction_type=call");
+    expect(new Headers(options?.headers).get("X-API-Key")).toBe("voice-secret");
+  });
+  it.each([["reader_limit", 429], ["shared_limit", 429], ["used", 409], ["missing", 404]])("gives no address when the database says %s", async (result, status) => {
+    h.rpc.claim_voice_call = result;
+    const response = await get();
+    expect(response.status).toBe(status);
+    expect(await response.text()).not.toContain("wss:");
+  });
+  it("doesn't use up the allowance when Sarvam can't connect", async () => {
+    answer.mockImplementation(async () => new Response("no", { status: 402 }));
+    const response = await get();
+    expect(response.status).toBe(503);
+    expect((await response.json()).message).toContain("credits");
+    expect(h.calls).toEqual([]);
+  });
+  it("refuses an address that isn't secure", async () => {
+    answer.mockImplementation(async () => Response.json({ url: "http://voice.example", reference_id: "ref" }));
+    expect((await get()).status).toBe(503);
+  });
+  it("refuses someone else's talk and signed-out visitors without calling Sarvam", async () => {
+    h.tables.talks = null;
+    expect((await get()).status).toBe(404);
+    h.reader = null;
+    expect((await get()).status).toBe(401);
+    expect(answer).not.toHaveBeenCalled();
+  });
+});
+
+describe("talking by typing", () => {
+  beforeEach(() => {
+    h.tables.talks = { book_id: ID, chapter_position: 0, language: "en", finished_at: null, talk_lines: [{ position: 0, role: "bee", content: "Why?" }] };
+    h.tables.chapter_guides = { question: "Why?", notes: "A race.", ideas: [] };
+  });
+  const say = (text = "He was proud.") => reply(post({ text }), params());
+
+  it("streams an answer and saves both turns in order", async () => {
+    const text = await (await say()).text();
+    expect(text.trim().split("\n").map((l) => JSON.parse(l).type)).toEqual(["text", "text", "done"]);
+    expect(saved("talk_lines")).toEqual([[
+      { talk_id: ID, position: 1, role: "reader", content: "He was proud." },
+      { talk_id: ID, position: 2, role: "bee", content: "That is a good point." },
+    ]]);
+  });
+  it("tells the model never to invent the reader's example or spoil the book", async () => {
+    await (await say()).text();
+    const [{ messages }] = h.requests;
+    expect(messages[0].content).toContain("Never make up the reader's example");
+    expect(messages[0].content).toContain("what happens after this chapter");
+    expect(messages.at(-1)).toEqual({ role: "user", content: "He was proud." });
+    expect(messages[1].role).toBe("user");
+  });
+  it("stops at a finished or very long conversation", async () => {
+    Object.assign(h.tables.talks as object, { finished_at: "2026-12-26" });
+    expect((await say()).status).toBe(409);
+    Object.assign(h.tables.talks as object, { finished_at: null, talk_lines: Array.from({ length: 60 }, (_, position) => ({ position, role: "bee", content: "x" })) });
+    expect((await say()).status).toBe(409);
+  });
+  it("refuses empty messages and other readers' talks", async () => {
+    expect((await say("  ")).status).toBe(400);
+    h.tables.talks = null;
+    expect((await say()).status).toBe(404);
+  });
+});
