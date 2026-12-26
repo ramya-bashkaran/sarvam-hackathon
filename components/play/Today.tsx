@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { PlayStatus } from "@/lib/play/types";
 import { Lives } from "./Lives";
 
@@ -15,6 +16,7 @@ export function Today({ status, goal }: { status: PlayStatus; goal: number }) {
         <div><dt>XP</dt><dd>{status.xp.toLocaleString("en-IN")}{status.xpToday > 0 && <small> +{status.xpToday} today</small>}</dd></div>
         <div><dt>Lives</dt><dd><Lives left={status.lives} /></dd></div>
       </dl>
+      <Link className="button quiet" href="/play">Play a game</Link>
     </section>
   );
 }
