@@ -57,4 +57,6 @@ export interface Profile {
   favourite_genres: FavouriteGenre[];
   /** Avatar choices, or null until the reader makes one. Read them with `toTraits`. */
   avatar: unknown;
+  /** People in the reader's groups may follow them, and see their XP and streak. */
+  can_be_followed: boolean;
 }

@@ -356,3 +356,17 @@ p.spread { max-width: none; }
 .flashcard .meaning { font-size: 1.25rem; }
 .card.stack > :is(h2, h3), .flashcard h3 { margin: 0; }
 @media (min-width: 48rem) { .card.stack > .button, .card.stack > .stack > .button { justify-self: start; } }
+
+.group-name { font-size: clamp(1.6rem, 1.2rem + 2vw, 2.4rem); }
+.people, .group-chapters, .steps, .posts { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+.people li, .posts li { display: grid; grid-template-columns: auto 1fr; gap: 0.9rem; align-items: start; }
+.people .link, .posts .link { padding: 0; }
+.group-chapters { gap: 0; }
+.group-chapters li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 48px; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.group-chapters li:last-child { border: 0; }
+.group-chapters a { font-weight: 600; }
+.steps li { display: grid; gap: 0.15rem; padding-left: 1rem; border-left: 4px solid var(--line); }
+.steps [data-done] { border-color: var(--accent); }
+.post-body { white-space: pre-line; overflow-wrap: anywhere; }
+.reported summary { justify-content: start; text-align: left; cursor: pointer; min-height: 32px; font-weight: 600; }
+.welcome > .card { width: min(100%, 28rem); }

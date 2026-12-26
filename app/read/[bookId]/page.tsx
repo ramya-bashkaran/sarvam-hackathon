@@ -16,11 +16,12 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
   if (!UUID.test(bookId)) notFound();
   const { supabase, reader } = await requireReader();
 
-  const [entry, contents, annotations, profile] = await Promise.all([
+  const [entry, contents, annotations, profile, memberships] = await Promise.all([
     supabase.from("library_entries").select("*, books(*)").eq("book_id", bookId).eq("user_id", reader.id).maybeSingle<LibraryItem>(),
     supabase.from("chapters").select("position, title").eq("book_id", bookId).order("position"),
     supabase.from("annotations").select("*").eq("book_id", bookId).order("chapter_position").order("paragraph").order("created_at").limit(1000),
     supabase.from("profiles").select("language").eq("id", reader.id).maybeSingle(),
+    supabase.from("group_members").select("groups(id, name, chapter_count)").eq("book_id", bookId).eq("user_id", reader.id).limit(5),
   ]);
   const problem = entry.error ?? contents.error ?? annotations.error;
   if (problem) throw new Error(`Could not open the book: ${problem.message}`);
@@ -48,6 +49,7 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
       language={profile.data?.language === "ta" || (!profile.data && entry.data.books.language === "ta") ? "ta" : "en"}
       startAt={passage ?? (position === entry.data.chapter_position ? entry.data.paragraph : 0)}
       visiting={passage !== null}
+      groups={((memberships.data ?? []) as unknown as { groups: { id: string; name: string; chapter_count: number } | null }[]).flatMap((m) => m.groups ? [{ id: m.groups.id, name: m.groups.name, same: m.groups.chapter_count === contents.data.length }] : [])}
     />
   );
 }

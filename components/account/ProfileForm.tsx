@@ -17,8 +17,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setState("saving");
-    const { display_name, level, language, daily_minutes, favourite_genres } = form;
-    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, language, daily_minutes, favourite_genres });
+    const { display_name, level, language, daily_minutes, favourite_genres, can_be_followed } = form;
+    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, language, daily_minutes, favourite_genres, can_be_followed });
     setState(error ? "failed" : "saved");
     if (!error) router.refresh();
   }
@@ -57,6 +57,10 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           </label>
         ))}
       </fieldset>
+      <label className="check">
+        <input type="checkbox" checked={form.can_be_followed} onChange={(e) => change({ can_be_followed: e.target.checked })} />
+        People in my groups can follow me and see my XP and streak
+      </label>
       <button className="button" disabled={state === "saving"}>{state === "saving" ? "Saving…" : "Save"}</button>
       <p role="status" className={state === "failed" ? "error" : "muted"}>
         {state === "saved" && "Saved."}

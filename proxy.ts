@@ -31,7 +31,7 @@ export async function proxy(request: NextRequest) {
 
 /** API routes answer signed-out callers themselves, with a 401 instead of a redirect. */
 function isPublic(path: string) {
-  return path === "/" || path.startsWith("/auth/") || path.startsWith("/api/");
+  return path === "/" || path.startsWith("/auth/") || path.startsWith("/join/") || path.startsWith("/api/");
 }
 
 export const config = {
