@@ -14,6 +14,11 @@ describe("links in answers", () => {
     expect(usedSources("Only this [2] and [8]", sources)).toEqual([sources[1]]);
   });
   it("hides a link that is still arriving", () => expect(answerParts("She left [1", sources)).toEqual([{ text: "She left" }]));
+  it("cuts a long row of links to three, and starts again after more text", () => {
+    const many = [1, 2, 3, 4, 5].map((label) => ({ label, chapter: 0, paragraph: label }));
+    const links = answerParts("First. [1] [2] [2] [3] [4] [5] Then [4].", many).flatMap((p) => ("source" in p ? [p.source.label] : []));
+    expect(links).toEqual([1, 2, 3, 4]);
+  });
   it("never turns markup into anything but text", () => expect(answerParts("<img onerror=x> **bold**", [])).toEqual([{ text: "<img onerror=x> bold" }]));
 });
 

@@ -51,7 +51,7 @@ export async function draftCard(input: Input): Promise<CardDraft> {
             "A reader has just talked about a chapter with BookieBee, a friendly bee. Turn what the reader took from it into one small card they can use later. Reply only with the JSON asked for.",
             language === "ta" ? "Write in natural, everyday Tamil, in Tamil script." : "Write in clear, simple English.",
             "name: a short, memorable name for the idea, at most 6 words.",
-            `idea: the idea in one or two sentences, as close as possible to how the reader put it. ${story ? "For stories and poetry, this is what a choice, event or verse taught them." : ""}`,
+            `idea: the idea in one or two sentences, as close as possible to how the reader put it. Write it as a lesson they could use anywhere. Never say "the reader", and leave their example for the example field. ${story ? "For stories and poetry, this is what a choice, event or verse taught them." : ""}`,
             "use_when: one sentence on the kind of situation where this idea helps.",
             `fails_when: one sentence on when the idea does not hold.${story ? " Leave it empty if nothing sensible fits." : ""}`,
             "from_idea: the number of the chapter idea this card is closest to, or 0 if none fits.",

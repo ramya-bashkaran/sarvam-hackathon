@@ -48,16 +48,25 @@ export const readSources = (value: unknown): Source[] => sourceList.parse(value)
 
 export type AnswerPart = { text: string } | { source: Source };
 
-/** Turns "[3]" into a link, and drops any number that isn't a real passage. */
+const MAX_LINKS_TOGETHER = 3;
+
+/** Turns "[3]" into a link, and drops any number that isn't a real passage. A long row of links helps nobody, so it is cut short. */
 export function answerParts(text: string, sources: Source[]): AnswerPart[] {
   const parts: AnswerPart[] = [];
   let last = 0;
-  const add = (piece: string) => piece && parts.push({ text: piece.replace(/\*\*|^#+\s/gm, "") });
+  let together: number[] = [];
+  const add = (piece: string) => {
+    if (!piece) return;
+    parts.push({ text: piece.replace(/\*\*|^#+\s/gm, "") });
+    if (piece.trim()) together = [];
+  };
   for (const match of text.matchAll(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
     add(text.slice(last, match.index));
     for (const label of match[1].split(",").map(Number)) {
       const source = sources.find((s) => s.label === label);
-      if (source) parts.push({ source });
+      if (!source || together.includes(label) || together.length >= MAX_LINKS_TOGETHER) continue;
+      together.push(label);
+      parts.push({ source });
     }
     last = match.index + match[0].length;
   }
