@@ -19,7 +19,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', :asha, false);
 select public.create_book(
   '{"title":"Private book","language":"ta","format":"epub","wordCount":4}',
-  '[{"title":"முதல்","paragraphs":["வணக்கம் உலகம்","Second"]},{"title":"Two","paragraphs":["Third"]}]') as id \gset book_
+  '[{"title":"முதல்","paragraphs":["வணக்கம் உலகம்","Second"],"styles":{"0":"heading"}},{"title":"Two","paragraphs":["Third"]}]') as id \gset book_
 select set_config('test.book', :'book_id', false);
 insert into public.annotations (book_id, kind, chapter_position, paragraph, note)
   values (:'book_id', 'note', 0, 0, 'secret');
@@ -28,6 +28,8 @@ select pg_temp.expect('owner reads her book in order',
   (select paragraphs = array['வணக்கம் உலகம்','Second'] from public.chapters where book_id = :'book_id' and position = 0));
 select pg_temp.expect('owner sees her library entry', (select count(*) = 1 from public.library_entries));
 select pg_temp.expect('owner sees the ready book too', (select count(*) = 2 from public.books));
+select pg_temp.expect('paragraph styles are saved, and optional', (
+  select array_agg(styles order by position) = array['{"0":"heading"}', '{}']::jsonb[] from public.chapters where book_id = current_setting('test.book')::uuid));
 select pg_temp.blocked('a book needs chapters', $$select public.create_book('{"title":"x","language":"en","format":"txt"}','[]')$$);
 select pg_temp.expect('a failed save leaves nothing behind', (select count(*) = 2 from public.books));
 

@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, PDFHexString, PDFName, PDFNumber, type PDFRef, setCharacterSpacing, StandardFonts } from "pdf-lib";
 
 export function file(name: string, data: string | Uint8Array) {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
@@ -63,3 +63,56 @@ export async function pdf(pages: string[][], options: { header?: string } = {}) 
   });
   return doc.save();
 }
+
+export interface Placed {
+  text: string;
+  x: number;
+  y: number;
+  size?: number;
+  /** Extra space between letters, as designers use in page headers. */
+  spacing?: number;
+}
+export interface Mark {
+  title: string;
+  page: number;
+  top?: number;
+  children?: Mark[];
+}
+
+/** A PDF with every piece of text exactly where, and in the order, it is given. */
+export async function placedPdf(pages: Placed[][], marks: Mark[] = []) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.TimesRoman);
+  const made = pages.map((items) => {
+    const page = doc.addPage([400, 600]);
+    for (const { text, x, y, size = 11, spacing = 0 } of items) {
+      page.pushOperators(setCharacterSpacing(spacing));
+      page.drawText(text, { x, y, size, font });
+    }
+    return page;
+  });
+
+  const { context } = doc;
+  const add = (list: Mark[], parent: PDFRef) => {
+    const refs = list.map(() => context.nextRef());
+    list.forEach((mark, i) => {
+      const entry = context.obj({
+        Title: PDFHexString.fromText(mark.title), Parent: parent,
+        Dest: [made[mark.page].ref, PDFName.of("XYZ"), PDFNumber.of(0), PDFNumber.of(mark.top ?? 600), PDFNumber.of(0)],
+        ...(i > 0 && { Prev: refs[i - 1] }), ...(i < refs.length - 1 && { Next: refs[i + 1] }),
+        ...(mark.children && { ...add(mark.children, refs[i]), Count: mark.children.length }),
+      });
+      context.assign(refs[i], entry);
+    });
+    return { First: refs[0], Last: refs[refs.length - 1] };
+  };
+  if (marks.length) {
+    const root = context.nextRef();
+    context.assign(root, context.obj({ Type: "Outlines", ...add(marks, root), Count: marks.length }));
+    doc.catalog.set(PDFName.of("Outlines"), root);
+  }
+  return doc.save();
+}
+
+/** Lines of ordinary text, one under the other. */
+export const column = (lines: string[], x: number, top: number, gap = 14): Placed[] => lines.map((text, i) => ({ text, x, y: top - i * gap }));
