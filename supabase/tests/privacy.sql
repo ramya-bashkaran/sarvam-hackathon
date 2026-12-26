@@ -233,6 +233,158 @@ select set_config('request.jwt.claim.sub', :bala, false);
 select pg_temp.expect('another reader does not see them', (select count(*) = 0 from public.profiles where avatar is not null));
 select set_config('request.jwt.claim.sub', :asha, false);
 
+-- Lives, the lock and XP: read by their reader only, and changed only by the database's own functions.
+select pg_temp.expect('a new reader has 3 lives, no lock and no XP',
+  (select lives_left = 3 and not is_locked and seconds_left = 0 and locked_book is null and total_xp = 0 from public.read_play_state()));
+select pg_temp.blocked('reading lives directly', 'select * from private.play_state');
+select pg_temp.blocked('reading the XP ledger', 'select * from private.xp_ledger');
+select pg_temp.blocked('reading game usage', 'select * from private.game_usage');
+select pg_temp.blocked('taking a life by hand', $$select private.lose_life(auth.uid(), null, 0)$$);
+select pg_temp.blocked('giving a life by hand', 'select private.restore_life(auth.uid())');
+select pg_temp.blocked('giving oneself XP', $$select private.add_xp(auth.uid(), 'game', 500)$$);
+select pg_temp.blocked('claiming a game reward by hand', 'select private.reward_game(auth.uid(), 5)');
+reset role;
+select set_config('request.jwt.claim.sub', :asha, false);
+select private.lose_life(:asha, :'book_id', 0), private.lose_life(:asha, :'book_id', 0);
+select pg_temp.expect('two lost lives leave one, and no lock', (select lives = 1 and locked_until is null from private.play_state where user_id = :asha));
+select private.lose_life(:asha, :'book_id', 0);
+select pg_temp.expect('losing the last life starts a 30-minute lock on that chapter', (
+  select lives = 0 and locked_book = :'book_id' and locked_chapter = 0 and locked_until between now() + interval '29 minutes 59 seconds' and now() + interval '30 minutes 1 second'
+  from private.play_state where user_id = :asha));
+select private.lose_life(:asha, :'book_id', 1);
+select pg_temp.expect('a lock can''t be started again, or moved to another chapter', (
+  select lives = 0 and locked_chapter = 0 and locked_until <= now() + interval '30 minutes 1 second' from private.play_state where user_id = :asha));
+select pg_temp.expect('the lock shows the time left, not a clock',
+  (select is_locked and lives_left = 0 and seconds_left between 1790 and 1800 and locked_book = :'book_id' from private.read_play_state()));
+select private.restore_life(:asha) as won \gset
+select pg_temp.expect('a won life lifts the lock', :'won' and (select lives = 1 and locked_until is null and locked_book is null from private.play_state where user_id = :asha));
+select private.restore_life(:asha) as second, private.restore_life(:asha) as third, private.restore_life(:asha) as fourth \gset
+select pg_temp.expect('lives never go above 3', :'second' and :'third' and not :'fourth' and (select lives = 3 from private.play_state where user_id = :asha));
+select private.lose_life(:asha, :'book_id', 1), private.lose_life(:asha, :'book_id', 1), private.lose_life(:asha, :'book_id', 1);
+update private.play_state set locked_until = now() - interval '1 second' where user_id = :asha;
+select pg_temp.expect('when the lock ends the lives are back to 3',
+  (select lives_left = 3 and not is_locked and locked_book is null from private.read_play_state()));
+select pg_temp.blocked('a lock with lives left', $$update private.play_state set locked_until = now() where lives = 3$$);
+select pg_temp.blocked('a fourth life', $$update private.play_state set lives = 4$$);
+select pg_temp.blocked('XP of nothing is not an award', $$insert into private.xp_ledger (user_id, source, amount) values (auth.uid(), 'game', 0)$$);
+select pg_temp.blocked('XP from an unknown source', $$insert into private.xp_ledger (user_id, source, amount) values (auth.uid(), 'gift', 5)$$);
+select private.add_xp(:asha, 'quiz', 40), private.add_xp(:asha, 'quiz', 0);
+select pg_temp.expect('XP adds up, and an award of nothing leaves no row', (select total_xp = 40 from private.read_play_state()) and (select count(*) = 1 from private.xp_ledger));
+-- A game gives a life if one is missing, and a little XP, six times a day at most.
+select private.lose_life(:asha, :'book_id', 0), private.lose_life(:asha, :'book_id', 0), private.lose_life(:asha, :'book_id', 0);
+select private.reward_game(:asha, 5) as game \gset
+select pg_temp.expect('a game won while locked gives a life and XP',
+  (:'game'::jsonb ->> 'life')::boolean and (:'game'::jsonb ->> 'xp')::integer = 5 and not (:'game'::jsonb ->> 'capped')::boolean
+  and (select lives = 1 and locked_until is null from private.play_state where user_id = :asha));
+select private.reward_game(:asha, 5), private.reward_game(:asha, 5);
+select private.reward_game(:asha, 5) as game \gset
+select pg_temp.expect('a game with all lives full still gives XP, but no life',
+  not (:'game'::jsonb ->> 'life')::boolean and (:'game'::jsonb ->> 'xp')::integer = 5 and (select lives = 3 from private.play_state where user_id = :asha));
+select private.reward_game(:asha, 5), private.reward_game(:asha, 5);
+select private.reward_game(:asha, 5) as game \gset
+select pg_temp.expect('the seventh game today gives nothing', (:'game'::jsonb ->> 'capped')::boolean and (:'game'::jsonb ->> 'xp')::integer = 0);
+select pg_temp.expect('game XP is counted once for each game', (select total_xp = 40 + 5 * 6 from private.read_play_state()));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader has their own lives, lock and XP',
+  (select lives_left = 3 and not is_locked and total_xp = 0 from private.read_play_state()));
+select private.reward_game(:bala, 5) as game \gset
+select pg_temp.expect('another reader still has their own games today', not (:'game'::jsonb ->> 'capped')::boolean);
+update private.daily_limits set everyone = 7 where name = 'game';
+select private.reward_game(:bala, 5) as game \gset
+select pg_temp.expect('the shared game cap stops everyone', (:'game'::jsonb ->> 'capped')::boolean);
+update private.daily_limits set everyone = 200 where name = 'game';
+select set_config('request.jwt.claim.sub', :asha, false);
+set role authenticated;
+select pg_temp.expect('a reader still sees only their own state', (select total_xp = 40 + 5 * 6 and lives_left = 3 from public.read_play_state()));
+
+-- Chapter quizzes: readers see their questions and progress, and nothing that grades them.
+\set items '[{"type":"what_happened","prompt":"One?","options":["a","b","c"]},{"type":"true_false","prompt":"Two?","options":["True","False"]},{"type":"who_said","prompt":"Three?","options":["a","b","c","d"],"quote":"Open"}]'
+select pg_temp.blocked('a reader saving a quiz', format($$select public.quiz_save(auth.uid(), %L, 0, 'en', %L, '[0,1,2]')$$, :'book_id', :'items'));
+select pg_temp.blocked('a reader reading an answer key', $$select public.quiz_key(auth.uid(), gen_random_uuid())$$);
+select pg_temp.blocked('a reader recording a result', $$select public.quiz_record(auth.uid(), gen_random_uuid(), 5, 5, false, 50)$$);
+select pg_temp.blocked('a reader skipping by hand', format($$select public.quiz_skip(auth.uid(), %L, 0, 3)$$, :'book_id'));
+select pg_temp.blocked('reading answer keys', 'select * from private.quiz_keys');
+select pg_temp.blocked('writing a quiz directly', format($$insert into public.quizzes (user_id, book_id, chapter_position, language, questions) values (auth.uid(), %L, 0, 'en', %L)$$, :'book_id', :'items'));
+select pg_temp.blocked('writing progress directly', format($$insert into public.quiz_progress (user_id, book_id, chapter_position, best_xp) values (auth.uid(), %L, 0, 500)$$, :'book_id'));
+reset role;
+select public.quiz_save(:asha, :'book_id', 0, 'en', :'items', '[0,1,2]') as quiz \gset
+select pg_temp.expect('a quiz is saved once for each reader, chapter and language', public.quiz_save(:asha, :'book_id', 0, 'en', :'items', '[2,2,2]') = :'quiz'::uuid);
+select pg_temp.blocked('a chapter the reader has not reached', format($$select public.quiz_save(%L, %L, 1, 'en', %L, '[0,1,2]')$$, :asha, :'book_id', :'items'));
+select pg_temp.blocked('a book that is not in the reader''s library', format($$select public.quiz_save(%L, %L, 0, 'en', %L, '[0,1,2]')$$, :bala, :'book_id', :'items'));
+select pg_temp.blocked('a quiz with too few questions', format($$select public.quiz_save(%L, %L, 0, 'ta', '[{}]', '[0]')$$, :asha, :'book_id'));
+select pg_temp.blocked('a key that does not fit the questions', format($$select public.quiz_save(%L, %L, 0, 'ta', %L, '[0,1]')$$, :asha, :'book_id', :'items'));
+select pg_temp.blocked('a key with an option that does not exist', format($$select public.quiz_save(%L, %L, 0, 'ta', %L, '[0,1,7]')$$, :asha, :'book_id', :'items'));
+select pg_temp.expect('the key is held for the quiz''s own reader', public.quiz_key(:asha, :'quiz'::uuid) ->> 'answers' = '[0, 1, 2]');
+select pg_temp.blocked('another reader''s key', format($$select public.quiz_key(%L, %L)$$, :bala, :'quiz'));
+set role service_role;
+select pg_temp.expect('the server can save, grade, record and skip', public.quiz_key(:asha, :'quiz'::uuid) is not null and public.quiz_skip(:asha, :'book_id', 0, 3) = 2);
+reset role;
+delete from public.quiz_progress where user_id = :asha;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('the reader sees the questions, with no answers in them', (select count(*) = 1 and bool_and(not questions::text ~ '"answer') from public.quizzes));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no quizzes', (select count(*) = 0 from public.quizzes));
+select set_config('request.jwt.claim.sub', :asha, false);
+reset role;
+select public.quiz_record(:asha, :'quiz'::uuid, 2, 5 - 2, true, 10) ->> 'xp' as won \gset
+select pg_temp.expect('a low first attempt costs a life and earns reduced XP', :'won' = '10' and (select lives = 2 from private.play_state where user_id = :asha));
+select public.quiz_record(:asha, :'quiz'::uuid, 3, 3, false, 30) ->> 'xp' as won \gset
+select pg_temp.expect('a retake earns only what it adds, and no life comes back', :'won' = '20' and (select lives = 2 from private.play_state where user_id = :asha));
+select public.quiz_record(:asha, :'quiz'::uuid, 0, 3, true, 0) ->> 'xp' as won \gset
+select pg_temp.expect('a worse retake earns nothing and costs nothing', :'won' = '0' and (select lives = 2 and best_xp = 30 and best_correct = 3 and attempts = 3 from private.play_state s, public.quiz_progress p where s.user_id = :asha and p.user_id = :asha));
+select pg_temp.expect('quiz XP is in the ledger once', (select sum(amount) = 40 + 30 from private.xp_ledger where user_id = :asha and source = 'quiz'));
+select pg_temp.blocked('a score that does not fit the quiz', format($$select public.quiz_record(%L, %L, 5, 3, false, 50)$$, :asha, :'quiz'));
+select pg_temp.blocked('XP that no quiz can earn', format($$select public.quiz_record(%L, %L, 3, 3, false, 5000)$$, :asha, :'quiz'));
+select pg_temp.blocked('a result for another reader''s quiz', format($$select public.quiz_record(%L, %L, 3, 3, false, 30)$$, :bala, :'quiz'));
+select private.lose_life(:asha, :'book_id', 0), private.lose_life(:asha, :'book_id', 0);
+select pg_temp.blocked('a quiz while locked', format($$select public.quiz_record(%L, %L, 3, 3, false, 30)$$, :asha, :'quiz'));
+select private.restore_life(:asha), private.restore_life(:asha), private.restore_life(:asha);
+update public.library_entries set furthest_chapter = 1 where user_id = :asha;
+select pg_temp.blocked('a skip with none allowed', format($$select public.quiz_skip(%L, %L, 1, 0)$$, :asha, :'book_id'));
+select pg_temp.expect('a skip uses one of the skips', public.quiz_skip(:asha, :'book_id', 1, 3) = 2);
+select pg_temp.expect('skipping the same chapter again uses no more', public.quiz_skip(:asha, :'book_id', 1, 3) = 2);
+select pg_temp.expect('a chapter that was tried does not use a skip', public.quiz_skip(:asha, :'book_id', 0, 3) = 2);
+select pg_temp.expect('skips are counted for each book', (select count(*) = 1 from public.quiz_progress where user_id = :asha and skipped_at is not null));
+update public.library_entries set furthest_chapter = 0 where user_id = :asha;
+reset role; set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('the reader sees their own progress', (select count(*) = 2 and sum(attempts) = 3 from public.quiz_progress));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees none of it', (select count(*) = 0 from public.quiz_progress));
+select set_config('request.jwt.claim.sub', :asha, false);
+
+-- Mini-games: the solution stays on the server, and a reader can't start, check or finish a game by hand.
+select pg_temp.blocked('reading game sessions', 'select * from private.game_sessions');
+select pg_temp.blocked('starting a game as a reader', format($$select public.game_start(%L, 'ladder', '{}')$$, :asha));
+select pg_temp.blocked('reading a game key as a reader', format($$select public.game_key(%L, gen_random_uuid())$$, :asha));
+select pg_temp.blocked('finishing a game as a reader', format($$select public.game_finish(%L, gen_random_uuid(), 0, 5)$$, :asha));
+reset role; set role service_role;
+select public.game_start(:bala, 'ladder', '{"start":"cold","end":"warm"}') as game \gset
+select pg_temp.expect('the server keeps the solution', public.game_key(:bala, :'game'::uuid) -> 'solution' ->> 'end' = 'warm');
+select pg_temp.blocked('another reader''s game', format($$select public.game_key(%L, %L)$$, :asha, :'game'));
+select pg_temp.blocked('a game that does not exist', format($$select public.game_start(%L, 'chess', '{}')$$, :bala));
+select pg_temp.blocked('a game won at once', format($$select public.game_finish(%L, %L, 5, 5)$$, :bala, :'game'));
+reset role;
+update private.game_sessions set created_at = now() - interval '1 minute' where id = :'game';
+set role service_role;
+select pg_temp.blocked('XP that no game can give', format($$select public.game_finish(%L, %L, 5, 500)$$, :bala, :'game'));
+select public.game_finish(:bala, :'game'::uuid, 5, 5) as done \gset
+select pg_temp.expect('a won game is rewarded', (:'done'::jsonb ->> 'xp')::integer = 5);
+select pg_temp.blocked('finishing the same game twice', format($$select public.game_finish(%L, %L, 5, 5)$$, :bala, :'game'));
+select pg_temp.blocked('checking a game that is over', format($$select public.game_key(%L, %L)$$, :bala, :'game'));
+reset role;
+select pg_temp.expect('the reward is added to the ledger (the reader had one game award already)', (select count(*) = 2 from private.xp_ledger where user_id = :bala and source = 'game'));
+insert into private.game_sessions (user_id, game, solution) select :bala, 'ladder', '{}' from generate_series(1, 30);
+set role service_role;
+select pg_temp.blocked('too many games in an hour', format($$select public.game_start(%L, 'ladder', '{}')$$, :bala));
+reset role;
+delete from private.game_sessions where user_id = :bala;
+delete from private.xp_ledger where user_id = :bala and source = 'game';
+delete from private.game_usage where user_id = :bala;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
@@ -246,6 +398,7 @@ select pg_temp.blocked('visitor adds chapters', $$select public.add_chapters(gen
 select pg_temp.blocked('visitor starts a voice call', 'select public.claim_voice_call(gen_random_uuid())');
 select pg_temp.blocked('visitor keeps a card', $$select public.keep_card(gen_random_uuid(), '{}')$$);
 select pg_temp.blocked('visitor creates a book', $$select public.create_book('{}','[]')$$);
+select pg_temp.blocked('visitor reads lives', 'select * from public.read_play_state()');
 reset role;
 
 -- The shared cap stops everyone.

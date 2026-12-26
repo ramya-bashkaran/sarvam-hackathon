@@ -1,0 +1,12 @@
+/* Word Ladder. */
+.goal { display: flex; justify-content: center; align-items: center; gap: 0.6rem; margin: 0.5rem 0 1rem; font-weight: 800; }
+.word { padding: 0.35rem 0.9rem; border: 2px solid var(--line); border-radius: 10px; background: var(--surface); letter-spacing: 0.2em; text-transform: uppercase; }
+.target { border-color: var(--accent); }
+.rungs { display: grid; justify-items: center; gap: 0.35rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.rung { min-width: 7rem; padding: 0.4rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-weight: 800; letter-spacing: 0.25em; text-align: center; text-transform: uppercase; }
+.current { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+.form { display: grid; gap: 0.6rem; }
+.field { width: 100%; padding: 0.8rem; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; font-size: 1.125rem; font-weight: 700; letter-spacing: 0.25em; text-align: center; text-transform: uppercase; }
+.field:focus { border-color: var(--accent); }
+.status { margin: 0.5rem 0 0; color: var(--muted); font-weight: 700; text-align: center; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }

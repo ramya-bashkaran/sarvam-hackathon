@@ -1,0 +1,56 @@
+/* The quiz fills the screen so nothing else competes with the questions. It takes its colours from the reader's theme. */
+.screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem 1rem 2rem;
+  background: var(--bg);
+  color: var(--ink);
+}
+.frame { width: 100%; max-width: 40rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.top p { margin: 0; color: var(--muted); font-weight: 600; }
+.title { margin: 0; font-size: 1.125rem; }
+.count { margin: 0; color: var(--muted); font-weight: 600; }
+.meter { width: 100%; height: 0.5rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); }
+
+.question { margin: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.question legend { padding: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.4; }
+.question legend:focus { outline: none; }
+.quote { margin: 0.75rem 0 0.25rem; padding: 0.75rem 1rem; border-left: 4px solid var(--accent); background: var(--mark); border-radius: 0 12px 12px 0; font-size: 1.125rem; line-height: 1.5; }
+.options { display: grid; gap: 0.6rem; margin-top: 1rem; }
+.option { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 48px; padding: 0.65rem 0.9rem; border: 2px solid var(--line); border-radius: 14px; background: var(--bg); cursor: pointer; line-height: 1.4; }
+.option:hover { border-color: var(--accent); }
+.option input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-weight: 600; }
+.option:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.mark { flex: none; width: 1.25rem; height: 1.25rem; border: 2px solid var(--ink); border-radius: 50%; }
+.option:has(input:checked) .mark { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 45%, transparent 50%); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.actions > * { flex: 1 1 10rem; }
+
+.summary { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.summary h2 { margin: 0; font-size: 1.5rem; }
+.summary p { margin: 0; }
+.review { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.review li { display: flex; gap: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.review b { flex: none; min-width: 4.5rem; }
+.right b { color: var(--accent); }
+.wrong b { text-decoration: underline wavy; text-underline-offset: 3px; }
+
+.invite { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; width: min(calc(var(--reader-width) - 2.5rem), calc(100% - 2.5rem)); margin: 1rem auto; padding: 1.1rem 1.25rem; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.invite > div { flex: 1 1 14rem; }
+.invite h2 { margin: 0 0 0.25rem; font-size: 1.125rem; }
+.invite p { margin: 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+@media (min-width: 48rem) {
+  .screen { padding-top: 2rem; }
+  .question { padding: 1.75rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meter span { transition: width 0.25s ease; }
+}

@@ -1,0 +1,30 @@
+/* The games hub and the frame around one game. Colours come from the reader's theme. */
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.hero h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+.hero p { margin: 0; color: var(--muted); }
+.lives { display: grid; justify-items: end; gap: 0.35rem; font-weight: 700; }
+
+.cards { display: grid; grid-template-columns: 1fr; gap: 0.9rem; margin: 1rem 0; padding: 0; list-style: none; }
+.game { display: grid; align-content: start; gap: 0.5rem; padding: 1.1rem; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 16px; background: var(--mark); font-size: 2rem; }
+.game h2 { margin: 0; font-size: 1.125rem; }
+.game p { margin: 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+.reward { font-weight: 800; color: var(--accent); }
+.note { margin: 0.5rem 0 0; text-align: center; color: var(--muted); }
+
+.window { display: grid; gap: 1rem; max-width: 34rem; margin: 0 auto; padding: 1.25rem; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.heading { text-align: center; }
+.heading h1 { margin: 0.25rem 0; font-size: 1.375rem; }
+.heading p { margin: 0; color: var(--muted); }
+.big { font-size: 2.5rem; }
+.result { display: grid; justify-items: center; gap: 0.6rem; text-align: center; }
+.result h2 { margin: 0; }
+.result p { margin: 0; line-height: 1.5; }
+.buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+.busy { text-align: center; color: var(--muted); font-weight: 700; }
+
+@media (min-width: 48rem) {
+  .cards { grid-template-columns: repeat(3, 1fr); }
+  .window { padding: 1.75rem; }
+}

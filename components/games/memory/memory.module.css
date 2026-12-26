@@ -1,0 +1,31 @@
+/* Memory Match. Cards use the reader's theme colours. */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin: 1rem 0; }
+.card {
+  position: relative;
+  min-height: 5.5rem;
+  padding: 0.5rem;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.card:disabled { cursor: default; }
+.down { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: 1.5rem; }
+.up { border-color: var(--accent); }
+.found { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+.status { margin: 0; color: var(--muted); font-weight: 700; text-align: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: background 0.2s, border-color 0.2s; }
+}
+@media (min-width: 48rem) {
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

@@ -150,9 +150,11 @@ distinguish book-based learning from professional advice.
 -   Rewards for learning progress, not just time spent in the app.
 -   Optional reminders and streak-rest features.
 
-**Important:** Running out of lives must not lock the reader out of
-their book. Lives should affect optional quizzes, challenges or bonus
-activities---not access to reading.
+**Important:** Running out of lives never takes away the chapter the
+reader is in. At 0 lives the reader is locked for 30 minutes: they can
+keep reading that chapter, but cannot go to another chapter or another
+book, and cannot take quizzes. Mini-games win lives back early and lift
+the lock. When the 30 minutes end, lives go back to 3.
 
 ## 8. Mini-games and life recovery
 
@@ -375,8 +377,8 @@ entry point for chat and voice interaction.
 
 ## 16. Product principles
 
--   **Reader-first:** Never block access to a user's book because they
-    ran out of lives.
+-   **Reader-first:** Running out of lives never takes away the chapter
+    the reader is in. The lock lasts 30 minutes, and games lift it early.
 -   **Grounded AI:** Answers about a book should be supported by its
     uploaded content.
 -   **Privacy:** A user's uploaded books, notes and progress are private
@@ -406,3 +408,13 @@ together:
 
 **Readora is more than an e-book reader. It is a personalised reading,
 learning and community experience.**
+
+
+
+
+ Explore leaderboard/profile/finish, design migration (assessment, opt-in column, leaderboard fn)
+5: Migration + privacy tests
+5: Assessment generation/grading (lib/quiz + routes)
+5: Assessment UI wired into finish(); profile switch; leaderboard page
+5: Tests
+6: Run all checks (test, typecheck, lint, test:db, build), update plan, stop local Postgres

@@ -3,9 +3,12 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar/Avatar";
 import { Bee } from "@/components/bee/Bee";
 import { BookCover } from "@/components/library/BookCover";
+import { Hearts } from "@/components/play/Hearts";
+import { LockNote } from "@/components/play/LockNote";
 import { CardTile } from "@/components/cards/CardTile";
 import { CARD_COLUMNS, type Card } from "@/lib/cards/types";
 import { getLibrary } from "@/lib/library";
+import { getPlayState } from "@/lib/play/server";
 import { requireReader } from "@/lib/supabase/server";
 import { themeStyle } from "@/lib/themes";
 
@@ -13,10 +16,11 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, reader } = await requireReader();
-  const [library, { data: profile }, { data: newest }] = await Promise.all([
+  const [library, { data: profile }, { data: newest }, play] = await Promise.all([
     getLibrary(supabase),
     supabase.from("profiles").select("display_name, avatar").eq("id", reader.id).maybeSingle(),
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    getPlayState(supabase),
   ]);
   const card = newest as unknown as Card | null;
   const current = library.find((item) => item.shelf === "reading");
@@ -28,7 +32,10 @@ export default async function HomePage() {
       <div className="hello">
         {profile?.avatar && <Link href="/profile" aria-label="Your profile"><Avatar traits={profile.avatar} size={56} /></Link>}
         <h1>{profile?.display_name ? `Hello, ${profile.display_name}` : "Hello, reader"}</h1>
+        <Hearts lives={play.lives} />
+        {play.lives < 3 && <Link href="/play">Win a life</Link>}
       </div>
+      {play.locked && <LockNote secondsLeft={play.secondsLeft} where="home" />}
       {current ? (
         <section className="continue" data-theme={theme} style={themeStyle(theme)}>
           <div className="continue-body">

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { PhoneFrame } from "@/components/shell/PhoneFrame";
 import { themeStyle } from "@/lib/themes";
 import { fontVariables } from "./fonts";
@@ -17,10 +18,8 @@ const setMode = `try{var m=localStorage.getItem("readora-mode");if(m==="light"||
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: setMode }} />
-      </head>
       <body style={themeStyle("general")}>
+        <Script id="set-mode" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: setMode }} />
         <PhoneFrame>{children}</PhoneFrame>
       </body>
     </html>

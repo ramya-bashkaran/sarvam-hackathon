@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import playStyles from "@/components/play/play.module.css";
 import { createClient } from "@/lib/supabase/client";
 import { THEMES, THEME_KEYS, type ThemeKey } from "@/lib/themes";
 import type { LibraryItem, Shelf } from "@/lib/types";
@@ -24,7 +25,8 @@ const SORTS = {
   added: { label: "Newest", compare: (a: LibraryItem, b: LibraryItem) => b.added_at.localeCompare(a.added_at) },
 };
 
-export function Library({ items, readerId }: { items: LibraryItem[]; readerId: string }) {
+/** `lockedOut` is true while the lock is on. Only the book the reader was in stays open. */
+export function Library({ items, readerId, lockedOut = false, openBook = null }: { items: LibraryItem[]; readerId: string; lockedOut?: boolean; openBook?: string | null }) {
   const router = useRouter();
   const [shelf, setShelf] = useState<Shelf | "all">("all");
   const [genre, setGenre] = useState("all");
@@ -204,9 +206,16 @@ export function Library({ items, readerId }: { items: LibraryItem[]; readerId: s
             <ul className="shelf">
               {shown.map((item) => (
                 <li key={item.book_id}>
-                  <Link href={`/read/${item.book_id}`} aria-label={`Read ${item.books.title}`}>
-                    <BookCover book={item.books} theme={item.theme_override ?? item.books.genre} />
-                  </Link>
+                  {lockedOut && item.book_id !== openBook ? (
+                    <div className={playStyles.closed} aria-label={`${item.books.title} is closed while you are out of lives`}>
+                      <BookCover book={item.books} theme={item.theme_override ?? item.books.genre} />
+                      <span className={playStyles.closedLabel}>Locked. Opens when the timer ends.</span>
+                    </div>
+                  ) : (
+                    <Link href={`/read/${item.book_id}`} aria-label={`Read ${item.books.title}`}>
+                      <BookCover book={item.books} theme={item.theme_override ?? item.books.genre} />
+                    </Link>
+                  )}
                   <progress max={100} value={item.percent} aria-label={`${item.percent}% read`} />
                   <div className="row tight">
                     <select aria-label={`Shelf for ${item.books.title}`} value={item.shelf} onChange={(e) => void move(item, e.target.value as Shelf)}>

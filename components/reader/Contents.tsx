@@ -5,6 +5,8 @@ import { Panel } from "./Panel";
 interface Props {
   chapters: string[];
   position: number;
+  /** While the lock is on, chapters other than this one are closed. */
+  locked?: boolean;
   annotations: Annotation[];
   lang?: string;
   onGo: (chapter: number, paragraph?: number) => void;
@@ -14,12 +16,13 @@ interface Props {
 
 const KINDS = { bookmark: "Bookmark", highlight: "Highlight", note: "Note" };
 
-export function Contents({ chapters, position, annotations, lang, onGo, onRemove, onClose }: Props) {
+export function Contents({ locked = false, chapters, position, annotations, lang, onGo, onRemove, onClose }: Props) {
   return (
     <Panel title="Contents" onClose={onClose}>
+      {locked && <p className="muted small">Other chapters open when the lock ends.</p>}
       <ol className="contents" lang={lang}>
         {chapters.map((title, i) => (
-          <li key={i}><button aria-current={i === position ? "true" : undefined} onClick={() => onGo(i)}>{title}</button></li>
+          <li key={i}><button aria-current={i === position ? "true" : undefined} disabled={locked && i !== position} onClick={() => onGo(i)}>{title}</button></li>
         ))}
       </ol>
       <h2>Bookmarks and notes</h2>
@@ -29,7 +32,7 @@ export function Contents({ chapters, position, annotations, lang, onGo, onRemove
         <ul className="saved">
           {annotations.map((a) => (
             <li key={a.id}>
-              <button onClick={() => onGo(a.chapter_position, a.paragraph)}>
+              <button disabled={locked && a.chapter_position !== position} onClick={() => onGo(a.chapter_position, a.paragraph)}>
                 <span className="muted small">{KINDS[a.kind]}, chapter {a.chapter_position + 1}</span>
                 {a.note && <strong>{a.note}</strong>}
                 <q lang={lang}>{a.quote.length > 120 ? `${a.quote.slice(0, 120)}…` : a.quote}</q>

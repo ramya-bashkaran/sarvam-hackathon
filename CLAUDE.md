@@ -29,7 +29,7 @@ These points come from search results for the official FAQ. Confirm them on Disc
 4. **Read,** and ask BookieBee about any passage.
 5. **Talk.** After the chapter, BookieBee opens with that question and follows up once or twice.
 6. **Keep** a mental model card, once the reader has edited and approved it.
-7. **Practise** with quizzes and flashcards. Lives lost there are won back in games.
+7. **Practise** with quizzes and flashcards. Lives lost there are won back in games. With no lives left the reader is locked for 30 minutes, and games lift the lock early.
 8. **Share** progress and cards with a reading group.
 9. **Return.** Later, BookieBee describes a real situation and asks which card applies.
 
@@ -91,7 +91,7 @@ No new features after 2 PM on Dec 29. Aim to submit by 6 PM. The live link must 
 
 ## Product rules
 
-- Running out of lives never blocks reading, BookieBee or cards. Lives apply only to quizzes and challenges.
+- Running out of lives never takes away the chapter the reader is in, BookieBee or cards. At 0 lives the reader is locked for 30 minutes: they can keep reading that chapter, but cannot go to another chapter or book, and cannot take quizzes. Games win lives back and lift the lock. When the 30 minutes end, lives go back to 3.
 - Uploaded books, notes, conversations and progress are private by default. Sharing is always the reader's choice.
 - Groups never share uploaded text. A group reads a ready book, or each member uploads their own copy.
 - Ready books must be out of copyright, including the translation or commentary.
