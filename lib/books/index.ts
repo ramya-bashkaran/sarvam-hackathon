@@ -3,7 +3,7 @@ import { BookError } from "./types";
 import { finishBook } from "./text";
 
 export { BookError } from "./types";
-export type { BookFormat, BookLanguage, ParsedBook, ParsedChapter } from "./types";
+export type { BookFormat, BookLanguage, ParagraphStyle, ParsedBook, ParsedChapter } from "./types";
 
 export const ACCEPTED_FILES = ".pdf,.epub,.txt,.docx";
 const MAX_FILE_BYTES = 30 * 1024 * 1024;

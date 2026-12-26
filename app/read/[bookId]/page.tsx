@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Reader } from "@/components/reader/Reader";
+import type { ParagraphStyle } from "@/lib/books/types";
 import { requireReader } from "@/lib/supabase/server";
 import type { Annotation, LibraryItem } from "@/lib/types";
 
@@ -28,7 +29,7 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
   const position = Math.min(wanted, contents.data.length - 1);
   // A link to one passage, such as a card's source. Looking at it keeps the reader's own place.
   const passage = typeof p === "string" && /^\d{1,5}$/.test(p) ? Number(p) : null;
-  const chapter = await supabase.from("chapters").select("paragraphs").eq("book_id", bookId).eq("position", position).single();
+  const chapter = await supabase.from("chapters").select("paragraphs, styles").eq("book_id", bookId).eq("position", position).single();
   if (chapter.error) throw new Error(`Could not open the chapter: ${chapter.error.message}`);
 
   return (
@@ -38,6 +39,7 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
       position={position}
       chapters={contents.data.map((c) => c.title as string)}
       paragraphs={chapter.data.paragraphs as string[]}
+      styles={(chapter.data.styles ?? {}) as Record<string, ParagraphStyle>}
       initialAnnotations={annotations.data as Annotation[]}
       readerId={reader.id}
       language={profile.data?.language === "ta" || (!profile.data && entry.data.books.language === "ta") ? "ta" : "en"}

@@ -1,5 +1,5 @@
 import type JSZip from "jszip";
-import type { ParsedChapter, RawBook } from "./types";
+import type { RawBook, RawChapter } from "./types";
 import { BookError } from "./types";
 import { toBlocks } from "./html";
 import { openZip } from "./zip";
@@ -83,7 +83,7 @@ export async function readEpub(bytes: Uint8Array): Promise<RawBook> {
   const names = await contents(zip, opf, opfPath);
   const manifest = new Map(all(opf, "item").map((i) => [i.getAttribute("id"), i]));
 
-  const chapters: ParsedChapter[] = [];
+  const chapters: RawChapter[] = [];
   for (const ref of all(opf, "itemref")) {
     if (ref.getAttribute("linear") === "no") continue;
     const item = manifest.get(ref.getAttribute("idref"));
@@ -94,7 +94,7 @@ export async function readEpub(bytes: Uint8Array): Promise<RawBook> {
     if (!page) continue;
 
     const blocks = toBlocks(new DOMParser().parseFromString(page, "text/html").body);
-    const paragraphs = blocks.filter((b) => b.kind === "paragraph").map((b) => b.text);
+    const paragraphs = blocks.filter((b) => b.kind === "paragraph");
     if (!paragraphs.length) continue;
     const named = names.get(path);
     const heading = blocks[0]?.kind === "heading" ? blocks[0].text : undefined;
@@ -105,8 +105,8 @@ export async function readEpub(bytes: Uint8Array): Promise<RawBook> {
       previous.paragraphs.push(...paragraphs);
       continue;
     }
-    const body = blocks.filter((b, i) => b.kind === "paragraph" || i > 0).map((b) => b.text);
-    chapters.push({ title: named ?? heading ?? `Section ${chapters.length + 1}`, paragraphs: heading ? body : blocks.map((b) => b.text) });
+    const styled = blocks.map((b) => (b.kind === "heading" ? { text: b.text, style: "heading" as const } : b));
+    chapters.push({ title: named ?? heading ?? `Section ${chapters.length + 1}`, paragraphs: heading ? styled.slice(1) : styled });
   }
 
   return {

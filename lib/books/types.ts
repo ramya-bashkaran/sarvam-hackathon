@@ -1,9 +1,24 @@
 export type BookFormat = "pdf" | "epub" | "txt" | "docx";
 export type BookLanguage = "en" | "ta" | "other";
 
+/** How a paragraph looks. Ordinary text has no style. */
+export type ParagraphStyle = "heading" | "quote" | "list" | "row";
+
+export interface Block {
+  text: string;
+  style?: ParagraphStyle;
+}
+
 export interface ParsedChapter {
   title: string;
   paragraphs: string[];
+  /** The style of each paragraph that has one, by its number. */
+  styles?: Record<string, ParagraphStyle>;
+}
+
+export interface RawChapter {
+  title: string;
+  paragraphs: (string | Block)[];
 }
 
 export interface ParsedBook {
@@ -13,13 +28,16 @@ export interface ParsedBook {
   format: BookFormat;
   wordCount: number;
   chapters: ParsedChapter[];
+  /** Page numbers in the file, from 1, that the PDF reader couldn't read well. */
+  untidyPages?: number[];
 }
 
 /** What each file reader returns before the shared clean-up in `finishBook`. */
 export interface RawBook {
   title?: string;
   author?: string;
-  chapters: ParsedChapter[];
+  chapters: RawChapter[];
+  untidyPages?: number[];
 }
 
 export type BookErrorCode =

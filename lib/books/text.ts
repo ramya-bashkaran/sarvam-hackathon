@@ -1,4 +1,4 @@
-import type { BookFormat, BookLanguage, ParsedBook, ParsedChapter, RawBook } from "./types";
+import type { Block, BookFormat, BookLanguage, ParagraphStyle, ParsedBook, ParsedChapter, RawBook, RawChapter } from "./types";
 import { BookError } from "./types";
 
 const MAX_CHARACTERS = 5_000_000;
@@ -13,6 +13,8 @@ export function cleanText(text: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+export const textOf = (paragraph: string | Block) => (typeof paragraph === "string" ? paragraph : paragraph.text);
 
 /** Splits very long paragraphs at sentence ends, so pages stay readable. */
 export function splitLongParagraph(text: string, max = MAX_PARAGRAPH): string[] {
@@ -48,7 +50,7 @@ const HEADING = new RegExp(
     `^(prologue|epilogue|introduction|preface|foreword|afterword|conclusion)$`,
     `^(அத்தியாயம்|பகுதி|பாகம்|அதிகாரம்|இயல்)\\s*[-:–.]?\\s*\\S{1,20}.{0,80}$`,
     `^(முன்னுரை|முடிவுரை|அணிந்துரை)$`,
-    `^[ivxlcdm]{1,7}\\.\\s+\\S.{0,80}$`,
+    `^(?=[ivxlc])(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})\\.\\s+\\S.{0,80}$`,
   ].join("|"),
   "iu",
 );
@@ -58,13 +60,14 @@ export function isChapterHeading(line: string): boolean {
 }
 
 /** Groups a flat list of paragraphs into chapters, using headings where there are any. */
-export function splitIntoChapters(paragraphs: string[]): ParsedChapter[] {
-  const chapters: ParsedChapter[] = [];
-  let current: ParsedChapter = { title: "", paragraphs: [] };
+export function splitIntoChapters(paragraphs: (string | Block)[]): RawChapter[] {
+  const chapters: RawChapter[] = [];
+  let current: RawChapter = { title: "", paragraphs: [] };
   for (const paragraph of paragraphs) {
-    if (isChapterHeading(paragraph)) {
+    const plain = typeof paragraph === "string" || !paragraph.style || paragraph.style === "heading";
+    if (plain && isChapterHeading(textOf(paragraph))) {
       chapters.push(current);
-      current = { title: paragraph.trim(), paragraphs: [] };
+      current = { title: textOf(paragraph).trim(), paragraphs: [] };
     } else {
       current.paragraphs.push(paragraph);
     }
@@ -79,20 +82,24 @@ export function splitIntoChapters(paragraphs: string[]): ParsedChapter[] {
   return splitByLength(filled.flatMap((c) => c.paragraphs));
 }
 
-/** For books with no headings: parts of about 3,000 words. */
-export function splitByLength(paragraphs: string[], wordsPerPart = 3000): ParsedChapter[] {
-  const parts: string[][] = [[]];
+/** For text with no chapter names: parts of about 3,000 words, starting at a smaller heading where there is one. */
+export function splitByLength(paragraphs: (string | Block)[], wordsPerPart = 3000): RawChapter[] {
+  const parts: RawChapter[] = [{ title: "", paragraphs: [] }];
   let words = 0;
   for (const paragraph of paragraphs) {
-    if (words >= wordsPerPart) {
-      parts.push([]);
+    const heading = typeof paragraph !== "string" && paragraph.style === "heading";
+    if (words >= wordsPerPart || (heading && words >= wordsPerPart / 2)) {
+      parts.push({ title: heading ? paragraph.text : "", paragraphs: [] });
       words = 0;
     }
-    parts[parts.length - 1].push(paragraph);
-    words += countWords(paragraph);
+    parts[parts.length - 1].paragraphs.push(paragraph);
+    words += countWords(textOf(paragraph));
   }
-  const filled = parts.filter((p) => p.length > 0);
-  return filled.map((p, i) => ({ title: filled.length === 1 ? "Full text" : `Part ${i + 1}`, paragraphs: p }));
+  const filled = parts.filter((p) => p.paragraphs.length > 0);
+  return filled.map((p, i) => ({
+    title: p.title || (filled.length === 1 ? "Full text" : `Part ${i + 1}`),
+    paragraphs: p.title ? p.paragraphs.slice(1) : p.paragraphs,
+  })).filter((p) => p.paragraphs.length > 0);
 }
 
 export function countWords(text: string): number {
@@ -103,14 +110,26 @@ export function titleFromFilename(name: string): string {
   return cleanText(name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ")) || "Untitled book";
 }
 
+function finishChapter(chapter: RawChapter): ParsedChapter {
+  const paragraphs: string[] = [];
+  const styles: Record<string, ParagraphStyle> = {};
+  for (const item of chapter.paragraphs) {
+    for (const part of splitLongParagraph(cleanText(textOf(item)))) {
+      if (!part) continue;
+      if (typeof item !== "string" && item.style) styles[paragraphs.length] = item.style;
+      paragraphs.push(part);
+    }
+  }
+  return {
+    title: cleanText(chapter.title).slice(0, 200) || "Untitled chapter",
+    paragraphs,
+    ...(Object.keys(styles).length > 0 && { styles }),
+  };
+}
+
 /** Shared clean-up and limits for every format. */
 export function finishBook(raw: RawBook, format: BookFormat, filename: string): ParsedBook {
-  const chapters = raw.chapters
-    .map((chapter) => ({
-      title: cleanText(chapter.title).slice(0, 200) || "Untitled chapter",
-      paragraphs: chapter.paragraphs.map(cleanText).filter(Boolean).flatMap((paragraph) => splitLongParagraph(paragraph)),
-    }))
-    .filter((chapter) => chapter.paragraphs.length > 0);
+  const chapters = raw.chapters.map(finishChapter).filter((chapter) => chapter.paragraphs.length > 0);
 
   const text = chapters.flatMap((c) => c.paragraphs);
   const characters = text.reduce((sum, p) => sum + p.length, 0);
@@ -131,5 +150,6 @@ export function finishBook(raw: RawBook, format: BookFormat, filename: string): 
     format,
     wordCount: text.reduce((sum, p) => sum + countWords(p), 0),
     chapters,
+    ...(raw.untidyPages?.length && { untidyPages: raw.untidyPages }),
   };
 }

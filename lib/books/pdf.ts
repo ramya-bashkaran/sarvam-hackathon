@@ -1,15 +1,13 @@
-import type { ParsedChapter, RawBook } from "./types";
+import type { Block, RawBook, RawChapter } from "./types";
 import { BookError } from "./types";
-import { isChapterHeading, splitByLength, splitIntoChapters } from "./text";
-
-interface Line {
-  text: string;
-  x: number;
-  y: number;
-  height: number;
-}
+import { compact, continues, dropRunningText, joinLines, measure, pageQuality, readPage, toBlocks, type PageBlock, type Piece } from "./layout";
+import { countWords, isChapterHeading, splitByLength, splitIntoChapters, textOf } from "./text";
 
 type PdfLib = typeof import("pdfjs-dist");
+type PdfDocument = Awaited<ReturnType<PdfLib["getDocument"]>["promise"]>;
+
+/** Chapters longer than this are cut into parts. */
+const LONG_CHAPTER = 9000;
 
 async function loadPdfLib(): Promise<PdfLib> {
   if (process.env.VITEST) return (await import("pdfjs-dist/legacy/build/pdf.mjs")) as unknown as PdfLib;
@@ -18,78 +16,26 @@ async function loadPdfLib(): Promise<PdfLib> {
   return lib;
 }
 
-/** Repeated headers and footers, with page numbers treated as equal. */
-function runningText(pages: Line[][]): Set<string> {
-  if (pages.length < 4) return new Set();
-  const counts = new Map<string, number>();
-  for (const lines of pages) {
-    const edges = new Set([lines[0], lines[1], lines[lines.length - 1]].filter(Boolean).map((l) => fingerprint(l.text)));
-    edges.forEach((edge) => counts.set(edge, (counts.get(edge) ?? 0) + 1));
+async function readPieces(doc: PdfDocument, n: number): Promise<Piece[]> {
+  const page = await doc.getPage(n);
+  const content = await page.getTextContent();
+  const pieces: Piece[] = [];
+  for (const item of content.items) {
+    if (!("str" in item) || !item.str.trim()) continue;
+    const [a, b, , , x, y] = item.transform as number[];
+    // Text printed sideways is a margin note or a stamp, not part of the story.
+    if (Math.abs(b) > Math.abs(a)) continue;
+    pieces.push({ text: item.str, x, y, width: item.width, height: item.height || 10 });
   }
-  return new Set([...counts].filter(([, n]) => n >= Math.max(3, pages.length * 0.3)).map(([text]) => text));
-}
-
-function fingerprint(text: string): string {
-  return text.replace(/\d+/g, "#").trim().toLowerCase();
-}
-
-function joinLines(a: string, b: string): string {
-  if (/\p{Ll}-$/u.test(a) && /^\p{Ll}/u.test(b)) return a.slice(0, -1) + b;
-  return `${a} ${b}`;
-}
-
-interface Layout {
-  lineGap: number;
-  lineLength: number;
-}
-
-/** The book's normal line spacing and length. Measured across all pages, because short pages mislead. */
-function measure(pages: Line[][]): Layout {
-  const gaps = new Map<number, number>();
-  for (const lines of pages) {
-    lines.slice(1).forEach((line, i) => {
-      const gap = Math.round(lines[i].y - line.y);
-      if (gap > 0) gaps.set(gap, (gaps.get(gap) ?? 0) + 1);
-    });
-  }
-  // The smallest common gap. Dialogue has more paragraph gaps than line gaps, so the most frequent one can be wrong.
-  const total = [...gaps.values()].reduce((sum, n) => sum + n, 0);
-  const lineGap = Math.min(...[...gaps].filter(([, n]) => n >= total * 0.15).map(([gap]) => gap), Infinity);
-  const lengths = pages.flat().map((l) => l.text.length).sort((a, b) => a - b);
-  return { lineGap, lineLength: lengths[Math.floor(lengths.length * 0.7)] ?? 0 };
-}
-
-/** Rebuilds paragraphs from lines, using gaps, indents and short last lines. */
-function toParagraphs(lines: Line[], { lineGap: usualGap, lineLength: usualLength }: Layout): string[] {
-  if (!lines.length) return [];
-  const left = Math.min(...lines.map((l) => l.x));
-
-  const paragraphs: string[] = [];
-  let current = "";
-  lines.forEach((line, i) => {
-    const previous = lines[i - 1];
-    const starts =
-      !previous ||
-      isChapterHeading(line.text) ||
-      isChapterHeading(previous.text) ||
-      previous.y - line.y > usualGap * 1.4 ||
-      (line.x - left > line.height * 0.8 && previous.x - left <= line.height * 0.8) ||
-      (previous.text.length < usualLength * 0.7 && /[.?!”"’।]$/.test(previous.text));
-    if (starts && current) {
-      paragraphs.push(current);
-      current = "";
-    }
-    current = current ? joinLines(current, line.text) : line.text;
-  });
-  if (current) paragraphs.push(current);
-  return paragraphs;
+  page.cleanup();
+  return pieces;
 }
 
 export async function readPdf(bytes: Uint8Array): Promise<RawBook> {
   const lib = await loadPdfLib();
   // pdf.js takes over the buffer it is given, so pass a copy.
   const task = lib.getDocument({ data: bytes.slice(), isEvalSupported: false, verbosity: 0 } as Parameters<PdfLib["getDocument"]>[0]);
-  let doc: Awaited<typeof task.promise>;
+  let doc: PdfDocument;
   try {
     doc = await task.promise;
   } catch (error) {
@@ -98,96 +44,162 @@ export async function readPdf(bytes: Uint8Array): Promise<RawBook> {
 
   try {
     if (doc.numPages > 3000) throw new BookError("too_long");
-    const pages: Line[][] = [];
+    const pages = [];
+    let characters = 0;
     for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n);
-      const content = await page.getTextContent();
-      const lines: Line[] = [];
-      let current: Line | null = null;
-      for (const item of content.items) {
-        if (!("str" in item)) continue;
-        const [, , , , x, y] = item.transform as number[];
-        if (current && Math.abs(current.y - y) < Math.max(item.height, current.height) * 0.5) {
-          current.text += item.str;
-          current.height = Math.max(current.height, item.height);
-        } else if (item.str.trim()) {
-          current = { text: item.str, x, y, height: item.height || 10 };
-          lines.push(current);
-        }
-      }
-      pages.push(lines.map((l) => ({ ...l, text: l.text.replace(/\s+/g, " ").trim() })).filter((l) => l.text));
-      page.cleanup();
+      const pieces = await readPieces(doc, n);
+      characters += pieces.reduce((sum, p) => sum + p.text.trim().length, 0);
+      pages.push(readPage(pieces));
     }
-
-    const characters = pages.flat().reduce((sum, l) => sum + l.text.length, 0);
     if (characters / doc.numPages < 25) throw new BookError("scanned");
 
-    const running = runningText(pages);
-    const body = pages.map((lines) =>
-      lines.filter((l, i) => {
-        const edge = i < 2 || i === lines.length - 1;
-        return !(edge && (running.has(fingerprint(l.text)) || /^[-–\s]*\d{1,4}[-–\s]*$/.test(l.text)));
-      }),
-    );
-    const layout = measure(body);
-    const pageParagraphs = body.map((lines) => toParagraphs(lines, layout));
+    const body = dropRunningText(pages);
+    const measures = measure(body);
+    const blocks = body.map((columns) => toBlocks(columns, measures));
 
     const info = (await doc.getMetadata().catch(() => null))?.info as { Title?: string; Author?: string } | undefined;
     const title = info?.Title && !/^(untitled|microsoft word)|\.(docx?|indd|pdf|qxd)$/i.test(info.Title) ? info.Title : "";
     return {
       title,
       author: info?.Author ?? "",
-      chapters: (await fromOutline(doc, pageParagraphs)) ?? fromText(pageParagraphs),
+      chapters: toChapters(blocks, await readBookmarks(doc)),
+      untidyPages: body.flatMap((columns, i) => (pageQuality(columns) === "jumbled" ? [i + 1] : [])),
     };
   } finally {
     await task.destroy();
   }
 }
 
-/** Joins paragraphs that run across a page break. */
-function flow(pages: string[][]): string[] {
-  const out: string[] = [];
-  for (const page of pages) {
-    page.forEach((paragraph, i) => {
-      const last = out[out.length - 1];
-      if (i === 0 && last && !isChapterHeading(last) && !isChapterHeading(paragraph) && !/[.?!:”"’।]$/.test(last)) {
-        out[out.length - 1] = joinLines(last, paragraph);
-      } else {
-        out.push(paragraph);
+// Chapters -------------------------------------------------------------------
+
+export interface Bookmark {
+  title: string;
+  page: number;
+  /** How far up the page it points, when the file says. */
+  top: number | null;
+  children: Bookmark[];
+}
+
+type Outline = NonNullable<Awaited<ReturnType<PdfDocument["getOutline"]>>>;
+
+async function readBookmarks(doc: PdfDocument): Promise<Bookmark[]> {
+  const read = async (entries: Outline | null, depth: number): Promise<Bookmark[]> => {
+    const found: Bookmark[] = [];
+    for (const entry of entries ?? []) {
+      const children = depth < 3 ? await read(entry.items as Outline, depth + 1) : [];
+      try {
+        const dest = typeof entry.dest === "string" ? await doc.getDestination(entry.dest) : entry.dest;
+        if (!dest) throw new Error("No destination");
+        const page = typeof dest[0] === "number" ? dest[0] : await doc.getPageIndex(dest[0]);
+        const kind = (dest[1] as { name?: string } | undefined)?.name;
+        const top = kind === "XYZ" ? dest[3] : kind === "FitH" || kind === "FitBH" ? dest[2] : null;
+        found.push({ title: entry.title, page, top: typeof top === "number" ? top : null, children });
+      } catch {
+        // A broken bookmark shouldn't stop the book from opening. Its children may still work.
+        found.push(...children);
       }
+    }
+    return found;
+  };
+  return read(await doc.getOutline().catch(() => null), 1);
+}
+
+/** Joins paragraphs that run across a page break. */
+function flow(pages: Block[][]): Block[] {
+  const out: Block[] = [];
+  for (const page of pages) {
+    page.forEach(({ text, style }, i) => {
+      const last = out.at(-1);
+      if (i === 0 && last && continues(last, { text, style })) last.text = joinLines(last.text, text);
+      else out.push({ text, ...(style && { style }) });
     });
   }
   return out;
 }
 
-function fromText(pages: string[][]): ParsedChapter[] {
-  const chapters = splitIntoChapters(flow(pages));
-  return chapters.length ? chapters : splitByLength(flow(pages));
+const wordsIn = (chapter: RawChapter) => chapter.paragraphs.reduce((sum, p) => sum + countWords(textOf(p)), 0);
+
+export function toChapters(pages: PageBlock[][], bookmarks: Bookmark[]): RawChapter[] {
+  const chapters = fromBookmarks(pages, bookmarks) ?? fromHeadings(pages);
+  return chapters.flatMap(splitLongChapter);
 }
 
-async function fromOutline(
-  doc: Awaited<ReturnType<PdfLib["getDocument"]>["promise"]>,
-  pages: string[][],
-): Promise<ParsedChapter[] | null> {
-  const outline = await doc.getOutline().catch(() => null);
-  if (!outline || outline.length < 2) return null;
-  const starts: { title: string; page: number }[] = [];
-  for (const entry of outline) {
-    try {
-      const dest = typeof entry.dest === "string" ? await doc.getDestination(entry.dest) : entry.dest;
-      if (!dest) continue;
-      const page = typeof dest[0] === "number" ? dest[0] : await doc.getPageIndex(dest[0]);
-      const previous = starts[starts.length - 1];
-      if (!previous || page > previous.page) starts.push({ title: entry.title, page });
-    } catch {
-      // A broken bookmark shouldn't stop the book from opening.
-    }
-  }
-  if (starts.length < 2) return null;
-  if (starts[0].page > 0) starts.unshift({ title: "Opening", page: 0 });
-  return starts.map((start, i) => {
-    const paragraphs = flow(pages.slice(start.page, starts[i + 1]?.page));
-    const repeated = paragraphs[0]?.toLowerCase().trim() === start.title.toLowerCase().trim();
-    return { title: start.title, paragraphs: repeated ? paragraphs.slice(1) : paragraphs };
+/** The place in the book a bookmark points to: its page, and the block on that page. */
+function locate(pages: PageBlock[][], { title, page, top }: Bookmark): number {
+  const blocks = pages[page] ?? [];
+  const name = compact(title);
+  // Titles are often split over two blocks, such as "Chapter 3" and its name.
+  const named = blocks.findIndex((b) => {
+    const text = compact(b.text);
+    return text.length > 1 && (text === name || (b.style === "heading" && (name.startsWith(text) || name.endsWith(text))));
   });
+  if (named >= 0) return named;
+  if (top === null) return 0;
+  const below = blocks.findIndex((b) => b.y <= top + 2);
+  return below < 0 ? blocks.length : below;
+}
+
+function fromBookmarks(pages: PageBlock[][], bookmarks: Bookmark[]): RawChapter[] | null {
+  interface Start { title: string; page: number; block: number }
+  const between = (from: Start, to?: Start) => {
+    const last = to?.page ?? pages.length - 1;
+    return flow(pages.slice(from.page, last + 1).map((blocks, i) => {
+      const page = from.page + i;
+      return blocks.slice(page === from.page ? from.block : 0, to && page === to.page ? to.block : undefined);
+    }));
+  };
+  const place = (b: Bookmark): Start => ({ title: b.title, page: b.page, block: locate(pages, b) });
+  const after = (a: Start, b?: Start) => !b || a.page > b.page || (a.page === b.page && a.block > b.block);
+
+  /** Uses the next level of bookmarks inside any part that is too long to be one chapter. */
+  const expand = (marks: Bookmark[], end?: Start): Start[] => marks.flatMap((mark, i) => {
+    const start = place(mark);
+    const next = marks[i + 1] ? place(marks[i + 1]) : end;
+    if (mark.children.length < 2 || wordsIn({ title: "", paragraphs: between(start, next) }) <= LONG_CHAPTER) return [start];
+    const inside = expand(mark.children, next);
+    // A part and its first chapter often start in the same place. The chapter's name says more.
+    return after(inside[0], start) ? [start, ...inside] : inside;
+  });
+
+  const starts = expand(bookmarks).reduce<Start[]>((kept, start) => (after(start, kept.at(-1)) ? [...kept, start] : kept), []);
+  if (starts.length < 2) return null;
+  if (after(starts[0], { title: "", page: 0, block: 0 })) starts.unshift({ title: "Opening", page: 0, block: 0 });
+
+  return starts.map((start, i) => {
+    const paragraphs = between(start, starts[i + 1]);
+    return { title: start.title, paragraphs: withoutTitle(paragraphs, start.title) };
+  }).filter((chapter) => chapter.paragraphs.length > 0);
+}
+
+/** The title is shown above the chapter, so it doesn't need to be the first line too. */
+function withoutTitle(paragraphs: Block[], title: string): Block[] {
+  let rest = compact(title);
+  let skip = 0;
+  while (skip < Math.min(3, paragraphs.length - 1)) {
+    const text = compact(paragraphs[skip].text);
+    if (!text || !rest.startsWith(text)) break;
+    rest = rest.slice(text.length);
+    skip++;
+  }
+  return rest ? paragraphs : paragraphs.slice(skip);
+}
+
+/** For PDFs with no bookmarks: named chapters first, then large headings that open a page. */
+function fromHeadings(pages: PageBlock[][]): RawChapter[] {
+  const all = flow(pages);
+  if (all.some((b) => isChapterHeading(b.text))) return splitIntoChapters(all);
+
+  const openers = pages.flatMap((blocks, page) => (blocks[0]?.style === "heading" ? [{ page, title: blocks[0].text, height: blocks[0].height }] : []));
+  const largest = Math.max(...openers.map((o) => o.height));
+  const chapters = openers.filter((o) => o.height > largest * 0.8);
+  if (chapters.length < 3) return splitByLength(all);
+  const found = chapters.map((c, i) => ({ title: c.title, paragraphs: flow(pages.slice(c.page, chapters[i + 1]?.page)).slice(1) }));
+  const before = flow(pages.slice(0, chapters[0].page));
+  return [...(before.length ? [{ title: "Opening", paragraphs: before }] : []), ...found].filter((c) => c.paragraphs.length > 0);
+}
+
+/** Cuts a very long chapter into parts, at a heading where there is one. */
+function splitLongChapter(chapter: RawChapter): RawChapter[] {
+  if (wordsIn(chapter) <= LONG_CHAPTER) return [chapter];
+  return splitByLength(chapter.paragraphs, 5000).map((part, i) => ({ ...part, title: i ? `${chapter.title}: ${part.title}` : chapter.title }));
 }

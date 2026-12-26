@@ -2,7 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ACCEPTED_FILES, BookError, parseBook, type ParsedBook } from "@/lib/books";
+import { pageList } from "@/lib/books/pages";
 import { createClient } from "@/lib/supabase/client";
+import { Preview } from "./Preview";
 
 type Step =
   | { name: "choose"; error?: string }
@@ -33,8 +35,8 @@ export function AddBook() {
 
   async function save(book: ParsedBook) {
     setStep({ name: "saving", book });
-    const { chapters, ...details } = book;
-    const { data, error } = await createClient().rpc("create_book", { book: details, chapters });
+    const { title, author, language, format, wordCount, chapters } = book;
+    const { data, error } = await createClient().rpc("create_book", { book: { title, author, language, format, wordCount }, chapters });
     if (error) {
       setStep({ name: "check", book, error: SAVE_ERRORS[error.message] ?? "We couldn't save this book. Check your connection and try again." });
       return;
@@ -53,8 +55,11 @@ export function AddBook() {
         <label>Author<input maxLength={300} value={book.author} disabled={busy} onChange={(e) => edit({ author: e.target.value })} /></label>
         <p className="muted">
           {book.chapters.length} {book.chapters.length === 1 ? "chapter" : "chapters"}, about {book.wordCount.toLocaleString("en-IN")} words.
-          Starts with &ldquo;{book.chapters[0].title}&rdquo;.
         </p>
+        <Preview book={book} />
+        {book.untidyPages && (
+          <p className="notice">{pageList(book.untidyPages)} may look untidy, because of formulas, tables or an unusual layout. An EPUB of the same book usually reads better.</p>
+        )}
         {step.name === "check" && step.error && <p className="error" role="alert">{step.error}</p>}
         <div className="row">
           <button className="button" disabled={busy}>{busy ? "Adding…" : "Add to library"}</button>

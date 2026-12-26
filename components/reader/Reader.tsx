@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
+import type { ParagraphStyle } from "@/lib/books/types";
 import { pickedText, segments, type PickedText } from "@/lib/reader";
 import { createClient } from "@/lib/supabase/client";
 import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
@@ -21,6 +22,7 @@ interface Props {
   position: number;
   chapters: string[];
   paragraphs: string[];
+  styles: Record<string, ParagraphStyle>;
   initialAnnotations: Annotation[];
   startAt: number;
   /** Opened from a link to one passage, so the reader's own place stays where it was. */
@@ -31,7 +33,7 @@ interface Props {
 
 type Panel = "contents" | "settings" | "bee" | "talk" | null;
 
-export function Reader({ item, position, chapters, paragraphs, initialAnnotations, startAt, visiting, readerId, language }: Props) {
+export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, readerId, language }: Props) {
   const router = useRouter();
   const book = item.books;
   const text = useRef<HTMLDivElement>(null);
@@ -183,7 +185,7 @@ export function Reader({ item, position, chapters, paragraphs, initialAnnotation
           {paragraphs.map((paragraph, i) => {
             const marks = here.filter((a) => a.paragraph === i);
             return (
-              <p key={i} data-p={i} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
+              <p key={i} data-p={i} data-style={styles[i]} role={styles[i] === "heading" ? "heading" : undefined} aria-level={styles[i] === "heading" ? 2 : undefined} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
                 {segments(paragraph, marks).map((part, n) =>
                   part.annotation ? (
                     <mark key={n} data-kind={part.annotation.kind} title={part.annotation.note || undefined}>{part.text}</mark>
