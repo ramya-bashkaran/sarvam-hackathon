@@ -4,7 +4,7 @@ export type BookFormat = "pdf" | "epub" | "txt" | "docx" | "photo";
 export type BookLanguage = "en" | "ta" | "other";
 
 /** How a paragraph looks. Ordinary text has no style. */
-export type ParagraphStyle = "heading" | "quote" | "list" | "row";
+export type ParagraphStyle = "heading" | "quote" | "list" | "row" | "verse";
 
 export interface Block {
   text: string;

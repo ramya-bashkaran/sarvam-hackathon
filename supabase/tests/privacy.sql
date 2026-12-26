@@ -219,6 +219,12 @@ select pg_temp.expect('another reader finds no episodes or audio', (select count
 select pg_temp.expect('another reader can''t voice it', not public.claim_podcast_turn(:'episode', 0));
 select pg_temp.blocked('saving audio in someone else''s folder', format('insert into storage.objects (bucket_id, name) values (''podcasts'', ''00000000-0000-0000-0000-00000000000a/%s/1.mp3'')', current_setting('test.episode')));
 select pg_temp.blocked('an episode for a book they don''t have', format('select public.create_podcast(%L, 0, ''en'', ''[{"host":"bee","text":"x"},{"host":"bee","text":"x"}]'')', current_setting('test.book')));
+reset role; update public.podcasts set user_id = null where id = :'episode'; set role authenticated;
+select pg_temp.expect('a shared episode and its audio reach everyone, and only that one', (select array_agg(id::text) = array[current_setting('test.episode')] from public.podcasts) and (select count(*) = 1 from storage.objects));
+select pg_temp.expect('nobody pays to voice a shared episode again', not public.claim_podcast_turn(:'episode', 0));
+select pg_temp.blocked('sharing notes with everyone', format('insert into public.chapter_guides (user_id, book_id, chapter_position, language, level, question, notes) values (null, %L, 0, ''en'', ''beginner'', ''q'', ''n'')', current_setting('test.book')));
+select pg_temp.blocked('making a ready book', $$insert into public.books (owner_id, title, format) values (null, 'x', 'txt')$$);
+reset role; update public.podcasts set user_id = folder where id = :'episode'; set role authenticated;
 delete from storage.objects;
 select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('the audio survived', (select count(*) = 1 from storage.objects));

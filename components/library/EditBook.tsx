@@ -49,7 +49,9 @@ export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwne
       {error && <p className="error" role="alert">{error}</p>}
       {confirming ? (
         <>
-          <p>This deletes <strong>{item.books.title}</strong>, along with your place, highlights, notes and conversations about it. Cards you kept will stay.</p>
+          {isOwner
+            ? <p>This deletes <strong>{item.books.title}</strong>, along with your place, highlights, notes and conversations about it. Cards you kept will stay.</p>
+            : <p>This takes <strong>{item.books.title}</strong> off your shelves and forgets your place. You can open it again from Ready to read, with your highlights and notes still there.</p>}
           <div className="row">
             <button className="button danger" disabled={busy} onClick={() => void remove()}>Remove book</button>
             <button className="button quiet" disabled={busy} onClick={() => setConfirming(false)}>Keep it</button>
