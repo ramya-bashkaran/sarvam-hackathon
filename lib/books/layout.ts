@@ -1,6 +1,10 @@
 import type { Block, ParagraphStyle } from "./types";
 import { isPrintedOrder, toTypedOrder } from "./tamil";
+import { countingUp, gapsBetween, loneNumber } from "./frame";
 import { isChapterHeading } from "./text";
+import { compact } from "./words";
+
+export { compact };
 
 /** A run of text with its place on the page. As in a PDF, y grows upwards. */
 export interface Piece {
@@ -19,6 +23,8 @@ export interface Line {
   right: number;
   y: number;
   height: number;
+  /** The line is only a number, and starts a chapter. */
+  chapter?: boolean;
 }
 
 /** Lines that read straight down: a whole page, or one column of it. */
@@ -34,8 +40,6 @@ export type PageQuality = "fine" | "jumbled" | "empty";
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 const letters = (text: string) => text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
-/** Letters and numbers only, so "L E A R N" and "Learn" compare as equal. */
-export const compact = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 // Lines ----------------------------------------------------------------------
 
@@ -230,9 +234,19 @@ export function dropRunningText(pages: Column[][]): Column[][] {
   const [step, count] = [...steps].sort((a, b) => b[1] - a[1])[0] ?? [0, 0];
   const numbered = count >= Math.max(3, pages.length * 0.2);
 
+  // Numbers standing alone that count up slowly are chapters. Page numbers count up on every page.
+  const { body } = measure(pages);
+  const alone = pages.flatMap((columns, page) => columns.flat().flatMap((line) => {
+    const value = loneNumber(line.text);
+    return value && !(numbered && value - page === step) ? [{ value, at: page, line }] : [];
+  }));
+  const chapters = countingUp(alone, (chain) => gapsBetween(chain) >= 2 || chain.every(({ line }) => line.height >= body * 1.18));
+  for (const { line } of chapters) line.chapter = true;
+
   const drop = new Set<Line>();
   for (const edge of edges) {
     const { line, words, number, page } = edge;
+    if (line.chapter) continue;
     if (/^[-–—\s]*(\d{1,4}|[ivxl]{1,7})[-–—\s]*$/.test(line.text)) drop.add(line);
     else if (numbered && number !== null && number - page === step && line.text.length < 90 && !isChapterHeading(line.text)) drop.add(line);
     else if (words) {
@@ -276,6 +290,9 @@ export function joinLines(a: string, b: string): string {
   if (/\p{Ll}-$/u.test(a) && /^\p{Ll}/u.test(b)) return a.slice(0, -1) + b;
   return `${a} ${b}`;
 }
+
+/** Many books print the first words of a scene in small capitals: "THE BOY WAS NOT ready to". */
+const SMALL_CAPITALS = /^["“‘']?\p{Lu}[\p{Lu}’',.?!;:”\s-]{4,}\s.*\p{Ll}/u;
 
 const BULLET = /^[•●▪■◦‣∙*–—-]\s+(?=\S)/u;
 const NUMBERED = /^\(?(\d{1,2}|[a-z])[.)]\s+(?=\S)/u;
@@ -336,16 +353,24 @@ function columnBlocks(lines: Column, { body, lineGap }: Measures): PageBlock[] {
       blocks.push({ text: line.cells.map((c) => c.text).join(" | "), style: "row", y: line.y, height: line.height });
       return;
     }
+    if (line.chapter) {
+      close(true);
+      blocks.push({ text: line.text, style: "heading", y: line.y, height: line.height });
+      return;
+    }
     const list = BULLET.test(line.text) || (NUMBERED.test(line.text) && line.height < body * 1.18);
     const resized = Boolean(previous) && Math.abs(previous.height - line.height) > Math.max(1, Math.min(previous.height, line.height) * 0.12);
     const sameBig = !resized && line.height >= body * 1.18 && gap < line.height * 2;
     const indented = line.x - left > line.height * 0.8;
     const hanging = open?.list && line.x > open.lines[0].x + 1;
+    // A sentence that is still going carries on, even when the letters change size.
+    const goesOn = Boolean(previous) && resized && !ENDED.test(previous.text) && gap < Math.max(lineGap, previous.height, line.height) * 2 &&
+      (/^\p{Ll}/u.test(line.text) || (SMALL_CAPITALS.test(previous.text) && previous.right - left > (right - left) * 0.85));
     const starts =
-      !open || !previous || resized || list || table.has(previous) ||
+      !open || !previous || (resized && !goesOn) || list || table.has(previous) ||
       isChapterHeading(line.text) || isChapterHeading(previous.text) ||
-      (wide && !sameBig) ||
-      (!sameBig && !hanging && indented && previous.x - left <= line.height * 0.8) ||
+      (wide && !sameBig && !goesOn) ||
+      (!sameBig && !hanging && !goesOn && indented && previous.x - left <= line.height * 0.8) ||
       (open.list && !hanging) ||
       (!sameBig && previous.right - left < (right - left) * 0.7 && ENDED.test(previous.text));
     if (starts) close(wide || resized);

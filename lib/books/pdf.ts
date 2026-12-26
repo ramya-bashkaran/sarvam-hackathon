@@ -1,6 +1,7 @@
 import type { Block, Bookmark, RawBook, RawChapter } from "./types";
 import { BookError } from "./types";
 import { compact, continues, dropRunningText, joinLines, measure, pageQuality, readPage, toBlocks, type PageBlock, type Piece } from "./layout";
+import { foldContents, splitAtNumbers } from "./frame";
 import { countWords, isChapterHeading, splitByLength, splitIntoChapters, textOf } from "./text";
 
 type PdfLib = typeof import("pdfjs-dist");
@@ -125,7 +126,7 @@ const wordsIn = (chapter: RawChapter) => chapter.paragraphs.reduce((sum, p) => s
 
 export function toChapters(pages: PageBlock[][], bookmarks: Bookmark[]): RawChapter[] {
   const chapters = fromBookmarks(pages, bookmarks) ?? fromHeadings(pages);
-  return chapters.flatMap(splitLongChapter);
+  return foldContents(chapters).flatMap(splitLongChapter);
 }
 
 /** The place in the book a bookmark points to: its page, and the block on that page. */
@@ -188,10 +189,12 @@ export function withoutTitle(paragraphs: Block[], title: string): Block[] {
   return rest ? paragraphs : paragraphs.slice(skip);
 }
 
-/** For PDFs with no bookmarks: named chapters first, then large headings that open a page. */
+/** For PDFs with no bookmarks: named chapters first, then numbered ones, then large headings that open a page. */
 function fromHeadings(pages: PageBlock[][]): RawChapter[] {
   const all = flow(pages);
   if (all.some((b) => isChapterHeading(b.text))) return splitIntoChapters(all);
+  const numbered = splitAtNumbers(all);
+  if (numbered) return numbered;
 
   const openers = pages.flatMap((blocks, page) => (blocks[0]?.style === "heading" ? [{ page, title: blocks[0].text, height: blocks[0].height }] : []));
   const largest = Math.max(...openers.map((o) => o.height));
@@ -205,5 +208,7 @@ function fromHeadings(pages: PageBlock[][]): RawChapter[] {
 /** Cuts a very long chapter into parts, at a heading where there is one. */
 function splitLongChapter(chapter: RawChapter): RawChapter[] {
   if (wordsIn(chapter) <= LONG_CHAPTER) return [chapter];
+  const numbered = splitAtNumbers(chapter.paragraphs, chapter.title);
+  if (numbered) return numbered;
   return splitByLength(chapter.paragraphs, 5000).map((part, i) => ({ ...part, title: i ? `${chapter.title}: ${part.title}` : chapter.title }));
 }
