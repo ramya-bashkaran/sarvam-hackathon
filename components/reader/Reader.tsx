@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
+import { isExtra } from "@/lib/books/extras";
 import type { ParagraphStyle } from "@/lib/books/types";
 import { pickedText, segments, type PickedText } from "@/lib/reader";
 import { createClient } from "@/lib/supabase/client";
@@ -51,6 +52,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const theme = override ?? analysis.genre;
   const lang = book.language === "other" ? undefined : book.language;
   const last = position === chapters.length - 1;
+  const extra = isExtra(chapters[position]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -188,7 +190,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           <div>
             <p>Chapter {position + 1} of {chapters.length}</p>
             <h1 className="book-title" lang={lang}>{chapters[position]}</h1>
-            <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>
+            {!extra && <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>}
           </div>
           <Bee outfit={theme} size={104} label />
         </div>
@@ -210,14 +212,14 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           })}
         </div>
 
-        <section className="talk-invite" aria-labelledby="talk-invite">
+        {!extra && <section className="talk-invite" aria-labelledby="talk-invite">
           <Bee outfit={theme} size={72} />
           <div>
             <h2 id="talk-invite">Finished this chapter?</h2>
             <p>Talk it through with BookieBee, out loud or by typing.</p>
           </div>
           <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
-        </section>
+        </section>}
 
         <nav className="chapter-nav" aria-label="Chapters">
           {position > 0 && <button className="button quiet" onClick={() => void goTo(position - 1)}>Previous chapter</button>}

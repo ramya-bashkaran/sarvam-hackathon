@@ -1,5 +1,9 @@
 import type { Block, BookFormat, BookLanguage, ParagraphStyle, ParsedBook, ParsedChapter, RawBook, RawChapter } from "./types";
 import { BookError } from "./types";
+import { foldContents, frame, splitAtNumbers } from "./frame";
+import { countWords, textOf } from "./words";
+
+export { countWords, textOf } from "./words";
 
 const MAX_CHARACTERS = 5_000_000;
 const MAX_CHAPTERS = 600;
@@ -13,8 +17,6 @@ export function cleanText(text: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
-
-export const textOf = (paragraph: string | Block) => (typeof paragraph === "string" ? paragraph : paragraph.text);
 
 /** Splits very long paragraphs at sentence ends, so pages stay readable. */
 export function splitLongParagraph(text: string, max = MAX_PARAGRAPH): string[] {
@@ -77,9 +79,10 @@ export function splitIntoChapters(paragraphs: (string | Block)[]): RawChapter[] 
   // A contents page is a run of headings with nothing under them. Those drop out here.
   const filled = chapters.filter((c) => c.paragraphs.length > 0);
   if (filled.some((c) => c.title)) {
-    return filled.map((c) => ({ ...c, title: c.title || "Opening" }));
+    return foldContents(filled.map((c) => ({ ...c, title: c.title || "Opening" }))).flatMap((c) => splitAtNumbers(c.paragraphs, c.title) ?? [c]);
   }
-  return splitByLength(filled.flatMap((c) => c.paragraphs));
+  const all = filled.flatMap((c) => c.paragraphs);
+  return splitAtNumbers(all) ?? splitByLength(all);
 }
 
 /** For text with no chapter names: parts of about 3,000 words, starting at a smaller heading where there is one. */
@@ -100,10 +103,6 @@ export function splitByLength(paragraphs: (string | Block)[], wordsPerPart = 300
     title: p.title || (filled.length === 1 ? "Full text" : `Part ${i + 1}`),
     paragraphs: p.title ? p.paragraphs.slice(1) : p.paragraphs,
   })).filter((p) => p.paragraphs.length > 0);
-}
-
-export function countWords(text: string): number {
-  return text.split(/\s+/).filter(Boolean).length;
 }
 
 export function titleFromFilename(name: string): string {
@@ -129,7 +128,8 @@ function finishChapter(chapter: RawChapter): ParsedChapter {
 
 /** Shared clean-up and limits for every format. */
 export function finishBook(raw: RawBook, format: BookFormat, filename: string): ParsedBook {
-  const chapters = raw.chapters.map(finishChapter).filter((chapter) => chapter.paragraphs.length > 0);
+  const framed = format === "photo" ? raw.chapters : frame(raw.chapters);
+  const chapters = framed.map(finishChapter).filter((chapter) => chapter.paragraphs.length > 0);
 
   const text = chapters.flatMap((c) => c.paragraphs);
   const characters = text.reduce((sum, p) => sum + p.length, 0);

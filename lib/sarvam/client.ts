@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { readJson } from "./json";
 
 /** The only place that talks to Sarvam. Documentation: https://docs.sarvam.ai */
 
@@ -105,10 +106,11 @@ export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: 
     response_format: { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema) } },
   };
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const response = await post("/v2/chat/completions", body, timeoutMs, request.signal);
+    // A calmer second try follows the shape more closely.
+    const response = await post("/v2/chat/completions", attempt === 1 ? body : { ...body, temperature: 0.1 }, timeoutMs, request.signal);
     try {
       const data = await response.json();
-      return schema.parse(JSON.parse(data.choices[0].message.content));
+      return schema.parse(readJson(data.choices[0].message.content));
     } catch (error) {
       console.error(`Sarvam gave unusable JSON for ${name}`, (error as Error).message.slice(0, 300));
     }

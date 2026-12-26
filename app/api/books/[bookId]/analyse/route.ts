@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { analyseBook } from "@/lib/bee/analyse";
+import { isExtra } from "@/lib/books/extras";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { getReader } from "@/lib/supabase/server";
 
@@ -22,16 +23,18 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/boo
 
   const [titles, first] = await Promise.all([
     supabase.from("chapters").select("title").eq("book_id", bookId).order("position").limit(40),
-    supabase.from("chapters").select("paragraphs").eq("book_id", bookId).order("position").limit(3),
+    supabase.from("chapters").select("title, paragraphs").eq("book_id", bookId).order("position").limit(4),
   ]);
   if (titles.error || first.error) return problem(500, "Something went wrong. Try again.");
+  // A copyright page says little about a book, so those are read last.
+  const opening = [...first.data].sort((a, b) => Number(isExtra(a.title)) - Number(isExtra(b.title)));
   const left = await supabase.rpc("use_ai_allowance");
   if (left.error || left.data < 0) return problem(429, "BookieBee is resting until tomorrow.");
 
   // The reader may have chosen a genre while we were working. Only a pending book is changed.
   const save = (values: object) => supabase.from("books").update(values).eq("id", bookId).eq("analysis_status", "pending").select("genre").maybeSingle();
   try {
-    const details = await analyseBook(book, titles.data.map((c) => c.title), first.data.map((c) => c.paragraphs as string[]));
+    const details = await analyseBook(book, titles.data.map((c) => c.title), opening.map((c) => c.paragraphs as string[]));
     const saved = await save({ ...details, analysis_status: "done" });
     if (saved.error) return problem(500, "Something went wrong. Try again.");
     return Response.json({ genre: saved.data?.genre ?? null, changed: Boolean(saved.data) });
