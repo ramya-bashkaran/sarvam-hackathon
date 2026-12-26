@@ -41,7 +41,7 @@ export default async function GroupPage({ params }: { params: Promise<{ groupId:
         <JoinGroup readerId={reader.id} groupId={group.id} shown={{ name: profile?.data?.display_name ?? "", canBeFollowed: profile?.data?.can_be_followed ?? false }} />
       )}
       {needsCopy && <LinkCopy groupId={group.id} title={group.title} books={library.filter((i) => i.books.owner_id === reader.id).map((i) => ({ id: i.book_id, title: i.books.title }))} />}
-      {group.inviteCode && <Invite code={group.inviteCode} name={group.name} />}
+      {group.inviteCode && <div className="row"><Invite code={group.inviteCode} name={group.name} /><Link className="button quiet" href={`/leaderboard?group=${group.id}`}>Rankings</Link></div>}
       {Boolean(group.reported?.length) && <ReportedPosts posts={group.reported!} label={label} />}
 
       <div className="columns">
