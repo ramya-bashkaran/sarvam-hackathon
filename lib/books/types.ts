@@ -1,4 +1,6 @@
-export type BookFormat = "pdf" | "epub" | "txt" | "docx";
+import type { PageBlock } from "./layout";
+
+export type BookFormat = "pdf" | "epub" | "txt" | "docx" | "photo";
 export type BookLanguage = "en" | "ta" | "other";
 
 /** How a paragraph looks. Ordinary text has no style. */
@@ -21,6 +23,23 @@ export interface RawChapter {
   paragraphs: (string | Block)[];
 }
 
+/** A bookmark in a PDF. */
+export interface Bookmark {
+  title: string;
+  page: number;
+  /** How far up the page it points, when the file says. */
+  top: number | null;
+  children: Bookmark[];
+}
+
+/** A PDF page by page, so single pages can be read again and put back. */
+export interface PdfPages {
+  pages: PageBlock[][];
+  bookmarks: Bookmark[];
+  title: string;
+  author: string;
+}
+
 export interface ParsedBook {
   title: string;
   author: string;
@@ -30,6 +49,7 @@ export interface ParsedBook {
   chapters: ParsedChapter[];
   /** Page numbers in the file, from 1, that the PDF reader couldn't read well. */
   untidyPages?: number[];
+  pdf?: PdfPages;
 }
 
 /** What each file reader returns before the shared clean-up in `finishBook`. */
@@ -38,6 +58,7 @@ export interface RawBook {
   author?: string;
   chapters: RawChapter[];
   untidyPages?: number[];
+  pdf?: PdfPages;
 }
 
 export type BookErrorCode =
@@ -55,13 +76,14 @@ const MESSAGES: Record<BookErrorCode, string> = {
   too_long: "This book is too long for Readora right now. Try one volume at a time.",
   empty: "We couldn't find any text in this file.",
   locked: "This book is locked with a password or copy protection, so Readora can't open it.",
-  scanned: "This PDF is made of scanned pictures, which Readora can't read yet. Try an EPUB or a PDF with selectable text.",
+  scanned: "This PDF is made of pictures of pages, or its letters can't be read.",
   unreadable: "This file looks damaged, or its text can't be read. Try another copy.",
 };
 
 /** A problem the reader can understand and act on. */
 export class BookError extends Error {
-  constructor(readonly code: BookErrorCode) {
+  /** `pdf` comes with a scanned book, whose pages can still be read as pictures. */
+  constructor(readonly code: BookErrorCode, readonly pdf?: PdfPages) {
     super(MESSAGES[code]);
     this.name = "BookError";
   }

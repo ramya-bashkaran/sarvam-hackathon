@@ -209,6 +209,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
 
         <nav className="chapter-nav" aria-label="Chapters">
           {position > 0 && <button className="button quiet" onClick={() => void goTo(position - 1)}>Previous chapter</button>}
+          {last && book.owner_id === readerId && (book.format === "photo" || book.format === "pdf") && <Link className="button quiet" href={`/library/pages?book=${item.book_id}`}>Add more pages</Link>}
           {last ? <button className="button" onClick={() => void finish()}>I finished this book</button> : <button className="button" onClick={() => void goTo(position + 1)}>Next chapter</button>}
         </nav>
       </main>
