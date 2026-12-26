@@ -35,6 +35,8 @@ interface Props {
   hasNext: boolean;
   /** Which chapter these pages belong to, shown with the page count. */
   chapterLabel: string;
+  /** One page in a phone frame. On a narrow screen it is one page with no frame. */
+  phone: boolean;
 }
 
 /** The page the reader is on: the chapter's title page, a page of text, or the closing page. `offset` is where the page starts inside its first paragraph. */
@@ -45,19 +47,20 @@ type Leaf = { kind: "title" } | { kind: "end" } | { kind: "text"; page: Page };
 const NEAR = 3;
 
 /** A 3D book. Each leaf has a front and a back and turns around the spine. Narrow screens show one page at a time. */
-export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutKey, title, end, rootRef, handle, onPlace, onEdge, hasPrevious, hasNext, chapterLabel }: Props) {
+export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutKey, title, end, rootRef, handle, onPlace, onEdge, hasPrevious, hasNext, chapterLabel, phone }: Props) {
   const sizer = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [pages, setPages] = useState<Page[] | null>(null);
-  const [single, setSingle] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const single = narrow || phone;
   const [where, setWhere] = useState<Place>(() => ({ kind: startAt === 0 ? "title" : "text", paragraph: startAt, offset: 0 }));
 
   useEffect(() => {
-    const narrow = window.matchMedia("(max-width: 44rem)");
-    const update = () => setSingle(narrow.matches);
+    const query = window.matchMedia("(max-width: 44rem)");
+    const update = () => setNarrow(query.matches);
     update();
-    narrow.addEventListener("change", update);
-    return () => narrow.removeEventListener("change", update);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
   }, []);
 
   // Pages depend on how much text fits, so they are made again when the page size, text size or fonts change.
@@ -169,7 +172,7 @@ export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutK
 
   return (
     <div
-      className="book-stage" data-single={single || undefined}
+      className="book-stage" data-single={single || undefined} data-phone={(phone && !narrow) || undefined}
       onPointerDown={(e) => { swipe.current = e.pointerType === "mouse" ? null : { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => {
         const from = swipe.current;
@@ -178,6 +181,7 @@ export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutK
         turnTo(turned + (e.clientX < from.x ? 1 : -1));
       }}
     >
+      <div className="phone">
       <div className="book-frame" ref={rootRef}>
         <div className="book-sizer" aria-hidden="true">
           <div className="face front"><div className="page-body book-text" ref={sizer} lang={lang} /></div>
@@ -193,6 +197,7 @@ export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutK
             );
           })}
         </div>
+      </div>
       </div>
       <div className="book-controls">
         <button className="button quiet" disabled={turned <= 0 && !hasPrevious} onClick={() => turnTo(turned - 1)}>{turned <= 0 && hasPrevious ? "Previous chapter" : "Previous page"}</button>

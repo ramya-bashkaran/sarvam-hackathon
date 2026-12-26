@@ -18,15 +18,15 @@ export default async function ProfilePage() {
     <>
       <h1>Profile</h1>
       <div className="columns">
-        <section className="card stack">
+        <section id="avatar" className="card stack">
           <h2>Your avatar</h2>
           <AvatarBuilder readerId={reader.id} saved={profile.avatar} />
         </section>
-        <section className="card">
+        <section id="settings" className="card">
           <h2>About you</h2>
           <ProfileForm profile={profile} />
         </section>
-        <section className="card stack">
+        <section id="account" className="card stack">
           <h2>{reader.isGuest ? "Keep your library" : "Your account"}</h2>
           {reader.isGuest ? (
             <>

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
+import { BeeCapsule } from "@/components/bee/BeeCapsule";
+import { BeeLamp } from "./BeeLamp";
 import type { ParagraphStyle } from "@/lib/books/types";
 import { pickedText, type PickedText } from "@/lib/reader";
 import { createClient } from "@/lib/supabase/client";
@@ -47,6 +49,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const [writing, setWriting] = useState<{ picked: PickedText[]; note: string } | null>(null);
   const [message, setMessage] = useState("");
   const [ask, setAsk] = useState<BeeAsk | null>(null);
+  const [lamp, setLamp] = useState(true);
   const analysis = useAnalysis(book, readerId);
   const { settings, change, mode, changeMode } = useSettings();
   const { place, save, move } = useProgress(item, position, paragraphs.length, startAt, !visiting);
@@ -138,11 +141,23 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   } as React.CSSProperties;
 
   return (
-    <div className="reader" data-theme={theme} style={style}>
+    <div className="reader" data-theme={theme} data-lamp={lamp ? "on" : "off"} style={style}>
+      <BeeLamp isOn={lamp} onToggle={() => setLamp((prev) => !prev)} />
       <header className="reader-bar">
         <Link href="/library" className="bar-button" onClick={() => void save()}>Library</Link>
         <span className="bar-title" lang={lang}>{book.title}</span>
         <button className="bar-button" aria-expanded={panel === "contents"} onClick={() => setPanel(panel === "contents" ? null : "contents")}>Contents</button>
+        <button
+          type="button"
+          className={`bar-button lamp-toggle ${lamp ? "is-lit" : "is-dim"}`}
+          onClick={() => setLamp((prev) => !prev)}
+          title={lamp ? "Night Lamp: Dim room & focus light" : "Turn Lamp on"}
+          aria-label={lamp ? "Night Lamp: Dim room & focus light" : "Turn Lamp on"}
+          aria-pressed={lamp}
+        >
+          <span className="lamp-icon" aria-hidden="true">{lamp ? "💡" : "🌙"}</span>
+          <span className="lamp-text">{lamp ? "Lamp" : "Night"}</span>
+        </button>
         <button className="bar-button" onClick={() => void bookmark()}>Bookmark</button>
         <button className="bar-button" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? null : "settings")}>Display</button>
       </header>
@@ -190,7 +205,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           paragraphs={paragraphs} styles={styles} marks={here} lang={lang} startAt={startAt} linked={visiting ? startAt : null}
           layoutKey={`${settings.size}/${settings.spacing}`} rootRef={text} handle={pagesRef} onPlace={move}
           hasPrevious={position > 0} hasNext={!last} onEdge={(direction) => void goTo(position + direction)}
-          chapterLabel={`Chapter ${position + 1} of ${chapters.length}`}
+          chapterLabel={`Chapter ${position + 1} of ${chapters.length}`} phone={settings.view === "phone"}
           title={(
             <>
               <Bee outfit={theme} size={104} label />
@@ -242,7 +257,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         </form>
       )}
       {picked.length === 0 && !writing && panel === null && (
-        <button className="bee-button" onClick={() => openBee()}><Bee outfit={theme} size={52} />Ask BookieBee</button>
+        <BeeCapsule outfit={theme} onOpen={() => openBee()} />
       )}
       <p className="toast" role="status" key={message} hidden={!message} onAnimationEnd={() => setMessage("")}>{message}</p>
     </div>

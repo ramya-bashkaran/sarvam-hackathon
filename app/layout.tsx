@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PhoneFrame } from "@/components/shell/PhoneFrame";
 import { themeStyle } from "@/lib/themes";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 // Sets light or dark before the first paint, so the page doesn't flash.
-const setMode = `try{var m=localStorage.getItem("readora-mode");if(m==="light"||m==="dark")document.documentElement.dataset.mode=m}catch(e){}`;
+const setMode = `try{var m=localStorage.getItem("readora-mode");if(m==="light"||m==="dark")document.documentElement.dataset.mode=m;var p=localStorage.getItem("readora-phone-frame");if(p==="true")document.documentElement.dataset.phoneFrame="true"}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -19,7 +20,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: setMode }} />
       </head>
-      <body style={themeStyle("general")}>{children}</body>
+      <body style={themeStyle("general")}>
+        <PhoneFrame>{children}</PhoneFrame>
+      </body>
     </html>
   );
 }
