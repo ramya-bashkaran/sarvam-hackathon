@@ -197,12 +197,40 @@ select set_config('test.photos', :'photos', false);
 select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.blocked('adding to someone else''s book', format('select public.add_chapters(%L, ''[{"title":"x","paragraphs":["x"]}]'')', current_setting('test.photos')));
 
+-- Podcasts: counted, checked, voiced a few times at most, and heard only by their reader.
+\set script '\'[{"host":"bee","text":"Hello"},{"host":"friend","text":"Hi"}]\''
+select pg_temp.expect('a reader starts with 2 episodes', public.podcasts_left() = 2);
+select public.create_podcast(:'book_id', 0, 'en', :script) as episode \gset
+select pg_temp.expect('making the same episode again is free', public.create_podcast(:'book_id', 0, 'en', :script) = :'episode' and public.podcasts_left() = 1);
+select pg_temp.blocked('an episode past the reader''s chapter', format('select public.create_podcast(%L, 1, ''en'', ''[{"host":"bee","text":"x"},{"host":"bee","text":"x"}]'')', current_setting('test.book')));
+select pg_temp.blocked('an episode with an unknown host', format('select public.create_podcast(%L, 0, ''ta'', ''[{"host":"x","text":"x"},{"host":"bee","text":"x"}]'')', current_setting('test.book')));
+select pg_temp.blocked('a very long episode', format('select public.create_podcast(%L, 0, ''ta'', (select jsonb_agg(jsonb_build_object(''host'', ''bee'', ''text'', repeat(''x'', 590))) from generate_series(1, 9)))', current_setting('test.book')));
+select pg_temp.expect('a second episode works', public.create_podcast(:'book_id', 0, 'ta', :script) is not null);
+select pg_temp.expect('then none are left', public.podcasts_left() = 0);
+select set_config('test.episode', :'episode', false);
+select pg_temp.expect('a turn can be voiced three times', public.claim_podcast_turn(:'episode', 1) and public.claim_podcast_turn(:'episode', 1) and public.claim_podcast_turn(:'episode', 1));
+select pg_temp.expect('but not four, and not a turn that isn''t there', not public.claim_podcast_turn(:'episode', 1) and not public.claim_podcast_turn(:'episode', 2));
+insert into storage.objects (bucket_id, name) values ('podcasts', :asha || '/' || :'episode' || '/0.mp3');
+select pg_temp.blocked('saving a file that isn''t a turn', format('insert into storage.objects (bucket_id, name) values (''podcasts'', %L)', auth.uid() || '/other/0.mp3'));
+select pg_temp.blocked('changing a script', $$update public.podcasts set lines = '[]'$$);
+select pg_temp.blocked('deleting an episode to get another', 'delete from public.podcasts');
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader finds no episodes or audio', (select count(*) = 0 from public.podcasts) and (select count(*) = 0 from storage.objects));
+select pg_temp.expect('another reader can''t voice it', not public.claim_podcast_turn(:'episode', 0));
+select pg_temp.blocked('saving audio in someone else''s folder', format('insert into storage.objects (bucket_id, name) values (''podcasts'', ''00000000-0000-0000-0000-00000000000a/%s/1.mp3'')', current_setting('test.episode')));
+select pg_temp.blocked('an episode for a book they don''t have', format('select public.create_podcast(%L, 0, ''en'', ''[{"host":"bee","text":"x"},{"host":"bee","text":"x"}]'')', current_setting('test.book')));
+delete from storage.objects;
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('the audio survived', (select count(*) = 1 from storage.objects));
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs']) t;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts']) t;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
+select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
+select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));
 select pg_temp.blocked('visitor claims pages', 'select public.claim_pages(1)');
 select pg_temp.blocked('visitor adds chapters', $$select public.add_chapters(gen_random_uuid(), '[]')$$);
 select pg_temp.blocked('visitor starts a voice call', 'select public.claim_voice_call(gen_random_uuid())');

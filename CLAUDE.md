@@ -56,7 +56,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 2 | More games | Guess the Number, Guess the Equation, Word Builder |
 | 3 | Voice BookieBee | Live conversation in Tamil and English |
 | 3 | Mental model cards | Drafted from the conversation, linked across books |
-| 3 | Podcast and listening | Two-host chapter episode, chapter read aloud |
+| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
 | 3 | Recommendations | Next book from ready books and the reader's library |
@@ -75,7 +75,7 @@ Not in this build: Apple and Google sign-in, downloadable podcasts, notification
 |---|---|---|
 | Dec 26 | Foundation, BookieBee by text, first Sarvam voice tests | Live link, ready books, scoring rules, game rules |
 | Dec 27 | Chapter summaries, voice BookieBee, cards | Quizzes, XP, lives, streaks, first three games |
-| Dec 28 | Podcast, read aloud, recall | Groups, challenges, discussions, leaderboards, badges, last three games, flashcards |
+| Dec 28 | Podcast, avatar, recall | Groups, challenges, discussions, leaderboards, badges, last three games, flashcards |
 | Dec 29, until 2 PM | Fixes to the main flow | Insights, recommendations, adaptive quizzes |
 | Dec 29, after 2 PM | Demo account, demo rehearsal | Video, README, submission |
 
@@ -125,7 +125,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Backup voice clips to text | `saaras:v4` |
-| Podcast voices and reading aloud | `bulbul:v4-flash` |
+| Podcast voices | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
 | Short translations | `mayura:v1` |
 
 Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
@@ -136,6 +136,7 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - The whole account shares 60 chat requests a minute on the starter plan.
 - `mayura:v1` translates up to 1,000 characters per request.
 - Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
+- Text to speech takes up to 2,500 characters per request, with one voice each, and costs Rs 2 per 1,000 characters. Podcast turns are voiced one at a time, when someone hears them.
 - Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
 - Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
 
@@ -146,13 +147,13 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `chat` | 60 requests | 2,000 requests |
 | `voice` | 3 calls | 6 calls |
 | `pages` | 40 pages | 120 pages |
+| `podcast` | 2 episodes | 6 episodes |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
 Reported but not checked yet:
 
 - Instant speech to text takes up to 30 seconds per clip.
-- Text to speech takes up to 2,500 characters per request, with one voice each. Play podcast turns in order.
 - Hackathon credits are 1,000 per participant. The docs list Rs 100 for a normal sign-up. Check use daily, and keep enough for judging.
 
 ## Running it
@@ -163,7 +164,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, themes, reader logic, BookieBee, talks, cards |
+| `npm test` | File and page reading, themes, reader logic, BookieBee, talks, cards, podcast scripts |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |
