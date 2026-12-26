@@ -370,3 +370,20 @@ p.spread { max-width: none; }
 .post-body { white-space: pre-line; overflow-wrap: anywhere; }
 .reported summary { justify-content: start; text-align: left; cursor: pointer; min-height: 32px; font-weight: 600; }
 .welcome > .card { width: min(100%, 28rem); }
+
+.tabs { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; }
+.tabs a { flex: none; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.6rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; font-weight: 600; }
+.tabs [aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ranking { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.ranking li { display: grid; grid-template-columns: 2rem auto 1fr auto; align-items: center; gap: 0.8rem; padding: 0.55rem 0.7rem; border-radius: 12px; }
+.ranking [data-me] { background: light-dark(#ffefc2, #40350f); }
+.place { text-align: center; font-weight: 700; font-size: 1.2rem; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 1.4rem 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.badges li { display: grid; justify-items: center; align-content: start; gap: 0.2rem; text-align: center; }
+.badges .cell { fill: none; stroke: var(--line); stroke-width: 4; stroke-linejoin: round; }
+.badges .mark { fill: none; stroke: var(--muted); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.badges .mark-text { fill: var(--muted); font: 700 38px var(--font-display, inherit); }
+.badges [data-earned="true"] .cell { fill: #ffc93c; stroke: #24323a; }
+.badges [data-earned="true"] .mark { stroke: #24323a; }
+.badges [data-earned="true"] .mark-text { fill: #24323a; }
+@media (min-width: 60rem) { .badges { grid-template-columns: repeat(4, 1fr); } }
