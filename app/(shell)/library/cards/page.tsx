@@ -29,7 +29,10 @@ export default async function CardsPage() {
       <LibraryTabs current="cards" />
       {drafts.length > 0 && <Drafts drafts={drafts} />}
       {cards.length > 0 ? (
+        <>
+        <p><Link className="button" href="/practise">Practise your cards</Link></p>
         <ul className="model-cards">{cards.map((card) => <li key={card.id}><CardTile card={card} /></li>)}</ul>
+        </>
       ) : drafts.length === 0 && (
         <section className="empty">
           <Bee size={132} />

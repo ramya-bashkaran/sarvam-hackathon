@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
+import { isExtra } from "@/lib/books/extras";
 import type { ParagraphStyle } from "@/lib/books/types";
 import { pickedText, segments, type PickedText } from "@/lib/reader";
 import { createClient } from "@/lib/supabase/client";
@@ -10,11 +11,13 @@ import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
 import type { Annotation, LibraryItem } from "@/lib/types";
 import { BeeChat, type BeeAsk } from "@/components/bee/BeeChat";
 import { Listen } from "@/components/podcast/Listen";
+import { Quiz } from "@/components/quiz/Quiz";
 import { Talk } from "@/components/talk/Talk";
 import { useAnalysis } from "@/components/bee/useAnalysis";
 import { MAX_QUOTE } from "@/lib/bee/types";
 import { Contents } from "./Contents";
 import { ReaderSettings } from "./ReaderSettings";
+import { useKeepReading } from "./useKeepReading";
 import { useProgress } from "./useProgress";
 import { useSettings } from "./useSettings";
 
@@ -32,7 +35,7 @@ interface Props {
   language: "en" | "ta";
 }
 
-type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | null;
+type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | "quiz" | null;
 
 export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, readerId, language }: Props) {
   const router = useRouter();
@@ -48,9 +51,11 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const analysis = useAnalysis(book, readerId);
   const { settings, change, mode, changeMode } = useSettings();
   const { place, save } = useProgress(item, position, paragraphs.length, startAt, text, !visiting);
+  useKeepReading();
   const theme = override ?? analysis.genre;
   const lang = book.language === "other" ? undefined : book.language;
   const last = position === chapters.length - 1;
+  const extra = isExtra(chapters[position]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -119,10 +124,12 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
     router.refresh();
   }
 
-  async function goTo(chapter: number, paragraph = 0) {
+  async function goTo(chapter: number, paragraph = 0, keepPanel = false) {
     if (chapter === position) {
-      text.current?.querySelector(`[data-p="${paragraph}"]`)?.scrollIntoView({ block: "center" });
-      setPanel(null);
+      const passage = text.current?.querySelector<HTMLElement>(`[data-p="${paragraph}"]`);
+      // On wide screens the text sits beside the panel. On phones it is hidden behind it.
+      if (!keepPanel || !window.matchMedia("(min-width: 64rem)").matches) setPanel(null);
+      passage?.scrollIntoView({ block: "center" });
       return;
     }
     await save();
@@ -163,6 +170,13 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         <Listen bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme} onClose={() => setPanel(null)} />
       )}
 
+      {panel === "quiz" && (
+        <Quiz
+          bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme}
+          onGo={(p) => void goTo(position, p, true)} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
+        />
+      )}
+
       {panel === "talk" && (
         <Talk
           bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} isStudy={analysis.genre === "study"} outfit={theme}
@@ -186,9 +200,9 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         )}
         <div className="chapter-head atmosphere">
           <div>
-            <p>Chapter {position + 1} of {chapters.length}</p>
+            {!extra && <p>Chapter {chapters.slice(0, position + 1).filter((c) => !isExtra(c)).length} of {chapters.filter((c) => !isExtra(c)).length}</p>}
             <h1 className="book-title" lang={lang}>{chapters[position]}</h1>
-            <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>
+            {!extra && <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>}
           </div>
           <Bee outfit={theme} size={104} label />
         </div>
@@ -197,7 +211,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           {paragraphs.map((paragraph, i) => {
             const marks = here.filter((a) => a.paragraph === i);
             return (
-              <p key={i} data-p={i} data-style={styles[i]} role={styles[i] === "heading" ? "heading" : undefined} aria-level={styles[i] === "heading" ? 2 : undefined} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
+              <p key={i} data-p={i} data-style={styles[i]} lang={lang === "ta" && !/\p{Script=Tamil}/u.test(paragraph) ? "en" : undefined} role={styles[i] === "heading" ? "heading" : undefined} aria-level={styles[i] === "heading" ? 2 : undefined} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
                 {segments(paragraph, marks).map((part, n) =>
                   part.annotation ? (
                     <mark key={n} data-kind={part.annotation.kind} title={part.annotation.note || undefined}>{part.text}</mark>
@@ -210,14 +224,15 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           })}
         </div>
 
-        <section className="talk-invite" aria-labelledby="talk-invite">
+        {!extra && <section className="talk-invite" aria-labelledby="talk-invite">
           <Bee outfit={theme} size={72} />
           <div>
             <h2 id="talk-invite">Finished this chapter?</h2>
-            <p>Talk it through with BookieBee, out loud or by typing.</p>
+            <p>Talk it through with BookieBee, out loud or by typing. Or see what stayed with you.</p>
           </div>
           <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
-        </section>
+          <button className="button quiet" onClick={() => setPanel("quiz")}>Take the quiz</button>
+        </section>}
 
         <nav className="chapter-nav" aria-label="Chapters">
           {position > 0 && <button className="button quiet" onClick={() => void goTo(position - 1)}>Previous chapter</button>}

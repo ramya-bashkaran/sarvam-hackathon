@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
 function table(name: string) {
   const result = { data: h.tables[name] ?? null, error: null };
   const query: Record<string, unknown> = { then: (done: (v: unknown) => void) => done(result) };
-  for (const step of ["select", "eq", "match", "is", "order", "limit", "maybeSingle"]) query[step] = () => query;
+  for (const step of ["select", "eq", "match", "is", "or", "order", "limit", "maybeSingle"]) query[step] = () => query;
   query.insert = (row: unknown) => {
     h.saved.push([name, row]);
     const saved = { data: { id: ID }, error: null };

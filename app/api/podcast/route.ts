@@ -21,7 +21,7 @@ export async function POST(httpRequest: Request) {
   try {
     const reading = await checkReading(supabase, reader.id, { bookId, chapter, wholeBook: false });
     const find = async () => must(await supabase.from("podcasts").select("id, language, lines")
-      .match({ user_id: reader.id, book_id: bookId, chapter_position: chapter, language }).maybeSingle()) as Podcast | null;
+      .match({ book_id: bookId, chapter_position: chapter, language }).or(`user_id.eq.${reader.id},user_id.is.null`).order("user_id", { nullsFirst: true }).limit(1).maybeSingle()) as Podcast | null;
     const saved = await find();
     if (saved) return Response.json(saved);
     if (!sarvamIsReady()) throw new SarvamError("setup");

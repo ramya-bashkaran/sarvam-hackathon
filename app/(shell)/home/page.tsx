@@ -3,9 +3,13 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar/Avatar";
 import { Bee } from "@/components/bee/Bee";
 import { BookCover } from "@/components/library/BookCover";
+import { ReadyBooks } from "@/components/library/ReadyBooks";
 import { CardTile } from "@/components/cards/CardTile";
 import { CARD_COLUMNS, type Card } from "@/lib/cards/types";
-import { getLibrary } from "@/lib/library";
+import { Today } from "@/components/play/Today";
+import { getLibrary, getReadyBooks } from "@/lib/library";
+import { today } from "@/lib/recall/types";
+import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
 import { requireReader } from "@/lib/supabase/server";
 import { themeStyle } from "@/lib/themes";
 
@@ -13,11 +17,14 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, reader } = await requireReader();
-  const [library, { data: profile }, { data: newest }] = await Promise.all([
+  const [library, { data: profile }, { data: newest }, { data: play }, { count: due }] = await Promise.all([
     getLibrary(supabase),
-    supabase.from("profiles").select("display_name, avatar").eq("id", reader.id).maybeSingle(),
+    supabase.from("profiles").select("display_name, avatar, daily_minutes").eq("id", reader.id).maybeSingle(),
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.rpc("play_status"),
+    supabase.from("reviews").select("id", { count: "exact", head: true }).lte("due", today()),
   ]);
+  const ready = library.length ? [] : await getReadyBooks(supabase, library);
   const card = newest as unknown as Card | null;
   const current = library.find((item) => item.shelf === "reading");
   const next = library.filter((item) => item !== current && item.shelf !== "finished").slice(0, 4);
@@ -33,7 +40,7 @@ export default async function HomePage() {
         <section className="continue" data-theme={theme} style={themeStyle(theme)}>
           <div>
             <h2 className="book-title">{current.books.title}</h2>
-            <p>Chapter {current.chapter_position + 1} of {current.books.chapter_count}</p>
+            <p>{current.percent}% read</p>
             <progress max={100} value={current.percent} aria-label={`${current.percent}% read`} />
             <Link className="button" href={`/read/${current.book_id}`}>Continue reading</Link>
           </div>
@@ -43,10 +50,12 @@ export default async function HomePage() {
         <section className="empty">
           <Bee size={132} />
           <h2>{library.length ? "Pick something to read" : "Your first book goes here"}</h2>
-          <p>{library.length ? "Open any book in your library to pick up where you left off." : "Add a PDF, EPUB, TXT or DOCX file, and Readora will set the scene."}</p>
-          <Link className="button" href="/library">{library.length ? "Open library" : "Add a book"}</Link>
+          <p>{library.length ? "Open any book in your library to pick up where you left off." : "Pick a free classic below, or add your own PDF, EPUB, TXT or DOCX file."}</p>
+          <Link className="button" href="/library">{library.length ? "Open library" : "Add your own book"}</Link>
         </section>
       )}
+      <ReadyBooks books={ready} />
+      {library.length > 0 && <Today status={(play as PlayStatus | null) ?? NEW_DAY} goal={profile?.daily_minutes ?? 10} due={due ?? 0} />}
       {card && (
         <section className="stack">
           <h2>Your newest card</h2>
