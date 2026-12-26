@@ -1,0 +1,76 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { THEMES, THEME_KEYS, type ThemeKey } from "@/lib/themes";
+import type { LibraryItem } from "@/lib/types";
+
+export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwner: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [form, setForm] = useState({ title: item.books.title, author: item.books.author, genre: item.books.genre });
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => dialog.current?.showModal(), []);
+
+  async function run(action: PromiseLike<{ error: unknown }>, message: string) {
+    setBusy(true);
+    const { error } = await action;
+    setBusy(false);
+    if (error) return setError(message);
+    router.refresh();
+    onClose();
+  }
+
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run(createClient().from("books").update({ title: form.title.trim(), author: form.author.trim(), genre: form.genre }).eq("id", item.book_id), "We couldn't save that. Try again.");
+  };
+  const remove = () => {
+    const supabase = createClient();
+    void run(
+      isOwner ? supabase.from("books").delete().eq("id", item.book_id) : supabase.from("library_entries").delete().eq("book_id", item.book_id).eq("user_id", item.user_id),
+      "We couldn't remove that book. Try again.",
+    );
+  };
+
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-labelledby="edit-title">
+      <h2 id="edit-title">{confirming ? "Remove this book?" : "Edit book"}</h2>
+      {error && <p className="error" role="alert">{error}</p>}
+      {confirming ? (
+        <>
+          <p>This deletes <strong>{item.books.title}</strong>, along with your place, highlights and notes.</p>
+          <div className="row">
+            <button className="button danger" disabled={busy} onClick={remove}>Remove book</button>
+            <button className="button quiet" disabled={busy} onClick={() => setConfirming(false)}>Keep it</button>
+          </div>
+        </>
+      ) : (
+        <form className="stack" onSubmit={save}>
+          {isOwner ? (
+            <>
+              <label>Title<input required maxLength={300} pattern=".*\S.*" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+              <label>Author<input maxLength={300} value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} /></label>
+              <label>
+                Genre
+                <select value={form.genre} onChange={(e) => setForm({ ...form, genre: e.target.value as ThemeKey })}>
+                  {THEME_KEYS.map((key) => <option key={key} value={key}>{THEMES[key].name}</option>)}
+                </select>
+              </label>
+            </>
+          ) : (
+            <p>This is a ready book, so its details can&apos;t be changed.</p>
+          )}
+          <div className="row">
+            {isOwner && <button className="button" disabled={busy}>Save</button>}
+            <button type="button" className="button quiet" onClick={() => dialog.current?.close()}>Close</button>
+            <button type="button" className="link danger" onClick={() => setConfirming(true)}>Remove book</button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  );
+}

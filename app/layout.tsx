@@ -1,0 +1,25 @@
+import type { Metadata, Viewport } from "next";
+import { themeStyle } from "@/lib/themes";
+import { fontVariables } from "./fonts";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "Readora", template: "%s · Readora" },
+  description: "Read. Understand. Remember. Together.",
+};
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+
+// Sets light or dark before the first paint, so the page doesn't flash.
+const setMode = `try{var m=localStorage.getItem("readora-mode");if(m==="light"||m==="dark")document.documentElement.dataset.mode=m}catch(e){}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: setMode }} />
+      </head>
+      <body style={themeStyle("general")}>{children}</body>
+    </html>
+  );
+}
