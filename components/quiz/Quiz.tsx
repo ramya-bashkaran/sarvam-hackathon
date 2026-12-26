@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
 import { Lives } from "@/components/play/Lives";
@@ -19,7 +20,7 @@ interface Props {
   onClose: () => void;
 }
 
-const WAITING = "You're out of lives for now, so this quiz will wait for you. Lives come back tomorrow morning. Reading, BookieBee and your cards are always open.";
+const WAITING = "You're out of lives for now, so this quiz will wait for you. Win one back in a game, or come back tomorrow morning. Reading, BookieBee and your cards are always open.";
 
 /** Five questions about the chapter. Each answer is marked on the server. */
 export function Quiz({ bookId, chapter, chapterTitle, language: preferred, outfit, onGo, onTalk, onClose }: Props) {
@@ -64,7 +65,7 @@ export function Quiz({ bookId, chapter, chapterTitle, language: preferred, outfi
       {quiz ? (
         <Questions
           key={quiz.id} quiz={quiz} outfit={outfit} busy={busy} problem={problem} onGo={onGo} onTalk={onTalk} onAgain={() => void open(true)}
-          lives={lives} onLives={(left) => setStatus((s) => (s ? { ...s, lives: left } : s))}
+          lives={lives} game={`/play?book=${bookId}&chapter=${chapter}`} onLives={(left) => setStatus((s) => (s ? { ...s, lives: left } : s))}
         />
       ) : (
         <div className="stack">
@@ -78,6 +79,7 @@ export function Quiz({ bookId, chapter, chapterTitle, language: preferred, outfi
             </select>
           </label>
           {problem && <p className="error" role="alert">{problem}</p>}
+          {lives === 0 && <Link className="button quiet" href={`/play?book=${bookId}&chapter=${chapter}`}>Play for a life</Link>}
           <button className="button" disabled={busy} onClick={() => void open()}>{busy ? "Writing your questions…" : "Start the quiz"}</button>
           <p className="muted small" role="status">{busy ? "This takes up to half a minute the first time." : "Quizzes get harder or gentler as you go."}</p>
         </div>
@@ -86,8 +88,8 @@ export function Quiz({ bookId, chapter, chapterTitle, language: preferred, outfi
   );
 }
 
-function Questions({ quiz, outfit, busy, problem, lives, onLives, onGo, onTalk, onAgain }: {
-  quiz: QuizData; outfit: ThemeKey; busy: boolean; problem: string; lives: number; onLives: (left: number) => void;
+function Questions({ quiz, outfit, busy, problem, lives, game, onLives, onGo, onTalk, onAgain }: {
+  quiz: QuizData; outfit: ThemeKey; busy: boolean; problem: string; lives: number; game: string; onLives: (left: number) => void;
   onGo: (paragraph: number) => void; onTalk: () => void; onAgain: () => void;
 }) {
   const [answers, setAnswers] = useState(quiz.answers);
@@ -165,6 +167,7 @@ function Questions({ quiz, outfit, busy, problem, lives, onLives, onGo, onTalk, 
       </ul>
       {!past && lives === 0 && !trouble && <p className="notice" role="status">{WAITING}</p>}
       {trouble && <p className={trouble === WAITING ? "notice" : "error"} role="alert">{trouble}</p>}
+      {!past && lives === 0 && <Link className="button" href={game}>Play for a life</Link>}
       {past && (
         <>
           <div className="notice" role="status">
