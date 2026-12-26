@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/reader/Panel";
 import { answerParts, MAX_QUESTION, readSources, type BeeAction, type BeeMessage } from "@/lib/bee/types";
 import { readEvents } from "@/lib/bee/events";
+import { SayIt } from "@/components/voice/SayIt";
 import { createClient } from "@/lib/supabase/client";
 import type { ThemeKey } from "@/lib/themes";
 import { Bee } from "./Bee";
@@ -169,6 +170,7 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
           <button className="button" disabled={busy || !question.trim()}>Ask</button>
         </div>
         <div className="row spread">
+          <SayIt language={language} disabled={busy} onText={(text) => setQuestion((q) => `${q} ${text}`.trim().slice(0, MAX_QUESTION))} />
           <button type="button" className="link" disabled={busy} onClick={() => void send("summarise", "", null)}>Summarise this chapter</button>
           <button type="button" className="link" onClick={onTalk}>Talk it through</button>
           {Boolean(messages?.length) && <button type="button" className="link" disabled={busy} onClick={() => void clear()}>Clear</button>}

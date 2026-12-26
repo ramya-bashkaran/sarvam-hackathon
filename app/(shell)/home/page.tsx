@@ -8,6 +8,7 @@ import { CardTile } from "@/components/cards/CardTile";
 import { CARD_COLUMNS, type Card } from "@/lib/cards/types";
 import { Today } from "@/components/play/Today";
 import { getLibrary, getReadyBooks } from "@/lib/library";
+import { today } from "@/lib/recall/types";
 import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
 import { requireReader } from "@/lib/supabase/server";
 import { themeStyle } from "@/lib/themes";
@@ -16,11 +17,12 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const { supabase, reader } = await requireReader();
-  const [library, { data: profile }, { data: newest }, { data: play }] = await Promise.all([
+  const [library, { data: profile }, { data: newest }, { data: play }, { count: due }] = await Promise.all([
     getLibrary(supabase),
     supabase.from("profiles").select("display_name, avatar, daily_minutes").eq("id", reader.id).maybeSingle(),
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.rpc("play_status"),
+    supabase.from("reviews").select("id", { count: "exact", head: true }).lte("due", today()),
   ]);
   const ready = library.length ? [] : await getReadyBooks(supabase, library);
   const card = newest as unknown as Card | null;
@@ -53,7 +55,7 @@ export default async function HomePage() {
         </section>
       )}
       <ReadyBooks books={ready} />
-      {library.length > 0 && <Today status={(play as PlayStatus | null) ?? NEW_DAY} goal={profile?.daily_minutes ?? 10} />}
+      {library.length > 0 && <Today status={(play as PlayStatus | null) ?? NEW_DAY} goal={profile?.daily_minutes ?? 10} due={due ?? 0} />}
       {card && (
         <section className="stack">
           <h2>Your newest card</h2>

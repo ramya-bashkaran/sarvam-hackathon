@@ -125,7 +125,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Text chat | `sarvam-105b-conversations` |
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
-| Backup voice clips to text | `saaras:v4` |
+| Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
 | Podcast voices | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Short translations | `mayura:v1` |
@@ -140,6 +140,7 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
 - Text to speech takes up to 2,500 characters per request, with one voice each, and costs Rs 2 per 1,000 characters. Podcast turns are voiced one at a time, when someone hears them.
 - Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
+- Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute.
 - Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
 
 Our own daily limits are in the `private.daily_limits` table. Change them in Supabase's SQL editor, with no deploy:
@@ -150,12 +151,12 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `voice` | 3 calls | 12 calls |
 | `pages` | 40 pages | 120 pages |
 | `podcast` | 2 episodes | 6 episodes |
+| `speech` | 30 recordings | 300 recordings |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
 Reported but not checked yet:
 
-- Instant speech to text takes up to 30 seconds per clip.
 - Hackathon credits are 1,000 per participant. The docs list Rs 100 for a normal sign-up. Check use daily, and keep enough for judging.
 
 ## Running it
@@ -166,7 +167,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars |
+| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars, quizzes, games, recall |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |
