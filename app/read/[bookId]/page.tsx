@@ -14,10 +14,11 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
   if (!UUID.test(bookId)) notFound();
   const { supabase, reader } = await requireReader();
 
-  const [entry, contents, annotations] = await Promise.all([
+  const [entry, contents, annotations, profile] = await Promise.all([
     supabase.from("library_entries").select("*, books(*)").eq("book_id", bookId).eq("user_id", reader.id).maybeSingle<LibraryItem>(),
     supabase.from("chapters").select("position, title").eq("book_id", bookId).order("position"),
     supabase.from("annotations").select("*").eq("book_id", bookId).order("chapter_position").order("paragraph").order("created_at").limit(1000),
+    supabase.from("profiles").select("language").eq("id", reader.id).maybeSingle(),
   ]);
   const problem = entry.error ?? contents.error ?? annotations.error;
   if (problem) throw new Error(`Could not open the book: ${problem.message}`);
@@ -36,6 +37,8 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
       chapters={contents.data.map((c) => c.title as string)}
       paragraphs={chapter.data.paragraphs as string[]}
       initialAnnotations={annotations.data as Annotation[]}
+      readerId={reader.id}
+      language={profile.data?.language === "ta" || (!profile.data && entry.data.books.language === "ta") ? "ta" : "en"}
       startAt={position === entry.data.chapter_position ? entry.data.paragraph : 0}
     />
   );

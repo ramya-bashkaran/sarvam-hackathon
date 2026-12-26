@@ -70,11 +70,32 @@ select pg_temp.expect('the ready book survived', (select count(*) = 1 from publi
 select pg_temp.blocked('giving a book away', $$update public.books set owner_id = '00000000-0000-0000-0000-00000000000b' where title = 'Private book'$$);
 select pg_temp.expect('another reader''s allowance is separate', public.use_ai_allowance() = 59);
 
+-- BookieBee: conversations and summaries stay private, and search respects both owner and chapter.
+select id as private_book from public.books where title = 'Private book' \gset
+insert into public.bee_messages (book_id, chapter_position, role, action, content) values (:'private_book', 0, 'reader', 'ask', 'secret question');
+insert into public.chapter_summaries (book_id, chapter_position, language, level, content) values (:'private_book', 0, 'en', 'beginner', 'secret summary');
+insert into public.books (title, format) values ('Search book', 'txt') returning id as search_book \gset
+insert into public.chapters values
+  (:'search_book', 0, 'One', array['The captain slept.', 'அவள் கேப்டனிடம் பேசினாள்.', 'Rain fell. The Captain found a lantern.']),
+  (:'search_book', 1, 'Two', array['The captain opened the door.']);
+select pg_temp.expect('search ranks the best passage first',
+  (select paragraph = 2 from public.find_passages(:'search_book', array['captain', 'lantern'], 0) limit 1));
+select pg_temp.expect('search stops at the reader''s chapter',
+  (select bool_and(chapter_position = 0) and count(*) = 2 from public.find_passages(:'search_book', array['captain'], 0)));
+select pg_temp.expect('search finds Tamil words with other endings',
+  (select count(*) = 1 from public.find_passages(:'search_book', array['கேப்டன'], 0)));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no conversations', (select count(*) = 0 from public.bee_messages));
+select pg_temp.expect('another reader sees no summaries', (select count(*) = 0 from public.chapter_summaries));
+select pg_temp.expect('another reader finds no passages', (select count(*) = 0 from public.find_passages(:'search_book', array['captain'], 9)));
+select pg_temp.blocked('writing in someone else''s conversation',
+  $$insert into public.bee_messages (user_id, book_id, chapter_position, role, action, content) select '00000000-0000-0000-0000-00000000000a', id, 0, 'bee', 'ask', 'x' from public.books where owner_id is null limit 1$$);
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles']) t;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries']) t;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor creates a book', $$select public.create_book('{}','[]')$$);
 reset role;
