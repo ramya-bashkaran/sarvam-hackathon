@@ -19,12 +19,12 @@ export async function GET(_: Request, { params }: RouteContext<"/api/podcast/[po
   const turn = Number(asked);
 
   try {
-    const podcast = must(await supabase.from("podcasts").select("id, language, lines").eq("id", podcastId).eq("user_id", reader.id).maybeSingle()) as Podcast | null;
+    const podcast = must(await supabase.from("podcasts").select("id, language, lines, folder").eq("id", podcastId).maybeSingle()) as (Podcast & { folder: string }) | null;
     const line = podcast?.lines[turn];
     if (!podcast || !line) return problem(404, "We couldn't find that episode.");
 
     const files = supabase.storage.from("podcasts");
-    const path = `${reader.id}/${podcast.id}/${turn}.mp3`;
+    const path = `${podcast.folder}/${podcast.id}/${turn}.mp3`;
     const saved = await files.download(path);
     if (saved.data) return audio(saved.data);
 

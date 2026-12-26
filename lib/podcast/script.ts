@@ -67,7 +67,8 @@ export async function writeScript({ book, chapterTitle, language, level, guide }
             "You write a short two-host podcast that someone hears just before reading one chapter of a book. Reply only with the JSON asked for.",
             `The hosts: "bee" is BookieBee, a warm bee who loves books. "friend" is ${friend}, a curious friend who asks what a new reader would ask, and sometimes gently disagrees.`,
             language === "ta" ? "Write in natural, everyday spoken Tamil, in Tamil script." : "Write in clear, simple spoken English that suits listeners in India.",
-            `lines: 12 to 18 turns that take 3 to 4 minutes to say aloud, ${language === "ta" ? "about 2,400" : "about 2,800"} characters in all. The hosts take turns. Each turn is one to four short sentences.`,
+            `lines: 16 to 20 turns that take 3 to 4 minutes to say aloud. The hosts take turns. Each turn is two to four sentences, ${language === "ta" ? "20 to 30" : "30 to 40"} words in all. A listener will notice if the episode is too short, so talk each idea through.`,
+            "Go through these steps: the hook, the place and people or the big question, two or three things to watch for with an everyday example for each, a moment where the hosts see something differently, and what the listener could notice about their own life.",
             "Start with a hook, such as a feeling, a small scene from daily life or a surprising question. Then say the name of the book. Don't introduce the podcast.",
             story
               ? "The listener hasn't read this chapter. Set the mood, the place and the people, and what is at stake. Don't reveal turning points, secrets, deaths or how the chapter ends. Tease them instead."

@@ -219,6 +219,12 @@ select pg_temp.expect('another reader finds no episodes or audio', (select count
 select pg_temp.expect('another reader can''t voice it', not public.claim_podcast_turn(:'episode', 0));
 select pg_temp.blocked('saving audio in someone else''s folder', format('insert into storage.objects (bucket_id, name) values (''podcasts'', ''00000000-0000-0000-0000-00000000000a/%s/1.mp3'')', current_setting('test.episode')));
 select pg_temp.blocked('an episode for a book they don''t have', format('select public.create_podcast(%L, 0, ''en'', ''[{"host":"bee","text":"x"},{"host":"bee","text":"x"}]'')', current_setting('test.book')));
+reset role; update public.podcasts set user_id = null where id = :'episode'; set role authenticated;
+select pg_temp.expect('a shared episode and its audio reach everyone, and only that one', (select array_agg(id::text) = array[current_setting('test.episode')] from public.podcasts) and (select count(*) = 1 from storage.objects));
+select pg_temp.expect('nobody pays to voice a shared episode again', not public.claim_podcast_turn(:'episode', 0));
+select pg_temp.blocked('sharing notes with everyone', format('insert into public.chapter_guides (user_id, book_id, chapter_position, language, level, question, notes) values (null, %L, 0, ''en'', ''beginner'', ''q'', ''n'')', current_setting('test.book')));
+select pg_temp.blocked('making a ready book', $$insert into public.books (owner_id, title, format) values (null, 'x', 'txt')$$);
+reset role; update public.podcasts set user_id = folder where id = :'episode'; set role authenticated;
 delete from storage.objects;
 select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('the audio survived', (select count(*) = 1 from storage.objects));
@@ -233,11 +239,102 @@ select set_config('request.jwt.claim.sub', :bala, false);
 select pg_temp.expect('another reader does not see them', (select count(*) = 0 from public.profiles where avatar is not null));
 select set_config('request.jwt.claim.sub', :asha, false);
 
+-- XP, lives, streaks and quizzes.
+\set questions '\'[{"type":"choice","question":"Who?","options":["A","B","C","D"]},{"type":"truth","question":"So?","options":["True","False"]},{"type":"blank","question":"The ____ ran.","options":["dog","cat","cow"]}]\''
+\set keys '\'[{"answer":2,"why":"C did.","paragraph":1},{"answer":0,"why":"Yes.","paragraph":0},{"answer":1,"why":"It ran.","paragraph":1}]\''
+select set_config('test.xp', public.play_status() ->> 'xp', false);
+select pg_temp.expect('a kept card earned XP already', (public.play_status() ->> 'xp')::integer >= 30 and (public.play_status() ->> 'activeToday')::boolean);
+select pg_temp.expect('a reader starts the day with 5 lives', (public.play_status() ->> 'lives')::integer = 5);
+select public.create_quiz_set(:'book_id', 0, 'en', 1, :questions, :keys) as set1 \gset
+select set_config('test.set', :'set1', false);
+select public.start_quiz(:'set1') as quiz \gset
+select set_config('test.quiz', :'quiz', false);
+select pg_temp.expect('opening it again returns to the same quiz', public.start_quiz(:'set1') = :'quiz');
+select pg_temp.blocked('reading the answers early', 'select * from private.quiz_keys');
+select pg_temp.expect('the questions come without answers', (select questions::text not like '%answer%' from public.quiz_sets where id = :'set1'));
+select pg_temp.blocked('a quiz past the reader''s chapter', format('select public.create_quiz_set(%L, 1, ''en'', 1, %L, %L)', current_setting('test.book'), :questions, :keys));
+select pg_temp.blocked('a quiz whose answer isn''t an option', format('select public.create_quiz_set(%L, 0, ''en'', 1, %L, replace(%L, ''"answer":2'', ''"answer":7'')::jsonb)', current_setting('test.book'), :questions, :keys));
+select public.answer_quiz(:'quiz', 0, 2) as first \gset
+select pg_temp.expect('a right answer earns 10 XP and keeps every life', (:'first'::jsonb ->> 'correct')::boolean and (:'first'::jsonb ->> 'xp')::integer = 10 and (:'first'::jsonb ->> 'lives')::integer = 5);
+select pg_temp.expect('answering again changes nothing', (public.answer_quiz(:'quiz', 0, 1) ->> 'choice')::integer = 2 and (public.play_status() ->> 'xp')::integer = current_setting('test.xp')::integer + 10);
+select pg_temp.expect('a wrong answer costs one life and shows why', (select (r ->> 'lives')::integer = 4 and not (r ->> 'correct')::boolean and r ->> 'why' = 'Yes.' from (select public.answer_quiz(:'quiz', 1, 1) as r) x));
+select pg_temp.blocked('an option that isn''t there', format('select public.answer_quiz(%L, 2, 3)', :'quiz'));
+select pg_temp.blocked('a question that isn''t there', format('select public.answer_quiz(%L, 3, 0)', :'quiz'));
+select pg_temp.expect('the last answer finishes the quiz', (select (r ->> 'finished')::boolean and (r ->> 'xp')::integer = 30 from (select public.answer_quiz(:'quiz', 2, 1) as r) x));
+select pg_temp.expect('the score is kept', (select score = 2 from public.quizzes where id = :'quiz'));
+select pg_temp.blocked('changing a score', 'update public.quizzes set score = 5');
+select pg_temp.blocked('giving yourself XP', $$insert into public.xp_events (user_id, kind, about, amount) values (auth.uid(), 'game', 'x', 100)$$);
+select pg_temp.blocked('giving yourself lives', 'update public.reader_days set lives = 5');
+select pg_temp.blocked('calling the XP rule directly', $$select private.award(auth.uid(), 'game', 'x', 100, true)$$);
+select pg_temp.expect('a third set is the last', public.create_quiz_set(:'book_id', 0, 'en', 2, :questions, :keys) is not null and public.create_quiz_set(:'book_id', 0, 'en', 2, :questions, :keys) is not null and public.create_quiz_set(:'book_id', 0, 'en', 2, :questions, :keys) is null);
+select public.start_quiz(id) as quiz2 from public.quiz_sets where id <> :'set1' limit 1 \gset
+reset role; update public.reader_days set lives = 1, xp = 295 where user_id = :asha; set role authenticated;
+select pg_temp.expect('XP stops at 300 a day', (public.answer_quiz(:'quiz2', 0, 2) ->> 'xp')::integer = 5);
+select pg_temp.expect('the last life goes', (public.answer_quiz(:'quiz2', 1, 1) ->> 'lives')::integer = 0);
+select pg_temp.expect('then the quiz waits', public.answer_quiz(:'quiz2', 2, 1) ->> 'status' = 'no_lives' and (select count(*) = 2 from public.quiz_answers where quiz_id = :'quiz2'));
+select public.keep_reading();
+reset role; update public.reader_days set read_at = now() - interval '60 seconds', seconds = 250, active = false where user_id = :asha; set role authenticated;
+select public.keep_reading();
+select pg_temp.expect('reading still counts with no lives, and five minutes make the day', (public.play_status() ->> 'secondsToday')::integer between 309 and 312 and (public.play_status() ->> 'activeToday')::boolean);
+reset role; update public.reader_days set read_at = now() - interval '10 minutes' where user_id = :asha; set role authenticated;
+select public.keep_reading();
+select pg_temp.expect('time away isn''t counted', (public.play_status() ->> 'secondsToday')::integer < 313);
+reset role;
+insert into public.reader_days (user_id, day, active) select :asha, private.today() - n, true from unnest(array[1,2,4,5,6]) n;
+select pg_temp.expect('one missed day keeps the streak', private.streak(:asha, private.today()) = 6);
+select pg_temp.expect('an unfinished today does not break it', private.streak(:asha, private.today() + 1) = 6);
+select pg_temp.expect('two missed days in a row do', private.streak(:asha, private.today() + 3) = 0);
+insert into public.reader_days (user_id, day, active) values (:asha, private.today() - 8, true);
+select pg_temp.expect('a second missed day in one week ends it', private.streak(:asha, private.today()) = 6);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no days, XP, questions, quizzes or answers', (select count(*) from public.reader_days) + (select count(*) from public.xp_events)
+  + (select count(*) from public.quiz_sets) + (select count(*) from public.quizzes) + (select count(*) from public.quiz_answers) = 0);
+select pg_temp.blocked('opening someone else''s questions', format('select public.start_quiz(%L)', current_setting('test.set')));
+select pg_temp.blocked('answering someone else''s quiz', format('select public.answer_quiz(%L, 0, 0)', current_setting('test.quiz')));
+select set_config('request.jwt.claim.sub', :asha, false);
+
+-- Games: checked here, and each win gives back one life.
+insert into public.chapter_words (book_id, chapter_position, language, words) values (:'book_id', 0, 'en', '[1,2,3,4]');
+select pg_temp.blocked('words past the reader''s chapter', format('insert into public.chapter_words (book_id, chapter_position, language, words) values (%L, 1, ''en'', ''[1,2,3,4]'')', current_setting('test.book')));
+select pg_temp.blocked('shared words from a reader', format('insert into public.chapter_words (owner_id, book_id, chapter_position, language, words) values (null, %L, 0, ''ta'', ''[1,2,3,4]'')', current_setting('test.book')));
+reset role; delete from public.reader_days where user_id = :asha; insert into public.reader_days (user_id, day, lives) values (:asha, private.today(), 0); set role authenticated;
+select public.create_game('ladder', '{"start":"cold","target":"warm","best":4}') as ladder \gset
+select set_config('test.ladder', :'ladder', false);
+select pg_temp.blocked('a step that changes two letters', format('select public.finish_ladder(%L, ''{cold,corm,warm}'')', :'ladder'));
+select pg_temp.blocked('a step that isn''t a word', format('select public.finish_ladder(%L, ''{cold,cald,card,ward,warm}'')', :'ladder'));
+select pg_temp.blocked('a ladder that starts elsewhere', format('select public.finish_ladder(%L, ''{word,ward,warm}'')', :'ladder'));
+select pg_temp.expect('a real ladder wins a life and 15 XP', public.finish_ladder(:'ladder', '{cold,cord,card,ward,warm}') @> '{"won":true,"xp":15,"life":true,"lives":1}');
+select pg_temp.blocked('winning the same game twice', format('select public.finish_ladder(%L, ''{cold,cord,card,ward,warm}'')', :'ladder'));
+select public.create_game('guess', '{"items":[]}', '["அலை","tide"]', :'book_id', 0, 'en') as guess \gset
+select pg_temp.expect('a wrong guess counts and hides the word', public.guess_word(:'guess', 0, 'x') = '{"hit":false,"misses":1,"done":false}');
+select pg_temp.expect('a right guess is marked', public.guess_word(:'guess', 0, 'அலை') @> '{"hit":true,"done":true,"word":"அலை"}');
+select pg_temp.blocked('guessing it again', format('select public.guess_word(%L, 0, ''அலை'')', :'guess'));
+select public.guess_word(:'guess', 1, 'a'), public.guess_word(:'guess', 1, 'b') \g /dev/null
+select pg_temp.expect('three misses show the word, and one in two loses', public.guess_word(:'guess', 1, 'c') @> '{"done":true,"word":"tide","end":{"won":false,"xp":0,"life":false,"lives":1}}');
+select pg_temp.blocked('reading a game''s answers', 'select * from private.game_keys');
+select public.create_game('match', '{"cards":[1,2,3,4]}', null) as match \gset
+select pg_temp.blocked('finishing a game at once', format('select public.finish_match(%L, 2)', :'match'));
+reset role; update public.games set created_at = now() - interval '1 minute' where id = :'match'; set role authenticated;
+select pg_temp.blocked('finishing with too few moves', format('select public.finish_match(%L, 1)', :'match'));
+select pg_temp.expect('a finished match wins', public.finish_match(:'match', 3) @> '{"won":true,"lives":2}');
+select pg_temp.expect('three lives a day come from games, and four wins earn XP', (
+  select array_agg(r ->> 'life' || (r ->> 'xp') order by n) = array['true15','false15','false0'] from (
+    select n, public.finish_ladder(public.create_game('ladder', '{"start":"cold","target":"cord"}'), '{cold,cord}') as r from generate_series(1, 3) n) x));
+select pg_temp.blocked('a word game past the reader''s chapter', format('select public.create_game(''guess'', ''{}'', ''[]'', %L, 1, ''en'')', current_setting('test.book')));
+select count(public.create_game('ladder', '{}')) from generate_series(1, 40) \g /dev/null
+select pg_temp.expect('forty games a day', public.create_game('ladder', '{}') is null);
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no games or words', (select count(*) from public.games) + (select count(*) from public.chapter_words) = 0);
+select pg_temp.blocked('finishing someone else''s game', format('select public.finish_ladder(%L, ''{cold,cord}'')', current_setting('test.ladder')));
+select set_config('request.jwt.claim.sub', :asha, false);
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts']) t;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));
