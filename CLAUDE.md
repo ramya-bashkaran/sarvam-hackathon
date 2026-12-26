@@ -118,7 +118,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 
 | Job | Sarvam product |
 |---|---|
-| Live conversation | Voice Agents, with `sarvam-conv-ai-sdk/browser` |
+| Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. Setup is in `docs/voice-agent.md` |
 | Text chat | `sarvam-105b-conversations` |
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Backup voice clips to text | `saaras:v4` |
@@ -133,6 +133,7 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - The whole account shares 60 chat requests a minute on the starter plan.
 - `mayura:v1` translates up to 1,000 characters per request.
 - Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
+- Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
 
 Reported but not checked yet:
 
@@ -148,7 +149,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File reading, themes, reader logic, BookieBee |
+| `npm test` | File reading, themes, reader logic, BookieBee, talks |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |

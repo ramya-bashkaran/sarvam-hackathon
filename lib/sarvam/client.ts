@@ -29,8 +29,8 @@ const MESSAGES: Record<SarvamErrorCode, string> = {
 
 /** A problem that is safe to show to readers. Details go to the server log only. */
 export class SarvamError extends Error {
-  constructor(readonly code: SarvamErrorCode) {
-    super(MESSAGES[code]);
+  constructor(readonly code: SarvamErrorCode, message = MESSAGES[code]) {
+    super(message);
     this.name = "SarvamError";
   }
 }
@@ -39,7 +39,7 @@ export function sarvamIsReady() {
   return Boolean(process.env.SARVAM_API_KEY);
 }
 
-function errorFor(status: number): SarvamErrorCode {
+export function errorFor(status: number): SarvamErrorCode {
   if (status === 401 || status === 403) return "setup";
   if (status === 402) return "credits";
   if (status === 429 || status === 503) return "busy";

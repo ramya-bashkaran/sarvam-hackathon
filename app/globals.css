@@ -211,5 +211,16 @@ dialog > * + * { margin-top: 1rem; }
 .ask { display: grid; gap: 0.35rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .quoted { display: flex; align-items: center; gap: 0.5rem; }
 .pick-bar:not(.note) { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 1.5rem); }
+/* Talking about a chapter */
+.talk-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; width: min(calc(var(--reader-width) - 2.5rem), calc(100% - 2.5rem)); margin: 1rem auto; padding: 1.1rem 1.25rem; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.talk-invite > div { flex: 1 1 14rem; }
+.talk-start .button { width: min(100%, 20rem); }
+.call { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.9rem; border-radius: 16px; background: var(--mark); color: var(--ink); font-weight: 600; }
+.call p:first-of-type { flex: 1; }
+.call-time { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .call .bee-wings { transform-origin: 60px 66px; }
+  .call[data-state="speaking"] .bee-wings { animation: flutter 0.18s ease-in-out infinite alternate; }
+}
 /* On wide screens the book moves over, so a panel never covers the text being discussed. */
 @media (min-width: 64rem) { .reader:has(.panel) main { margin-right: 23rem; } .reader:has(.talk) main { margin-right: 27rem; } }

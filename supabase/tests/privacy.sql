@@ -91,12 +91,47 @@ select pg_temp.expect('another reader finds no passages', (select count(*) = 0 f
 select pg_temp.blocked('writing in someone else''s conversation',
   $$insert into public.bee_messages (user_id, book_id, chapter_position, role, action, content) select '00000000-0000-0000-0000-00000000000a', id, 0, 'bee', 'ask', 'x' from public.books where owner_id is null limit 1$$);
 
+-- Talks: private, and the voice allowance can't be bypassed.
+select set_config('request.jwt.claim.sub', :asha, false);
+insert into public.chapter_guides (book_id, chapter_position, language, level, question, notes) values (:'private_book', 0, 'en', 'beginner', 'Why?', 'secret notes');
+insert into public.talks (book_id, chapter_position, language) values (:'private_book', 0, 'en') returning id as talk \gset
+select set_config('test.talk', :'talk', false);
+insert into public.talk_lines (talk_id, position, role, content) values (:'talk', 0, 'bee', 'Hello');
+insert into public.talk_lines (talk_id, position, role, content) values (:'talk', 0, 'bee', 'Hello there') on conflict (talk_id, position) do update set content = excluded.content;
+select pg_temp.expect('a line can be completed', (select content = 'Hello there' from public.talk_lines));
+select pg_temp.blocked('marking voice as unused', 'update public.talks set voice_at = null');
+select pg_temp.blocked('starting a talk for someone else',
+  $$insert into public.talks (user_id, book_id, chapter_position, language) select '00000000-0000-0000-0000-00000000000b', id, 0, 'en' from public.books limit 1$$);
+select pg_temp.blocked('reading voice usage', 'select * from private.voice_usage');
+
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no talks', (select count(*) = 0 from public.talks));
+select pg_temp.expect('another reader sees no lines', (select count(*) = 0 from public.talk_lines));
+select pg_temp.expect('another reader sees no guides', (select count(*) = 0 from public.chapter_guides));
+select pg_temp.expect('another reader can''t use the talk for voice', public.claim_voice_call(:'talk') = 'missing');
+select pg_temp.blocked('adding a line to someone else''s talk',
+  format('insert into public.talk_lines values (%L, 5, ''reader'', ''x'')', current_setting('test.talk')));
+update public.talk_lines set content = 'hacked';
+delete from public.talks;
+
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('the talk survived', (select content = 'Hello there' from public.talk_lines));
+select pg_temp.expect('voice starts once', public.claim_voice_call(:'talk') = 'ok');
+select pg_temp.expect('the same talk can''t call twice', public.claim_voice_call(:'talk') = 'used');
+delete from public.talks;
+select pg_temp.expect('deleting a talk deletes its lines', (select count(*) = 0 from public.talk_lines));
+insert into public.talks (book_id, chapter_position, language) select :'private_book', 0, 'en' from generate_series(1, 4);
+create temp table claims as select public.claim_voice_call(id) as result from public.talks;
+select pg_temp.expect('three voice calls a day, even after deleting talks',
+  (select count(*) filter (where result = 'ok') = 2 and count(*) filter (where result = 'reader_limit') = 2 from claims));
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries']) t;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines']) t;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
+select pg_temp.blocked('visitor starts a voice call', 'select public.claim_voice_call(gen_random_uuid())');
 select pg_temp.blocked('visitor creates a book', $$select public.create_book('{}','[]')$$);
 reset role;
 
@@ -105,3 +140,9 @@ update private.ai_usage set uses = 3000 where user_id = :bala;
 set role authenticated;
 select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('the shared cap applies', public.use_ai_allowance() = -1);
+reset role;
+update private.voice_usage set calls = 0 where user_id = :asha;
+insert into private.voice_usage values (:bala, (now() at time zone 'Asia/Kolkata')::date, 20);
+set role authenticated;
+select pg_temp.expect('the shared voice cap applies',
+  (select public.claim_voice_call(id) = 'shared_limit' from public.talks where voice_at is null limit 1));

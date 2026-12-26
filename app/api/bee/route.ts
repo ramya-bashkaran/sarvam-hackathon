@@ -1,7 +1,8 @@
 import { detectLanguage, splitLongParagraph } from "@/lib/books/text";
 import { BeeProblem, checkReading, prepareChat } from "@/lib/bee/prepare";
-import { beeRequest, readSources, usedSources, type BeeEvent, type BeeRequest, type Source } from "@/lib/bee/types";
+import { beeRequest, readSources, usedSources, type BeeRequest, type Source } from "@/lib/bee/types";
 import { chatStream, sarvamIsReady, SarvamError, translate } from "@/lib/sarvam/client";
+import { streamEvents } from "@/lib/bee/stream";
 import { getReader } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -25,7 +26,7 @@ export async function POST(httpRequest: Request) {
         .eq("chapter_position", request.chapter).eq("language", request.language).eq("level", level).maybeSingle();
       const summary = saved.data;
       if (summary) {
-        return stream(httpRequest.signal, async (send) => {
+        return streamEvents(httpRequest.signal, async (send) => {
           send({ type: "sources", sources: readSources(summary.sources) });
           send({ type: "text", text: summary.content });
           send({ type: "done", cut: false, partial: false });
@@ -39,7 +40,7 @@ export async function POST(httpRequest: Request) {
     if (left.error) throw new Error(left.error.message);
     if (left.data < 0) return problem(429, "BookieBee has answered all the questions it can today. Come back tomorrow.");
 
-    return stream(httpRequest.signal, async (send, signal) => {
+    return streamEvents(httpRequest.signal, async (send, signal) => {
       let answer = "";
       let cut = false;
       let sources: Source[] = [];
@@ -94,29 +95,4 @@ export async function POST(httpRequest: Request) {
 
 function readerText(request: BeeRequest): string {
   return request.question || { explain: "Explain this", simplify: "Make this simpler", translate: "Translate this", summarise: "Summarise this chapter", ask: "" }[request.action];
-}
-
-/** Sends one JSON event per line, and stops the work when the reader leaves. */
-function stream(gone: AbortSignal, work: (send: (event: BeeEvent) => void, signal: AbortSignal) => Promise<void>): Response {
-  const left = new AbortController();
-  const signal = AbortSignal.any([gone, left.signal]);
-  const encoder = new TextEncoder();
-  const body = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const send = (event: BeeEvent) => {
-        if (!signal.aborted) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-      };
-      try {
-        await work(send, signal);
-      } catch (error) {
-        if (!signal.aborted) {
-          if (!(error instanceof SarvamError)) console.error("BookieBee stopped", error);
-          send({ type: "error", message: error instanceof SarvamError ? error.message : "Something went wrong. Try again." });
-        }
-      }
-      if (!signal.aborted) controller.close();
-    },
-    cancel: () => left.abort(),
-  });
-  return new Response(body, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
 }
