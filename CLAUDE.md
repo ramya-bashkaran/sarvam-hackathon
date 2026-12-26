@@ -147,7 +147,7 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | Name | Each reader | Everyone |
 |---|---|---|
 | `chat` | 60 requests | 2,000 requests |
-| `voice` | 3 calls | 6 calls |
+| `voice` | 3 calls | 12 calls |
 | `pages` | 40 pages | 120 pages |
 | `podcast` | 2 episodes | 6 episodes |
 
@@ -166,7 +166,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars |
+| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |
@@ -206,5 +206,5 @@ Keep a recorded backup of every voice step.
 
 ## Open questions
 
-- Which ready books to include, and who checks them. Include one Tamil work, such as the Thirukkural.
+- Who checks the ready books. Their sources and our corrections are in `supabase/ready-books/README.md`.
 - Final submission format.

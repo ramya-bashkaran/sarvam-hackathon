@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { THEMES, THEME_KEYS } from "@/lib/themes";
-import type { LibraryItem, Shelf } from "@/lib/types";
+import type { Book, LibraryItem, Shelf } from "@/lib/types";
 import { AddBook } from "./AddBook";
 import { BookCover } from "./BookCover";
 import { EditBook } from "./EditBook";
 import { LibraryTabs } from "./LibraryTabs";
+import { ReadyBooks } from "./ReadyBooks";
 
 const SHELVES: { key: Shelf | "all"; label: string }[] = [
   { key: "all", label: "All" },
@@ -24,7 +25,7 @@ const SORTS = {
   added: { label: "Newest", compare: (a: LibraryItem, b: LibraryItem) => b.added_at.localeCompare(a.added_at) },
 };
 
-export function Library({ items, readerId }: { items: LibraryItem[]; readerId: string }) {
+export function Library({ items, ready, readerId }: { items: LibraryItem[]; ready: Book[]; readerId: string }) {
   const router = useRouter();
   const [shelf, setShelf] = useState<Shelf | "all">("all");
   const [genre, setGenre] = useState("all");
@@ -93,6 +94,7 @@ export function Library({ items, readerId }: { items: LibraryItem[]; readerId: s
           )}
         </>
       )}
+      <ReadyBooks books={ready} />
       {editing && <EditBook key={editing.book_id} item={editing} isOwner={editing.books.owner_id === readerId} onClose={() => setEditing(null)} />}
     </>
   );

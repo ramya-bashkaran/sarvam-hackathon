@@ -32,14 +32,14 @@ const QUESTION = {
 const savedIdeas = z.array(z.object({ text: z.string(), paragraph: z.number().nullable() })).catch([]);
 export const readIdeas = (value: unknown): Idea[] => savedIdeas.parse(value);
 
-/** The opening question and notes for one chapter. Made once for each reader, then reused. Only this chapter is sent. */
+/** The opening question and notes for one chapter. Made once for each reader, then reused. Ready books can have shared ones. Only this chapter is sent. */
 export async function getGuide(
   supabase: SupabaseClient, readerId: string, where: { bookId: string; chapter: number; language: "en" | "ta" }, reading: Reading, level: Level,
   spend: () => Promise<void>,
 ): Promise<Guide> {
   const key = { book_id: where.bookId, chapter_position: where.chapter, language: where.language, level };
   const [savedRow, chapterRow] = await Promise.all([
-    supabase.from("chapter_guides").select("question, notes, ideas").match({ user_id: readerId, ...key }).maybeSingle(),
+    supabase.from("chapter_guides").select("question, notes, ideas").match(key).or(`user_id.eq.${readerId},user_id.is.null`).limit(1).maybeSingle(),
     supabase.from("chapters").select("title, paragraphs").eq("book_id", where.bookId).eq("position", where.chapter).maybeSingle(),
   ]);
   const saved = must(savedRow) as Guide | null;

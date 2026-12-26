@@ -337,3 +337,11 @@ a.model-card:hover { border-color: var(--accent); }
 .ladder-goal { margin-top: 0.35rem; opacity: 0.75; }
 .ladder-goal span { border-style: dashed !important; }
 p.spread { max-width: none; }
+
+.book-text [data-style="verse"] { white-space: pre-line; }
+.book-text [data-style="verse"]:lang(ta) { font-weight: 600; }
+.ready { display: grid; gap: 1.5rem 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+.ready li { display: grid; gap: 0.6rem; align-content: start; }
+.ready button { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; border-radius: 6px 14px 14px 6px; }
+.ready button:hover:not(:disabled) .cover { filter: brightness(1.04); }
+@media (max-width: 30rem) { .chapter-head h1:lang(ta) { font-size: 1.5rem; } .chapter-head h1:lang(ta) + * { margin-top: 0.75rem; } }

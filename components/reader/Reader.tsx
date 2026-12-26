@@ -200,7 +200,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         )}
         <div className="chapter-head atmosphere">
           <div>
-            <p>Chapter {position + 1} of {chapters.length}</p>
+            {!extra && <p>Chapter {chapters.slice(0, position + 1).filter((c) => !isExtra(c)).length} of {chapters.filter((c) => !isExtra(c)).length}</p>}
             <h1 className="book-title" lang={lang}>{chapters[position]}</h1>
             {!extra && <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>}
           </div>
@@ -211,7 +211,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           {paragraphs.map((paragraph, i) => {
             const marks = here.filter((a) => a.paragraph === i);
             return (
-              <p key={i} data-p={i} data-style={styles[i]} role={styles[i] === "heading" ? "heading" : undefined} aria-level={styles[i] === "heading" ? 2 : undefined} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
+              <p key={i} data-p={i} data-style={styles[i]} lang={lang === "ta" && !/\p{Script=Tamil}/u.test(paragraph) ? "en" : undefined} role={styles[i] === "heading" ? "heading" : undefined} aria-level={styles[i] === "heading" ? 2 : undefined} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
                 {segments(paragraph, marks).map((part, n) =>
                   part.annotation ? (
                     <mark key={n} data-kind={part.annotation.kind} title={part.annotation.note || undefined}>{part.text}</mark>
