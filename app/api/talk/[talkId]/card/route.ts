@@ -58,6 +58,8 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/tal
     });
     const { error } = await supabase.from("card_drafts").insert({ talk_id: talkId, content: draft });
     if (error) console.error("Could not save the card draft", error.message);
+    // A conversation left open is over once it becomes a card, so typing starts a new one next time.
+    await supabase.from("talks").update({ finished_at: new Date().toISOString() }).eq("id", talkId).is("finished_at", null);
     return Response.json(draft satisfies CardDraft);
   } catch (error) {
     return explain(error);

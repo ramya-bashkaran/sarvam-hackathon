@@ -159,7 +159,13 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       )}
 
       {panel === "talk" && (
-        <Talk bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} isStudy={analysis.genre === "study"} outfit={theme} onClose={() => setPanel(null)} />
+        <Talk
+          bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} isStudy={analysis.genre === "study"} outfit={theme}
+          onClose={(waiting) => {
+            setPanel(null);
+            if (waiting) setMessage("Conversation saved. You can make a card from it in Library, under Cards.");
+          }}
+        />
       )}
 
       <main>

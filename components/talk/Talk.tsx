@@ -16,15 +16,16 @@ interface Props {
   language: "en" | "ta";
   isStudy: boolean;
   outfit: ThemeKey;
-  onClose: () => void;
+  /** `waiting` is true when there is a conversation to come back to. */
+  onClose: (waiting: boolean) => void;
 }
 
 type Phase = "start" | "voice" | "typing" | "done";
 
 const ENDED: Record<VoiceEnd, string> = {
   reader: "",
-  bee: "",
-  time: "That's the end of the call. You can carry on by typing, or finish here.",
+  bee: "BookieBee ended the call. You can carry on by typing.",
+  time: "That's the end of the call. You can carry on by typing, or finish and make your card.",
   dropped: "The call dropped. Everything so far is saved, and you can carry on by typing.",
 };
 const TURN = { off: "", connecting: "Connecting…", listening: "Your turn. I'm listening.", speaking: "BookieBee is talking", ending: "Saying goodbye…" };
@@ -61,6 +62,18 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
     }));
   }, []);
 
+  /** Saves the last words, then moves on to the card. */
+  async function settle() {
+    setBusy("finish");
+    setPhase("typing");
+    await Promise.all(saves.current.values());
+    const { error } = await createClient().from("talks").update({ finished_at: new Date().toISOString() }).eq("id", now.current.talkId);
+    setBusy(null);
+    if (error) return setMessage("We couldn't finish the conversation. Try again.");
+    setMessage("");
+    setPhase("done");
+  }
+
   const voice = useVoice(
     useCallback((role, text) => {
       const { lines: next, changed } = hear(now.current.lines, role, text);
@@ -68,10 +81,12 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
       show(next);
       save(changed);
     }, [save, show]),
-    useCallback((why) => {
+    (why) => {
+      // BookieBee says goodbye once there is an idea to keep, so go straight to the card.
+      if (why === "bee" && now.current.lines.some((l) => l.role === "reader")) return void settle();
       setMessage(ENDED[why]);
       setPhase("typing");
-    }, []),
+    },
   );
 
   useEffect(() => () => work.current?.abort(), []);
@@ -159,12 +174,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
   async function finish() {
     setBusy("finish");
     if (voice.state !== "off") await voice.stop();
-    await Promise.all(saves.current.values());
-    const { error } = await createClient().from("talks").update({ finished_at: new Date().toISOString() }).eq("id", talkId);
-    setBusy(null);
-    if (error) return setMessage("We couldn't finish the conversation. Try again.");
-    setMessage("");
-    setPhase("done");
+    await settle();
   }
 
   async function remove() {
@@ -179,9 +189,10 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
   const live = phase === "voice" && voice.state !== "off";
   const spoken = lines.some((l) => l.role === "reader");
   const full = lines.length >= MAX_LINES;
+  const close = () => onClose(spoken && phase !== "done");
 
   return (
-    <Panel title="Talk it through" onClose={onClose}>
+    <Panel title="Talk it through" onClose={close}>
       {phase === "start" ? (
         <div className="talk-start">
           <Bee outfit={outfit} size={120} />
@@ -228,9 +239,9 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
             <div className="row spread">
               {live && <button className="button quiet" aria-pressed={voice.muted} disabled={voice.state === "connecting" || voice.state === "ending"} onClick={voice.toggleMute}>{voice.muted ? "Unmute" : "Mute"}</button>}
               {phase === "done" ? (
-                <button className={spoken ? "button quiet" : "button"} onClick={onClose}>Back to the book</button>
+                <button className={spoken ? "button quiet" : "button"} onClick={close}>Back to the book</button>
               ) : (
-                <button className={live || spoken ? "button" : "button quiet"} disabled={busy !== null && !(live && busy === "voice")} onClick={() => void finish()}>{busy === "finish" ? "Finishing…" : "Finish"}</button>
+                <button className={live || spoken ? "button" : "button quiet"} disabled={busy !== null && !(live && busy === "voice")} onClick={() => void finish()}>{busy === "finish" ? "Finishing…" : spoken ? "Finish and make my card" : "Finish"}</button>
               )}
               {!live && <button className="link" disabled={busy !== null} onClick={() => void remove()}>Delete conversation</button>}
             </div>

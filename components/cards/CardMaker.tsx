@@ -69,8 +69,12 @@ export function CardMaker({ talkId, language, saved, onDone }: Props) {
   }
 
   async function discard() {
-    const { error } = await createClient().from("card_drafts").delete().eq("talk_id", talkId);
-    if (error) return setProblem("We couldn't discard that. Try again.");
+    const supabase = createClient();
+    const [draftGone, settled] = await Promise.all([
+      supabase.from("card_drafts").delete().eq("talk_id", talkId),
+      supabase.from("talks").update({ card_settled_at: new Date().toISOString() }).eq("id", talkId),
+    ]);
+    if (draftGone.error || settled.error) return setProblem("We couldn't discard that. Try again.");
     setEnded("discarded");
     onDone?.(false);
   }
