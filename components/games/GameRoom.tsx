@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
 import { Lives } from "@/components/play/Lives";
 import { ABOUT, type Game, type GameKind, type Won } from "@/lib/games/types";
+import { Builder } from "./Builder";
+import { Equation } from "./Equation";
 import { Guess } from "./Guess";
 import { Ladder } from "./Ladder";
 import { Match } from "./Match";
+import { NumberGame } from "./NumberGame";
 
 interface Props {
   kind: GameKind;
@@ -76,7 +79,7 @@ export function GameRoom({ kind, bookId, chapter, preferred }: Props) {
           <h2 ref={result} tabIndex={-1}>{end.won ? "You won!" : "Not this time"}</h2>
           <p>
             {end.xp > 0 && <strong>+{end.xp} XP. </strong>}
-            {end.life ? "You won back a life." : end.won ? (end.lives === 5 ? "All your lives are full." : "You've won back all the lives you can today. The rest return tomorrow morning.") : "Look over the words, then have another go."}
+            {end.life ? "You won back a life." : end.won ? (end.lives === 5 ? "All your lives are full." : "You've won back all the lives you can today. The rest return tomorrow morning.") : about.words ? "Look over the words, then have another go." : "Have another go. A new one is ready."}
           </p>
           <Lives left={end.lives} size={26} />
           {problem && <p className="error" role="alert">{problem}</p>}
@@ -87,6 +90,9 @@ export function GameRoom({ kind, bookId, chapter, preferred }: Props) {
       {game?.kind === "match" && <Match key={game.id} game={game} onEnd={setEnd} />}
       {game?.kind === "guess" && <Guess key={game.id} game={game} onEnd={setEnd} />}
       {game?.kind === "ladder" && <Ladder key={game.id} game={game} onEnd={setEnd} />}
+      {game?.kind === "number" && <NumberGame key={game.id} game={game} onEnd={setEnd} />}
+      {game?.kind === "equation" && <Equation key={game.id} game={game} onEnd={setEnd} />}
+      {game?.kind === "builder" && <Builder key={game.id} game={game} onEnd={setEnd} />}
     </>
   );
 }

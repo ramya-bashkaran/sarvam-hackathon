@@ -1,12 +1,15 @@
 import { z } from "zod";
 
-export const GAMES = ["match", "guess", "ladder"] as const;
+export const GAMES = ["match", "guess", "ladder", "number", "equation", "builder"] as const;
 export type GameKind = (typeof GAMES)[number];
 
 export const ABOUT: Record<GameKind, { name: string; how: string; words: boolean }> = {
   match: { name: "Memory Match", how: "Turn over two cards at a time, and pair each word from your chapter with its meaning.", words: true },
   guess: { name: "Guess the Word", how: "Read the clue and spell the word from your chapter. You get three tries at each.", words: true },
   ladder: { name: "Word Ladder", how: "Change one letter at a time to turn the first word into the last. Every step must be a real English word.", words: false },
+  number: { name: "Guess the Number", how: "Find the hidden number. Each try tells you to go higher or lower, and clues arrive on the way.", words: false },
+  equation: { name: "Guess the Equation", how: "Work out the hidden equation in six tries. Each try shows which numbers and signs belong.", words: false },
+  builder: { name: "Word Builder", how: "Make as many English words as you can from one set of letters. Each word needs three letters or more.", words: false },
 };
 
 /** A word from a chapter, with help to learn it. */
@@ -20,7 +23,10 @@ export interface ChapterWord {
 export interface MatchPuzzle { cards: { text: string; pair: number; word: boolean }[] }
 export interface GuessPuzzle { items: { clue: string; tiles: string[]; size: number }[] }
 export interface LadderPuzzle { start: string; target: string; best: number }
-export interface Puzzles { match: MatchPuzzle; guess: GuessPuzzle; ladder: LadderPuzzle }
+export interface NumberPuzzle { max: number; tries: number }
+export interface EquationPuzzle { size: number; tries: number }
+export interface BuilderPuzzle { letters: string[]; need: number }
+export interface Puzzles { match: MatchPuzzle; guess: GuessPuzzle; ladder: LadderPuzzle; number: NumberPuzzle; equation: EquationPuzzle; builder: BuilderPuzzle }
 
 export type Game = { [K in GameKind]: { id: string; kind: K; puzzle: Puzzles[K]; language: string | null } }[GameKind];
 

@@ -1,6 +1,8 @@
 import { BeeProblem, checkReading, must } from "@/lib/bee/prepare";
 import { makeLadder } from "@/lib/games/ladder";
 import ladderWords from "@/lib/games/ladder-words.json";
+import builderWords from "@/lib/games/builder-words.json";
+import { makeBuilder, makeEquation, makeNumber } from "@/lib/games/numbers";
 import { makeGuess, makeMatch } from "@/lib/games/puzzles";
 import { gameRequest, ABOUT } from "@/lib/games/types";
 import { getReader } from "@/lib/supabase/server";
@@ -30,7 +32,11 @@ export async function POST(httpRequest: Request) {
       from = { book: bookId, chapter, lang: language };
     } else {
       const { data } = await supabase.from("profiles").select("level").eq("id", reader.id).maybeSingle();
-      puzzle = makeLadder(ladderWords.common.split(" "), data?.level === "experienced" ? 5 : 3);
+      const hard = data?.level === "experienced";
+      if (kind === "number") ({ puzzle, key } = makeNumber(hard));
+      else if (kind === "equation") ({ puzzle, key } = makeEquation(hard));
+      else if (kind === "builder") ({ puzzle, key } = makeBuilder({ common: builderWords.common.split(" "), rest: builderWords.rest.split(" ") }, hard));
+      else puzzle = makeLadder(ladderWords.common.split(" "), hard ? 5 : 3);
     }
     const id = must(await supabase.rpc("create_game", { what: kind, puzzle, key, ...from })) as string | null;
     if (!id) throw new BeeProblem(429, "That's a lot of games for one day. Come back tomorrow.");

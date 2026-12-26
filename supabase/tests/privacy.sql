@@ -329,6 +329,24 @@ select pg_temp.expect('three lives a day come from games, and four wins earn XP'
   select array_agg(r ->> 'life' || (r ->> 'xp') order by n) = array['true15','false15','false0'] from (
     select n, public.finish_ladder(public.create_game('ladder', '{"start":"cold","target":"cord"}'), '{cold,cord}') as r from generate_series(1, 3) n) x));
 select pg_temp.blocked('a word game past the reader''s chapter', format('select public.create_game(''guess'', ''{}'', ''[]'', %L, 1, ''en'')', current_setting('test.book')));
+select public.create_game('number', '{"max":100,"tries":3}', '{"number":42,"clues":["a clue","another"]}') as num \gset
+select pg_temp.expect('a number game says higher or lower', public.guess_number(:'num', 10) = '{"say":"higher"}');
+select pg_temp.blocked('the same number twice', format('select public.guess_number(%L, 10)', :'num'));
+select pg_temp.blocked('a number outside the range', format('select public.guess_number(%L, 101)', :'num'));
+select pg_temp.expect('the first clue comes after two misses', public.guess_number(:'num', 90) = '{"say":"lower","clue":"a clue"}');
+select pg_temp.expect('the last miss shows the number and wins nothing', public.guess_number(:'num', 41) @> '{"answer":42,"end":{"won":false,"xp":0,"life":false}}');
+select pg_temp.blocked('playing on after the end', format('select public.guess_number(%L, 42)', :'num'));
+select public.create_game('equation', '{"size":7,"tries":6}', '["12+5=17","5+12=17"]') as eq \gset
+select pg_temp.expect('marks count each number once', public.guess_equation(:'eq', '11+6=17') = '{"marks":"rnrnrrr"}' and public.guess_equation(:'eq', '21-4=17') = '{"marks":"mmnnrrr"}');
+select pg_temp.blocked('an equation of the wrong length', format('select public.guess_equation(%L, ''1+1=2'')', :'eq'));
+select pg_temp.expect('either order wins', public.guess_equation(:'eq', '5+12=17') @> '{"marks":"rrrrrrr","end":{"won":true}}');
+select public.create_game('builder', '{"letters":["a","r","t"],"need":2}', '["art","rat","tar"]') as bld \gset
+select pg_temp.expect('only listed words count, and once', public.build_word(:'bld', 'rta') = '{"say":"no"}' and public.build_word(:'bld', 'rat') = '{"say":"yes"}');
+select pg_temp.expect('a word can''t count twice', public.build_word(:'bld', 'rat') = '{"say":"again"}');
+select pg_temp.expect('enough words win, and show what else there was', public.build_word(:'bld', 'tar') @> '{"say":"yes","missed":["art"],"end":{"won":true}}');
+select public.create_game('builder', '{"letters":["a","r","t"],"need":2}', '["art","rat","tar"]') as bld \gset
+select pg_temp.expect('stopping early doesn''t win', public.build_word(:'bld') @> '{"say":"stop","end":{"won":false,"xp":0}}');
+select pg_temp.expect('the answers can''t be read', not exists (select 1 from public.games g where g.puzzle::text like '%42%' or g.puzzle::text like '%rat%'));
 select count(public.create_game('ladder', '{}')) from generate_series(1, 40) \g /dev/null
 select pg_temp.expect('forty games a day', public.create_game('ladder', '{}') is null);
 select set_config('request.jwt.claim.sub', :bala, false);
@@ -474,7 +492,7 @@ reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
   from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()']) f;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));
