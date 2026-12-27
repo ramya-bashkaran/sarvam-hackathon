@@ -435,7 +435,6 @@ select pg_temp.blocked('a honey log with a drop that doesn''t exist', format('se
 select pg_temp.blocked('a honey log that counts a drop twice', format('select public.finish_honey(%L, ''{0,0}'')', :'hny'));
 select pg_temp.blocked('finishing honey before the drops land', format('select public.finish_honey(%L, ''{0,2}'')', :'hny'));
 reset role; update public.games set created_at = now() - interval '1 minute' where id = :'hny'; set role authenticated;
-select pg_temp.expect('catching enough honey wins', public.finish_honey(:'hny', '{0,2}') @> '{"end":null}' is not true and public.finish_honey_check_placeholder is null) where false;
 select public.create_game('honey', '{"win":2,"lose":2,"fall":1000,"drops":[{"leaf":false,"x":50,"at":0},{"leaf":true,"x":20,"at":500},{"leaf":false,"x":70,"at":1000}]}') as hny \gset
 reset role; update public.games set created_at = now() - interval '1 minute' where id = :'hny'; set role authenticated;
 select pg_temp.expect('catching enough honey wins', public.finish_honey(:'hny', '{0,2}') @> '{"won":true}');
