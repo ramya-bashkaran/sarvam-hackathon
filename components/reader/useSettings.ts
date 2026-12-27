@@ -12,9 +12,11 @@ export interface Settings {
   jar: boolean;
   /** Shows the app inside a drawn phone, on wide screens. */
   phone: boolean;
+  /** The paper shifts a little with the mood of each scene. */
+  moods: boolean;
 }
 
-const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38, view: "pages", jar: false, phone: false };
+const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38, view: "pages", jar: false, phone: false, moods: true };
 const KEY = "readora-reader";
 const MODE_KEY = "readora-mode";
 const listeners = new Set<() => void>();
@@ -61,6 +63,7 @@ export function useSettings() {
     view: parsed.view === "scroll" ? "scroll" : "pages",
     jar: parsed.jar === true,
     phone: parsed.phone === true,
+    moods: parsed.moods !== false,
   };
   const change = useCallback((part: Partial<Settings>) => write(KEY, JSON.stringify({ ...JSON.parse(read(KEY) ?? "{}"), ...part })), []);
   const changeMode = useCallback((next: Mode) => {

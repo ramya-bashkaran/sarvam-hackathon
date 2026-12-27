@@ -467,15 +467,38 @@ dialog > * + * { margin-top: 1rem; }
 .page-count { flex: 1; text-align: center; color: var(--muted); font-weight: 600; font-size: 0.875rem; }
 .book-stage[data-single] { gap: 0.65rem; padding: 0.6rem 0.6rem 5.5rem; }
 .book-stage[data-single] .book-frame { --page-w: min(100cqw, 34rem); --page-h: max(20rem, 100dvh - 13.25rem); width: var(--page-w); }
+/* The notice above the book takes some height, so the page buttons stay clear of BookieBee */
+.reader:has(.analysis) .book-stage[data-single] .book-frame { --page-h: max(20rem, 100dvh - 18.25rem); }
 .book-stage[data-single] .book { translate: none; }
 .book-stage[data-single] .leaf { left: 0; }
 .book-stage[data-single] .face { padding: 1.35rem 1.2rem 2.4rem; border-radius: 14px; }
 .book-stage[data-single] .book-controls .button { min-height: 44px; padding: 0 0.7rem; font-size: 0.875rem; }
 @media (prefers-reduced-motion: reduce) { .leaf, .book { transition: none; } }
 
+/* Read to me: the paragraph being read, and a small player below the book */
+.book-text [data-spoken] { background: color-mix(in srgb, var(--mark) 60%, transparent); box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--mark) 60%, transparent); border-radius: 2px; }
+.reader[data-reading] .book-text [data-p] { cursor: pointer; }
+.reader[data-reading] .analysis { display: none; } /* Leaves room for the page buttons above the player */
+.read-aloud { position: fixed; z-index: 6; left: 50%; bottom: calc(0.75rem + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; width: min(34rem, calc(100vw - 1rem)); min-height: 60px; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 30px rgb(0 0 0 / 0.22); }
+.read-aloud .now { flex: 1; min-width: 0; }
+.read-aloud .now p { overflow-wrap: anywhere; }
+.read-aloud > .error { flex-basis: 100%; }
+.chapter-head .row { justify-content: flex-start; }
+.read-aloud progress { display: block; width: 100%; height: 5px; margin-top: 0.25rem; }
+.read-aloud .button { min-height: 44px; padding: 0 0.9rem; font-size: 0.9375rem; }
+.read-aloud select { min-height: 44px; width: auto; padding: 0 0.3rem; border: 0; background: none; font-weight: 600; }
+.round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.5rem; line-height: 1; }
+.round:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.round:disabled { opacity: 0.35; }
+.round.main { background: var(--accent); color: var(--on-accent); }
+.reader[data-reading] .pick-bar { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+@media (max-width: 80rem) { .reader[data-reading] .bee-spot { display: none; } }
+@media (max-width: 26rem) { .read-aloud .voice { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .read-aloud [data-speaking] { animation: speaking 0.9s ease-in-out infinite alternate; } }
+
 /* The lamp. Off, the room goes dark, the page stays lit, and only the page buttons are left around it */
 .lamp-scene { pointer-events: none; }
-.reader { transition: background 0.8s ease; }
+.reader, .reader-bar, .face { transition: background-color 1.6s ease; }
 .reader main { position: relative; z-index: 1; }
 .lamp-glow { position: fixed; inset: 0; z-index: 0; opacity: 0; background: radial-gradient(circle at 50% 45%, rgb(255 214 110 / 0.16), transparent 60%); transition: opacity 1s ease; }
 .reader[data-lamp="off"] { background: #101118; }

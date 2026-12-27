@@ -236,6 +236,45 @@ delete from storage.objects;
 select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('the audio survived', (select count(*) = 1 from storage.objects));
 
+-- Read aloud: started only for chapters the reader reached, paid for by length, and heard only by its reader.
+insert into public.narrations (book_id, chapter_position, version, clips) values (:'book_id', 0, '0123456789abcdef', 12) returning id as narration \gset
+select set_config('test.narration', :'narration', false);
+select pg_temp.blocked('reading aloud past the reader''s chapter', format('insert into public.narrations (book_id, chapter_position, version, clips) values (%L, 1, ''0123456789abcdef'', 2)', current_setting('test.book')));
+select pg_temp.blocked('sharing a narration', format('insert into public.narrations (user_id, book_id, chapter_position, version, clips) values (null, %L, 0, ''0123456789abcdee'', 2)', current_setting('test.book')));
+select pg_temp.blocked('choosing where narration audio lives', format('insert into public.narrations (folder, book_id, chapter_position, version, clips) values (gen_random_uuid(), %L, 0, ''0123456789abcdee'', 2)', current_setting('test.book')));
+select pg_temp.blocked('changing a narration', 'update public.narrations set clips = 900');
+select pg_temp.expect('three tries at a clip are paid for once', public.claim_narration(:'narration', 0, 2000) = 'ok' and public.claim_narration(:'narration', 0, 2000) = 'ok' and public.claim_narration(:'narration', 0, 2000) = 'ok' and public.claim_narration(:'narration', 0, 2000) = 'no');
+reset role; select pg_temp.expect('only the first try counts', (select used = 2000 from private.usage where name = 'narration' and user_id = :asha)); set role authenticated;
+select pg_temp.expect('clips that don''t fit are refused', public.claim_narration(:'narration', 12, 10) = 'no' and public.claim_narration(:'narration', 1, 0) = 'no' and public.claim_narration(:'narration', 1, 2501) = 'no' and public.claim_narration(:'narration', 1, null) is distinct from 'ok');
+select pg_temp.expect('the daily limit holds, and a short clip still fits', public.claim_narration(:'narration', 1, 2500) = 'ok' and public.claim_narration(:'narration', 2, 2500) = 'ok' and public.claim_narration(:'narration', 3, 2500) = 'limit' and public.claim_narration(:'narration', 4, 2000) = 'ok' and public.claim_narration(:'narration', 5, 1) = 'limit');
+select pg_temp.blocked('spending a limit directly', $$select private.spend('narration', 1)$$);
+insert into storage.objects (bucket_id, name) values ('narrations', :asha || '/' || :'narration' || '/0.mp3');
+select pg_temp.blocked('saving a file that isn''t a clip', format('insert into storage.objects (bucket_id, name) values (''narrations'', %L)', auth.uid() || '/other/0.mp3'));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader finds no narration or its audio', (select count(*) = 0 from public.narrations) and (select count(*) = 0 from storage.objects where bucket_id = 'narrations'));
+select pg_temp.expect('another reader can''t voice it', public.claim_narration(:'narration', 6, 10) = 'no');
+select pg_temp.blocked('saving a clip in someone else''s folder', format('insert into storage.objects (bucket_id, name) values (''narrations'', ''00000000-0000-0000-0000-00000000000a/%s/1.mp3'')', current_setting('test.narration')));
+select pg_temp.blocked('reading aloud a book they don''t have', format('insert into public.narrations (book_id, chapter_position, version, clips) values (%L, 0, ''0123456789abcdef'', 2)', current_setting('test.book')));
+reset role; update public.narrations set user_id = null where id = :'narration'; set role authenticated;
+select pg_temp.expect('a narration the team shares reaches everyone', (select count(*) = 1 from public.narrations) and (select count(*) = 1 from storage.objects where bucket_id = 'narrations'));
+select pg_temp.expect('nobody pays to voice a shared narration', public.claim_narration(:'narration', 6, 10) = 'no');
+delete from storage.objects where bucket_id = 'narrations';
+select pg_temp.expect('nor can they remove its audio', (select count(*) = 1 from storage.objects where bucket_id = 'narrations'));
+select set_config('request.jwt.claim.sub', :asha, false);
+
+-- Scene colours.
+insert into public.chapter_moods (book_id, chapter_position, paragraphs, scenes) values (:'book_id', 0, 3, '[{"from":0,"mood":"calm"}]');
+select pg_temp.blocked('moods past the reader''s chapter', format('insert into public.chapter_moods (book_id, chapter_position, paragraphs, scenes) values (%L, 1, 3, ''[]'')', current_setting('test.book')));
+select pg_temp.blocked('sharing moods with everyone', format('insert into public.chapter_moods (user_id, book_id, chapter_position, paragraphs, scenes) values (null, %L, 0, 3, ''[]'')', current_setting('test.book')));
+select pg_temp.expect('a decision can be claimed', public.claim_decision());
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader finds no moods', (select count(*) = 0 from public.chapter_moods));
+select pg_temp.blocked('moods for a book they don''t have', format('insert into public.chapter_moods (book_id, chapter_position, paragraphs, scenes) values (%L, 0, 3, ''[]'')', current_setting('test.book')));
+select set_config('request.jwt.claim.sub', :asha, false);
+reset role; update private.daily_limits set per_reader = 1 where name = 'decisions'; set role authenticated;
+select pg_temp.expect('decisions stop at the daily limit', not public.claim_decision());
+reset role; update private.daily_limits set per_reader = 40 where name = 'decisions'; set role authenticated;
+
 -- Avatars and favourite genres.
 update public.profiles set avatar = '{"eyes": "happy"}', favourite_genres = '{fantasy,poetry-drama}' where id = auth.uid();
 select pg_temp.expect('a reader saves their avatar and genres', (select avatar ->> 'eyes' = 'happy' and cardinality(favourite_genres) = 2 from public.profiles where id = auth.uid()));
@@ -491,8 +530,8 @@ select pg_temp.expect('closing a group removes its posts, and keeps the book', (
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));

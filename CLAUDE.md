@@ -45,7 +45,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
 | 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
-| 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each |
+| 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each. The paper shifts with the mood of each scene |
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
 | 1 | Quizzes | Five questions per chapter, three question types |
 | 1 | XP, lives, streaks | One set of rules in code, with tests |
@@ -57,7 +57,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 2 | More games | Guess the Number, Guess the Equation, Word Builder |
 | 3 | Voice BookieBee | Live conversation in Tamil and English |
 | 3 | Mental model cards | Drafted from the conversation, linked across books |
-| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil |
+| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
 | 3 | Recommendations | Next book from ready books and the reader's library |
@@ -126,7 +126,8 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
-| Podcast voices | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
+| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
+| Scene colours | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Short translations | `mayura:v1` |
 
@@ -139,6 +140,7 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - `mayura:v1` translates up to 1,000 characters per request.
 - Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
 - Text to speech takes up to 2,500 characters per request, with one voice each, and costs Rs 2 per 1,000 characters. Podcast turns are voiced one at a time, when someone hears them.
+- Prism takes 32,768 tokens a request and costs Rs 4 per million. The account shares 120 requests a minute between Prism and embeddings.
 - Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
 - Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute.
 - Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
@@ -152,6 +154,8 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `pages` | 40 pages | 120 pages |
 | `podcast` | 2 episodes | 6 episodes |
 | `speech` | 30 recordings | 300 recordings |
+| `narration` | 9,000 characters read aloud | 40,000 characters |
+| `decisions` | 40 requests to Prism | 1,000 requests |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
@@ -167,7 +171,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars, quizzes, games, recall, groups, insights |
+| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, games, recall, groups, insights |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |
