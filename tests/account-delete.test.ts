@@ -9,6 +9,9 @@ const h = vi.hoisted(() => ({
   signOutFails: false,
   cookies: [] as string[],
   removed: [] as string[],
+  noKey: false,
+  audioFails: false,
+  steps: [] as string[],
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -26,25 +29,33 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({
-    auth: {
+  createAdminClient: () => {
+    if (h.noKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set.");
+    return { auth: {
       admin: {
         deleteUser: async (id: string) => {
           h.deleted.push(id);
+          h.steps.push("account");
           return { error: h.deleteError };
         },
       },
-    },
-  }),
+    } };
+  },
+}));
+vi.mock("@/lib/supabase/audio", () => ({
+  removeAudio: async (_admin: unknown, id: string) => {
+    h.steps.push(`audio of ${id}`);
+    if (h.audioFails) throw new Error("storage is down");
+  },
 }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ getAll: () => h.cookies.map((name) => ({ name, value: "x" })), delete: (name: string) => h.removed.push(name) }),
+  cookies: async () => ({ getAll: () => h.cookies.map((name) => ({ name, value: "x" })), delete: (cookie: string | { name: string; path: string }) => h.removed.push(typeof cookie === "string" ? cookie : cookie.name + cookie.path) }),
 }));
 
 const { DELETE } = await import("@/app/api/account/delete/route");
 
 beforeEach(() => {
-  Object.assign(h, { reader: { id: "u1" }, deleted: [], deleteError: null, signOuts: 0, signOutFails: false, cookies: ["sb-abc-auth-token", "sb-abc-auth-token.0", "readora-next", "theme"], removed: [] });
+  Object.assign(h, { reader: { id: "u1" }, deleted: [], deleteError: null, signOuts: 0, signOutFails: false, cookies: ["sb-abc-auth-token", "sb-abc-auth-token.0", "readora-next", "theme"], removed: [], noKey: false, audioFails: false, steps: [] });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
@@ -63,7 +74,7 @@ describe("DELETE /api/account/delete", () => {
     expect(await response.json()).toEqual({ deleted: true });
     expect(h.deleted).toEqual(["u1"]);
     expect(h.signOuts).toBe(1);
-    expect(h.removed).toEqual(["sb-abc-auth-token", "sb-abc-auth-token.0", "readora-next"]);
+    expect(h.removed).toEqual(["sb-abc-auth-token", "sb-abc-auth-token.0", "readora-next", "readora-drive/library"]);
   });
 
   it("still clears the cookies when signing out fails after the account is gone", async () => {
@@ -81,5 +92,23 @@ describe("DELETE /api/account/delete", () => {
     expect(text).not.toContain("db.internal");
     expect(h.signOuts).toBe(0);
     expect(h.removed).toEqual([]);
+  });
+
+  it("removes the reader's audio before the account", async () => {
+    await DELETE();
+    expect(h.steps).toEqual(["audio of u1", "account"]);
+  });
+
+  it("keeps the account when the audio can't be removed, so the reader can try again", async () => {
+    h.audioFails = true;
+    expect((await DELETE()).status).toBe(500);
+    expect(h.deleted).toEqual([]);
+    expect(h.removed).toEqual([]);
+  });
+
+  it("removes nothing when the server has no key", async () => {
+    h.noKey = true;
+    expect((await DELETE()).status).toBe(500);
+    expect(h.steps).toEqual([]);
   });
 });

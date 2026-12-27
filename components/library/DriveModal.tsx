@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { DRIVE_COOKIE, DRIVE_PAGE, authProblem, nextCookie, noDriveCookie, type DriveNotice } from "@/lib/account";
 import { downloadDriveFile } from "@/lib/drive";
 import { createClient } from "@/lib/supabase/client";
 
 export interface DriveModalProps {
+  notice?: DriveNotice;
   onClose: () => void;
   onPick: (file: File) => void;
 }
@@ -18,7 +20,21 @@ export type DriveFile = {
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 
-export function DriveModal({ onClose, onPick }: DriveModalProps) {
+const NOTICES: Partial<Record<DriveNotice, string>> = {
+  taken: "That Google account already has its own library. Your books here are safe. Use a different Google account, or choose a file from your device.",
+  other: "That was a different Google account, so we kept you in this library. Choose the account you sign in with.",
+  cancelled: "You left Google before finishing. Your books are still here.",
+  expired: "That didn't finish. Try again.",
+};
+
+/** The Google email this reader signs in with. Null when they are a guest or use only an email and password. */
+async function googleOf() {
+  const { data, error } = await createClient().auth.getUserIdentities();
+  const google = data?.identities.find((identity) => identity.provider === "google");
+  return { error, email: google ? String(google.identity_data?.email ?? "") : null };
+}
+
+export function DriveModal({ notice, onClose, onPick }: DriveModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [googleToken, setGoogleToken] = useState<string | null>(null);
@@ -26,7 +42,9 @@ export function DriveModal({ onClose, onPick }: DriveModalProps) {
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [search, setSearch] = useState("");
   const [importingId, setImportingId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState((notice && NOTICES[notice]) ?? "");
+  const [google, setGoogle] = useState<string | null>();
+  const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -47,9 +65,12 @@ export function DriveModal({ onClose, onPick }: DriveModalProps) {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
 
-      if (!response.ok) {
-        throw new Error("Unable to list Google Drive files. You can reconnect or paste a file link below.");
+      if (response.status === 401 || response.status === 403) {
+        document.cookie = noDriveCookie;
+        setGoogleToken(null);
+        throw new Error("Google didn't let us see your Drive. Connect again, and tick the box that lets Readora see your files.");
       }
+      if (!response.ok) throw new Error("We couldn't list your Drive files. Refresh to try again.");
 
       const data = (await response.json()) as { files?: DriveFile[] };
       const supported = (data.files ?? []).filter(
@@ -71,46 +92,49 @@ export function DriveModal({ onClose, onPick }: DriveModalProps) {
 
   useEffect(() => {
     let active = true;
-    async function checkAuth() {
-      try {
-        const supabase = createClient();
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        const token = session?.provider_token ?? null;
-        if (active) {
-          setGoogleToken(token);
-          if (token) {
-            void fetchDriveFiles(token);
-          }
-        }
-      } catch (e) {
-        console.error("Auth check failed", e);
-      } finally {
-        if (active) setCheckingAuth(false);
+    async function check() {
+      const pass = document.cookie.split("; ").find((part) => part.startsWith(`${DRIVE_COOKIE}=`))?.slice(DRIVE_COOKIE.length + 1);
+      if (pass) {
+        const token = decodeURIComponent(pass);
+        setGoogleToken(token);
+        void fetchDriveFiles(token);
+      } else {
+        const found = await googleOf();
+        if (active && !found.error) setGoogle(found.email);
       }
+      if (active) setCheckingAuth(false);
     }
-    void checkAuth();
+    void check();
     return () => {
       active = false;
     };
   }, []);
 
+  /** Adds Google to the library that is open. Only a reader who already uses Google signs in with it again. */
   async function connectGoogle() {
     setError("");
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
+    setConnecting(true);
+    const { auth } = createClient();
+    const found = await googleOf();
+    const queryParams: Record<string, string> = found.email === null ? { prompt: "consent select_account" } : { prompt: "consent", login_hint: found.email };
+    const request = {
+      provider: "google" as const,
       options: {
         scopes: DRIVE_SCOPE,
-        redirectTo: `${window.location.origin}${window.location.pathname}?drive=1`,
-        queryParams: {
-          access_type: "offline",
-          prompt: "consent",
-        },
+        redirectTo: `${window.location.origin}/auth/confirm`,
+        skipBrowserRedirect: true,
+        queryParams,
       },
-    });
-    if (authError) setError(authError.message);
+    };
+    document.cookie = nextCookie(`${DRIVE_PAGE}1`);
+    const { data, error: failed } = found.error ? { data: null, error: found.error } : found.email === null ? await auth.linkIdentity(request) : await auth.signInWithOAuth(request);
+    if (failed || !data?.url) {
+      setError(failed?.code === "manual_linking_disabled" ? "Google Drive can't be connected right now. Choose a file from your device instead." : authProblem(failed ?? {}));
+      setConnecting(false);
+      return;
+    }
+    // Google refuses to open inside the phone view, so the whole window goes there.
+    (window.top ?? window).location.assign(data.url);
   }
 
   async function importSingleFile(fileItem: DriveFile) {
@@ -242,8 +266,9 @@ export function DriveModal({ onClose, onPick }: DriveModalProps) {
             <p className="small">
               Allow Readora read-only access to browse and select your Google Drive books directly.
             </p>
-            <button type="button" className="button" onClick={() => void connectGoogle()}>
-              Continue with Google
+            {google === null && <p className="small">This also adds Google to your library, so you can open it with that account. Your books stay here.</p>}
+            <button type="button" className="button" disabled={connecting} onClick={() => void connectGoogle()}>
+              {connecting ? "Opening Google…" : "Continue with Google"}
             </button>
           </div>
 

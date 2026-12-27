@@ -1,5 +1,6 @@
 "use client";
 import { useRef, type ReactNode } from "react";
+import { noDriveCookie } from "@/lib/account";
 import { createClient } from "@/lib/supabase/client";
 
 /** Guests are warned first, because leaving closes their library for good. */
@@ -7,6 +8,7 @@ export function SignOut({ isGuest, className = "button quiet", children }: { isG
   const dialog = useRef<HTMLDialogElement>(null);
 
   async function signOut() {
+    document.cookie = noDriveCookie;
     await createClient().auth.signOut({ scope: "local" });
     // A full page load clears everything this reader had open.
     window.location.replace("/");
