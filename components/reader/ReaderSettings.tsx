@@ -15,6 +15,8 @@ interface Props {
   changeTheme: (theme: ThemeKey | null) => void;
   /** The mood of the open page, if it has one. */
   mood: Mood | null;
+  /** Opens the page in another language. Missing when the book's language isn't one we know. */
+  onSide?: () => void;
   onClose: () => void;
 }
 
@@ -22,7 +24,7 @@ const MODES: { key: Mode; label: string }[] = [{ key: "auto", label: "Automatic"
 
 const FEELS: Record<Mood, string> = { calm: "calm", joyful: "joyful", tense: "tense", sad: "sad", wonder: "full of wonder", dark: "dark" };
 
-export function ReaderSettings({ settings, change, changeView, mode, changeMode, genre, override, changeTheme, mood, onClose }: Props) {
+export function ReaderSettings({ settings, change, changeView, mode, changeMode, genre, override, changeTheme, mood, onSide, onClose }: Props) {
   return (
     <Panel title="Display" onClose={onClose}>
       <div className="stack">
@@ -30,6 +32,7 @@ export function ReaderSettings({ settings, change, changeView, mode, changeMode,
           <button aria-pressed={settings.view === "pages"} onClick={() => changeView("pages")}>Turn pages</button>
           <button aria-pressed={settings.view === "scroll"} onClick={() => changeView("scroll")}>Scroll</button>
         </div>
+        {onSide && <button className="button quiet" onClick={onSide}>Read side by side</button>}
         <div className="tabs" role="group" aria-label="Light or dark">
           {MODES.map(({ key, label }) => <button key={key} aria-pressed={mode === key} onClick={() => changeMode(key)}>{label}</button>)}
         </div>

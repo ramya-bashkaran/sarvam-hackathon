@@ -1,7 +1,8 @@
 import { detectLanguage, splitLongParagraph } from "@/lib/books/text";
 import { BeeProblem, checkReading, prepareChat } from "@/lib/bee/prepare";
 import { beeRequest, readSources, usedSources, type BeeRequest, type Source } from "@/lib/bee/types";
-import { chatStream, sarvamIsReady, SarvamError, translate } from "@/lib/sarvam/client";
+import { chatStream, sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
+import { translate } from "@/lib/sarvam/translate";
 import { streamEvents } from "@/lib/bee/stream";
 import { getReader } from "@/lib/supabase/server";
 

@@ -1080,6 +1080,13 @@ a.model-card:hover { border-color: var(--accent); }
 .quiz-review li { padding: 0.6rem 0.9rem; border-left: 4px solid light-dark(#a51d2d, #ff9a9a); }
 .quiz-review li[data-correct="true"] { border-color: light-dark(#1c7a46, #7fdca4); }
 .quiz-review .link { padding: 0; }
+.side-lines { display: grid; gap: 1rem; font-size: 1.0625rem; line-height: 1.65; }
+.side-lines > div { display: grid; gap: 0.35rem; }
+.side-original { padding-left: 0.75rem; border-left: 3px solid var(--line); font-size: 0.9375rem; color: var(--muted); }
+/* Beside the page on wide screens, the book itself is the other side. */
+@media (min-width: 64rem) { .side-original, .side-turn { display: none; } }
+.roomy-only { display: none; }
+@media (min-width: 40rem) { .roomy-only { display: inline-flex; } }
 .explained { display: grid; gap: 0.9rem; padding: 0; list-style: none; }
 .explained li { padding: 0.6rem 0.9rem; border-left: 4px solid var(--line); }
 .explained li[data-mark="partly"] { border-color: light-dark(#b87a00, #f0c050); }
