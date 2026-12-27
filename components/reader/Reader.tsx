@@ -21,6 +21,7 @@ import { BeeLamp } from "./BeeLamp";
 import { Book, type BookHandle } from "./Book";
 import { Contents } from "./Contents";
 import { Passage } from "./Passage";
+import { ExplainBack } from "./ExplainBack";
 import { ReadAloud, type Spot } from "./ReadAloud";
 import { ReaderSettings } from "./ReaderSettings";
 import { useMood } from "./useMood";
@@ -44,7 +45,7 @@ interface Props {
   language: "en" | "ta";
 }
 
-type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | "quiz" | null;
+type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | "quiz" | "explain" | null;
 
 export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, groups, readerId, language }: Props) {
   const router = useRouter();
@@ -224,9 +225,10 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         <Bee outfit={theme} size={72} />
         <div>
           <h2 id="talk-invite">Finished this chapter?</h2>
-          <p>Talk it through with BookieBee, out loud or by typing. Or see what stayed with you.</p>
+          <p>Talk it through with BookieBee, out loud or by typing. Or explain it in your own words and see what stayed with you.</p>
         </div>
         <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
+        <button className="button quiet" onClick={() => setPanel("explain")}>Explain it back</button>
         <button className="button quiet" onClick={() => setPanel("quiz")}>Take the quiz</button>
         {groups.map((g) => <Link key={g.id} className="button quiet" href={g.same ? `/community/${g.id}/${position}` : `/community/${g.id}`}>Discuss in {g.name}</Link>)}
       </section>}
@@ -280,6 +282,13 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
 
       {panel === "quiz" && (
         <Quiz
+          bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme}
+          onGo={(p) => void goTo(position, p, { keepPanel: true })} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
+        />
+      )}
+
+      {panel === "explain" && (
+        <ExplainBack
           bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme}
           onGo={(p) => void goTo(position, p, { keepPanel: true })} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
         />

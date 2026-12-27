@@ -29,7 +29,7 @@ These points come from search results for the official FAQ. Confirm them on Disc
 4. **Read,** and ask BookieBee about any passage.
 5. **Talk.** After the chapter, BookieBee opens with that question and follows up once or twice.
 6. **Keep** a mental model card, once the reader has edited and approved it.
-7. **Practise** with quizzes and flashcards. Lives lost there are won back in games.
+7. **Practise** by explaining the chapter back, with quizzes and with flashcards. Lives lost there are won back in games.
 8. **Share** progress and cards with a reading group.
 9. **Return.** Later, BookieBee describes a real situation and asks which card applies.
 
@@ -48,6 +48,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each. The paper shifts with the mood of each scene |
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
 | 1 | Quizzes | Five questions per chapter, three question types |
+| 1 | Explain it back | The reader puts the chapter in their own words and sees which ideas came across. No lives |
 | 1 | XP, lives, streaks | One set of rules in code, with tests |
 | 1 | Games | Memory Match, Guess the Word, Word Ladder |
 | 2 | Community | Follow readers, public and private groups, invite links, report button |
@@ -127,7 +128,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
 | Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
-| Scene colours | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
+| Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Short translations | `mayura:v1` |
 
@@ -171,7 +172,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, games, recall, groups, insights |
+| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, explaining back, games, recall, groups, insights |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |
