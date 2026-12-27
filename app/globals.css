@@ -146,6 +146,7 @@ dialog > * + * { margin-top: 1rem; }
 .notices a { display: flex; align-items: center; gap: 0.7rem; min-height: 48px; padding: 0.5rem 0.6rem; border-radius: 12px; color: var(--ink); line-height: 1.35; text-decoration: none; }
 .notices a:hover { background: var(--mark); }
 .bell-panel { position: fixed; z-index: 60; top: 4.25rem; right: 0.75rem; width: min(20rem, calc(100vw - 1.5rem)); }
+.desk-bell { display: none; }
 
 .drawer-backdrop { position: fixed; inset: 0; z-index: 90; border: 0; background: rgb(0 0 0 / 0.5); cursor: default; }
 .drawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 100; width: min(18rem, 82%); display: flex; flex-direction: column; gap: 0.25rem; padding: 1rem 0.75rem calc(1rem + env(safe-area-inset-bottom)); background: var(--surface); border-right: 1px solid var(--line); box-shadow: 12px 0 36px rgb(0 0 0 / 0.25); overflow-y: auto; }
@@ -189,11 +190,9 @@ dialog > * + * { margin-top: 1rem; }
   .nav li > :is(a, button) { display: flex; align-items: center; gap: 0.85rem; width: 100%; min-height: 46px; padding: 0.5rem 1rem; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 1rem; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; }
   .nav li > :is(a, button):hover, .nav li > a[aria-current] { background: var(--mark); color: var(--ink); }
   .nav li svg { flex: none; }
-  .nav .bell { position: relative; display: grid; }
-  .nav .bell .notices-dot { top: -2px; right: -1px; }
+  .desk-bell { display: grid; position: fixed; z-index: 40; top: 1rem; right: 1.25rem; }
   .nav :is(.nav-label, .brand) { opacity: 0; transition: opacity 0.2s ease; }
   .nav:is(:hover, :focus-within, [data-expanded]) :is(.nav-label, .brand) { opacity: 1; }
-  .bell-panel { top: auto; bottom: 1rem; left: 15.75rem; right: auto; }
   .columns { grid-template-columns: 1fr 1fr; }
 }
 
@@ -1309,4 +1308,53 @@ p.spread { max-width: none; }
   15% { opacity: 0.35; }
   80% { opacity: 0.3; }
   100% { transform: translateY(-110vh) rotate(300deg) scale(1.2); opacity: 0; }
+}
+
+/* Settings page */
+.settings { display: grid; gap: 1.5rem; }
+.settings-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.eyebrow { color: var(--accent); font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.settings-grid { display: grid; gap: 1.25rem; align-items: start; }
+.settings-nav { display: none; }
+.settings-card { display: grid; gap: 1.25rem; }
+.settings-card-head { display: flex; align-items: center; gap: 0.85rem; }
+.settings-card-head h2 { font-size: 1.2rem; }
+.settings-card-head p { color: var(--muted); font-size: 0.9375rem; }
+.settings-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--mark); color: var(--accent); }
+.settings-card h3 { margin: 0; font-size: 1rem; }
+.theme-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 0.75rem; }
+.option { position: relative; display: grid; justify-items: center; gap: 0.2rem; padding: 1rem 0.5rem; border: 1.5px solid var(--line); border-radius: 16px; background: transparent; text-align: center; }
+.option:hover, .option[aria-pressed="true"] { border-color: var(--accent); }
+.option[aria-pressed="true"] { background: var(--mark); }
+.option small { color: var(--muted); font-size: 0.8125rem; }
+.option .tick { position: absolute; top: 0.5rem; right: 0.5rem; color: var(--accent); }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.settings-row.wide-only { display: none; }
+.switch { position: relative; flex: none; width: 3.25rem; height: 2rem; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 40%, var(--surface)); transition: background 0.2s ease; }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: translate 0.2s ease; }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { translate: 20px 0; }
+@media (min-width: 60rem) {
+  .settings-head { padding-right: 3.5rem; }
+  .settings-grid { grid-template-columns: 13rem minmax(0, 1fr); gap: 1.75rem; }
+  .settings-nav { position: sticky; top: 2rem; display: grid; gap: 0.25rem; }
+  .settings-nav button { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 46px; padding: 0.5rem 0.85rem; border: 0; border-radius: 12px; background: none; color: var(--ink); font-weight: 600; text-align: left; }
+  .settings-nav button:is(:hover, [aria-current]) { background: var(--mark); color: var(--accent); }
+  .settings-panel:not([data-active]) { display: none; }
+  .settings-row.wide-only { display: flex; }
+}
+
+/* Dropdowns: the open list gets the app's look wherever the browser can style it (Chromium). Elsewhere the normal select stays. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-right: 0.75rem; background-image: none; }
+  select::picker-icon { color: var(--muted); }
+  ::picker(select) {
+    position-area: block-end span-inline-end; position-try-fallbacks: none; margin-top: 0.3rem; padding: 0.35rem; border: 1.5px solid var(--line); border-radius: 14px;
+    background: var(--surface); color: var(--ink); box-shadow: 0 12px 36px rgb(0 0 0 / 0.22);
+  }
+  select option { display: flex; align-items: center; gap: 0.6rem; min-height: 40px; padding: 0.4rem 0.7rem; border-radius: 10px; font-weight: 500; cursor: pointer; }
+  select option:hover, select option:focus-visible { background: var(--mark); }
+  select option:checked { color: var(--accent); font-weight: 700; }
+  select option::checkmark { color: var(--accent); }
 }

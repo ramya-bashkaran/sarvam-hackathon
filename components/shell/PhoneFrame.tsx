@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { useSettings } from "@/components/reader/useSettings";
 
 const WIDE = "(min-width: 60rem)";
@@ -16,7 +16,6 @@ const OUTSIDE = /^\/($|join\/|auth\/)/;
 export function PhoneFrame({ children }: { children: ReactNode }) {
   const { settings, change } = useSettings();
   const path = usePathname();
-  const frame = useRef<HTMLIFrameElement>(null);
   const wide = useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
   const inside = useSyncExternalStore(() => () => {}, () => window.top !== window, () => false);
   const outside = OUTSIDE.test(path);
@@ -38,16 +37,9 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
 
   if (!settings.phone || !wide || inside || outside) return children;
 
-  function leave() {
-    const at = frame.current?.contentWindow?.location;
-    change({ phone: false });
-    if (at) window.location.assign(at.pathname + at.search);
-  }
-
   return (
     <div className="phone-stage">
-      <button type="button" className="button" onClick={leave}>Leave phone view</button>
-      <div className="phone" ref={fit}><iframe ref={frame} title="Readora on a phone" src={path} allow="microphone; camera; autoplay" /></div>
+      <div className="phone" ref={fit}><iframe title="Readora on a phone" src={path} allow="microphone; camera; autoplay" /></div>
     </div>
   );
 }

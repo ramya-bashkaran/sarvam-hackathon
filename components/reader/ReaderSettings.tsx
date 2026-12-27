@@ -48,7 +48,6 @@ export function ReaderSettings({ settings, change, changeView, mode, changeMode,
         </label>
         <label className="check"><input type="checkbox" checked={settings.moods} onChange={(e) => change({ moods: e.target.checked })} /> Let the colours follow the story</label>
         <p className="muted small">{genre === "study" ? "Study books keep the same colours." : mood ? `This page feels ${FEELS[mood]}.` : "The paper shifts a little as scenes turn calm, tense or joyful."}</p>
-        <label className="check wide-only"><input type="checkbox" checked={settings.phone} onChange={(e) => change({ phone: e.target.checked })} /> Show Readora in a phone</label>
       </div>
     </Panel>
   );
