@@ -9,6 +9,9 @@ export const VOICES = {
   ta: { bee: "meenakshi_ta_narration", friend: "gokul_ta_narration" },
 } as const;
 
+/** Who reads the book aloud. After a change, chapters are voiced again in the new voice. */
+export const STORYTELLERS = { en: "chandrika_en_stories", ta: "vijay_ta_narration" } as const;
+
 /** Turns up to 2,500 characters into an MP3. */
 export async function speak(text: string, language: "en" | "ta", speaker: string): Promise<Uint8Array<ArrayBuffer>> {
   const response = await call("/text-to-speech", {

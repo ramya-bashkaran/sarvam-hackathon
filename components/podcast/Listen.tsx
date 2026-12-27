@@ -75,10 +75,10 @@ export function Listen({ bookId, chapter, chapterTitle, language: preferred, out
   );
 }
 
-const SPEEDS = [0.8, 1, 1.25, 1.5];
+export const SPEEDS = [0.8, 1, 1.25, 1.5];
 
 function Player({ podcast: { id, language, lines }, outfit, onClose }: { podcast: Podcast; outfit: ThemeKey; onClose: () => void }) {
-  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(id, lines.length);
+  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(`/api/podcast/${id}`, lines.length);
   const list = useRef<HTMLOListElement>(null);
   const active = state !== "idle";
   const speaking = lines[turn].host;
