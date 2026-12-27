@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const GAMES = ["match", "guess", "ladder", "number", "equation", "builder"] as const;
+export const GAMES = ["match", "guess", "ladder", "number", "equation", "builder", "honey", "reflex"] as const;
 export type GameKind = (typeof GAMES)[number];
 
 export const ABOUT: Record<GameKind, { name: string; how: string; words: boolean }> = {
@@ -10,6 +10,8 @@ export const ABOUT: Record<GameKind, { name: string; how: string; words: boolean
   number: { name: "Guess the Number", how: "Find the hidden number. Each try tells you to go higher or lower, and clues arrive on the way.", words: false },
   equation: { name: "Guess the Equation", how: "Work out the hidden equation in six tries. Each try shows which numbers and signs belong.", words: false },
   builder: { name: "Word Builder", how: "Make as many English words as you can from one set of letters. Each word needs three letters or more.", words: false },
+  honey: { name: "Catch the Honey", how: "Move the bee basket to catch 10 drops of honey. Missing 5 drops, or catching leaves, ends the game.", words: false },
+  reflex: { name: "Bee Reflex", how: "Tap each bee as it pops up in the flowers. Catch 8 bees, and don't touch the bugs.", words: false },
 };
 
 /** A word from a chapter, with help to learn it. */
@@ -26,7 +28,20 @@ export interface LadderPuzzle { start: string; target: string; best: number }
 export interface NumberPuzzle { max: number; tries: number }
 export interface EquationPuzzle { size: number; tries: number }
 export interface BuilderPuzzle { letters: string[]; need: number }
-export interface Puzzles { match: MatchPuzzle; guess: GuessPuzzle; ladder: LadderPuzzle; number: NumberPuzzle; equation: EquationPuzzle; builder: BuilderPuzzle }
+/** Drops fall from `x` per cent across, `at` ms after the start, and take `fall` ms to land. */
+export interface HoneyPuzzle { drops: { leaf: boolean; x: number; at: number }[]; win: number; lose: number; fall: number }
+/** Round `n` shows a bee or a bug in flower `cell` from `n * step` ms. */
+export interface ReflexPuzzle { rounds: { cell: number; bee: boolean }[]; win: number; step: number }
+export interface Puzzles {
+  match: MatchPuzzle;
+  guess: GuessPuzzle;
+  ladder: LadderPuzzle;
+  number: NumberPuzzle;
+  equation: EquationPuzzle;
+  builder: BuilderPuzzle;
+  honey: HoneyPuzzle;
+  reflex: ReflexPuzzle;
+}
 
 export type Game = { [K in GameKind]: { id: string; kind: K; puzzle: Puzzles[K]; language: string | null } }[GameKind];
 

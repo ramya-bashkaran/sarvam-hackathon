@@ -1,0 +1,54 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.livesPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.livesText {
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  max-width: none;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 24rem) {
+  .livesPill {
+    gap: 0.3rem;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .livesPill svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+@media (min-width: 60rem) and (max-width: 78rem) {
+  .header {
+    padding-right: 3.5rem;
+  }
+}

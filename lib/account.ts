@@ -16,7 +16,7 @@ export const noDriveCookie = `${DRIVE_COOKIE}=; path=${DRIVE_COOKIE_PATH}; max-a
 
 /** Only our own pages, because anyone could set this cookie's value in a link or on a shared computer. */
 export function safeNext(value: string | undefined): string {
-  return value && /^\/(profile|library\?drive=1|join\/[0-9a-f]{20})$/.test(value) ? value : "/home";
+  return value && /^\/(profile|settings\?reset=1|library\?drive=1|join\/[0-9a-f]{20})$/.test(value) ? value : "/home";
 }
 
 /** What to call a new reader. From Google we keep only the first name, because groups can see it. */

@@ -1,0 +1,215 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.intro {
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.intro strong {
+  color: var(--accent);
+}
+
+.magicOrb {
+  display: grid;
+  place-items: center;
+  margin: 0.25rem 0;
+}
+
+.orbIcon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: light-dark(#dff1ff, #1c3247);
+  color: light-dark(#256a9e, #8ec7f5);
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.triedList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.triedItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-weight: 800;
+  font-size: 0.9375rem;
+}
+
+.badgeHigher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: light-dark(#1f7336, #7ee098);
+  background: light-dark(#e1f5e6, #163821);
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.badgeLower {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: light-dark(#b8392a, #fca297);
+  background: light-dark(#ffe8e5, #3d1b17);
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.badgeYes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: light-dark(#124721, #d6fce0);
+  background: light-dark(#def5e4, #183a22);
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+.clueBox {
+  background: light-dark(#fff8e6, #3b3014);
+  border: 1.5px solid light-dark(#fae3a2, #634f1e);
+  color: light-dark(#855500, #fce18d);
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  align-items: center;
+}
+
+.inputField {
+  width: 100%;
+  max-width: 18rem;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 14px;
+  outline: none;
+  font-weight: 900;
+  font-size: 1.5rem;
+  text-align: center;
+  letter-spacing: 0.1em;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.inputField:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+  width: 100%;
+  max-width: 250px;
+  margin: 0 auto;
+}
+
+.keyBtn {
+  padding: 0.75rem 0.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.keyBtn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+}
+
+.keyBtn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.submitBtn {
+  width: 100%;
+  max-width: 18rem;
+  padding: 0.75rem 1.4rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.submitBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.submitBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.submitBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.statusText {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-weight: 700;
+  margin: 0;
+  text-align: center;
+}
+
+.shaking {
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-6px);
+  }
+  40%, 80% {
+    transform: translateX(6px);
+  }
+}

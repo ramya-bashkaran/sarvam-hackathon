@@ -27,7 +27,7 @@ export function MagicSky() {
         <span key={i} style={{ "--x": x, "--y": y, "--s": s, "--d": d } as React.CSSProperties}>{i % 2 ? "✧" : "✦"}</span>
       ))}
       {RISERS.map(({ x, s, t, d }, i) => (
-        <i key={i} style={{ "--x": x, "--s": s, "--t": t, "--d": d } as React.CSSProperties}>{i % 2 ? "✨" : "✦"}</i>
+        <i key={i} style={{ "--x": x, "--s": s, "--t": t, "--d": d } as React.CSSProperties}>{i % 2 ? "✧" : "✦"}</i>
       ))}
     </div>
   );

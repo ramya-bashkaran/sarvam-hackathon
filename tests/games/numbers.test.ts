@@ -30,8 +30,11 @@ describe("Guess the Equation", () => {
     expect(equationProblem("9×12=108", 8)).toBe("");
     expect(equationProblem("12+5=1", 7)).toMatch(/all 7/);
     expect(equationProblem("12+5=18", 7)).toMatch(/isn't 18/);
-    expect(equationProblem("1+2+3=6", 7)).toMatch(/one sign/);
-    expect(equationProblem("12=5+17", 7)).toMatch(/one equals/);
+    expect(equationProblem("1+2+3=6", 7)).toBe("");
+    expect(equationProblem("6×2-4=8", 7)).toBe("");
+    expect(equationProblem("2+3×4=14", 8)).toBe("");
+    expect(equationProblem("6×2-4=9", 7)).toMatch(/isn't 9/);
+    expect(equationProblem("12=5+17", 7)).toMatch(/Write it like/);
     expect(equationProblem("02+5=07", 7)).toMatch(/start with 0/);
   });
   it("only makes true equations that fill the row, both ways round", () => {
