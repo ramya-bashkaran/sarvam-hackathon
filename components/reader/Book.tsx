@@ -11,6 +11,8 @@ export interface BookHandle {
   show: (paragraph: number, offset: number) => void;
   /** Whether this place is on an open page. */
   shows: (paragraph: number, offset: number) => boolean;
+  /** Turns one page on or back, as the buttons do. */
+  turn: (by: -1 | 1) => void;
 }
 
 interface Props {
@@ -31,6 +33,8 @@ interface Props {
   rootRef: RefObject<HTMLDivElement | null>;
   handle: RefObject<BookHandle | null>;
   onPlace: (paragraph: number) => void;
+  /** Which paragraphs are on the open pages, told each time they change. */
+  onOpen: (paragraphs: number[]) => void;
   /** Turning past the first or last page carries on into the next chapter along, when there is one. */
   onEdge: (direction: -1 | 1) => void;
   hasPrevious: boolean;
@@ -49,7 +53,7 @@ const NEAR = 2;
 const TWO_PAGES = 700;
 
 /** A 3D book: a title page, the chapter's text, and a closing page. Each leaf has two sides and turns around the spine. */
-export function Book({ paragraphs, styles, marks, lang, startAt, linked, spoken, layoutKey, title, end, rootRef, handle, onPlace, onEdge, hasPrevious, hasNext, chapterLabel }: Props) {
+export function Book({ paragraphs, styles, marks, lang, startAt, linked, spoken, layoutKey, title, end, rootRef, handle, onPlace, onOpen, onEdge, hasPrevious, hasNext, chapterLabel }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const sizer = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -126,12 +130,18 @@ export function Book({ paragraphs, styles, marks, lang, startAt, linked, spoken,
       // The title page is alone. After it, two pages lie open.
       return leaf === current || (!single && turned > 0 && leaf === current + 1);
     },
-  }), [onPlace, pages, current, single, turned]);
+    turn: (by) => turnTo(turned + by),
+  }), [onPlace, pages, current, single, turned, turnTo]);
+
+  useEffect(() => {
+    const visible = !single && turned > 0 ? [leaves[current], leaves[current + 1]] : [leaves[current]];
+    onOpen([...new Set(visible.flatMap((leaf) => (leaf?.kind === "text" ? leaf.page.map((f) => f.paragraph) : [])))]);
+  }, [leaves, current, single, turned, onOpen]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if ((event.target as HTMLElement).closest("input, textarea, select, dialog, .panel, .pick-bar")) return;
+      if ((event.target as HTMLElement).closest("input, textarea, select, dialog, .panel:not(.side), .pick-bar")) return;
       if (event.key === "ArrowRight" || event.key === "PageDown") turnTo(turned + 1);
       else if (event.key === "ArrowLeft" || event.key === "PageUp") turnTo(turned - 1);
       else return;

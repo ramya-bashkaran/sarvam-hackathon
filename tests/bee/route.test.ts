@@ -36,8 +36,8 @@ vi.mock("@/lib/sarvam/client", async (original) => ({
     yield* h.reply;
     return false;
   },
-  translate: async (text: string, target: string) => `${target}:${text.length}`,
 }));
+vi.mock("@/lib/sarvam/translate", () => ({ translate: async (text: string, target: string) => `${target}:${text.length}` }));
 
 const { POST } = await import("@/app/api/bee/route");
 const { SarvamError } = await import("@/lib/sarvam/client");

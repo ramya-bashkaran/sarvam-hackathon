@@ -49,6 +49,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
 | 1 | Quizzes | Five questions per chapter, three question types |
 | 1 | Explain it back | The reader puts the chapter in their own words and sees which ideas came across. No lives |
+| 1 | Side by side | The open page in Tamil or English, or Tamil in English letters. Made only when asked |
 | 1 | XP, lives, streaks | One set of rules in code, with tests |
 | 1 | Games | Memory Match, Guess the Word, Word Ladder |
 | 2 | Community | Follow readers, public and private groups, invite links, report button |
@@ -130,7 +131,8 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
 | Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
-| Short translations | `mayura:v1` |
+| Short translations, "Side by side" | `mayura:v1`. Change the translator in `lib/sarvam/translate.ts` |
+| Tamil in English letters | Transliterate, called from `lib/sarvam/translate.ts` |
 
 Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 
@@ -138,7 +140,7 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - Always set `max_tokens`. The starter plan allows up to 4,096.
 - `sarvam-105b` thinks by default, and that uses up `max_tokens`. Send `reasoning_effort: "none"` for quick or JSON answers.
 - The whole account shares 60 chat requests a minute on the starter plan.
-- `mayura:v1` translates up to 1,000 characters per request.
+- `mayura:v1` translates up to 1,000 characters per request, and `sarvam-translate:v1` up to 2,000. Translating and transliterating cost Rs 2 per 1,000 characters, and the account shares 60 requests a minute.
 - Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
 - Text to speech takes up to 2,500 characters per request, with one voice each, and costs Rs 2 per 1,000 characters. Podcast turns are voiced one at a time, when someone hears them.
 - Prism takes 32,768 tokens a request and costs Rs 4 per million. The account shares 120 requests a minute between Prism and embeddings.
@@ -157,6 +159,7 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `speech` | 30 recordings | 300 recordings |
 | `narration` | 9,000 characters read aloud | 40,000 characters |
 | `decisions` | 40 requests to Prism | 1,000 requests |
+| `side_by_side` | 5,000 characters | 20,000 characters |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
@@ -172,7 +175,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, explaining back, games, recall, groups, insights |
+| `npm test` | File and page reading, ready books, themes, reader logic, side by side, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, explaining back, games, recall, groups, insights |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |

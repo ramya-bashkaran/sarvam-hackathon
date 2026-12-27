@@ -149,13 +149,3 @@ export async function* chatStream(request: ChatRequest, timeoutMs = 50_000): Asy
   }
   return cut;
 }
-
-/** Mayura takes up to 1,000 characters at a time. */
-export async function translate(text: string, target: "en-IN" | "ta-IN", signal?: AbortSignal): Promise<string> {
-  const response = await post("/translate", {
-    input: text, source_language_code: "auto", target_language_code: target, model: "mayura:v1", mode: "formal",
-  }, 20_000, signal);
-  const data = await response.json().catch(() => null);
-  if (typeof data?.translated_text !== "string" || !data.translated_text.trim()) throw new SarvamError("invalid");
-  return data.translated_text;
-}

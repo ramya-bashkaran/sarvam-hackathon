@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { chatJson, chatStream, translate } from "@/lib/sarvam/client";
+import { chatJson, chatStream } from "@/lib/sarvam/client";
+import { inEnglishLetters, translate, translateAll } from "@/lib/sarvam/translate";
 
 const fetchMock = vi.fn();
 const chat = { model: "sarvam-105b-conversations" as const, messages: [{ role: "user" as const, content: "hi" }], maxTokens: 50 };
@@ -60,6 +61,24 @@ describe("problems", () => {
     vi.stubEnv("SARVAM_API_KEY", "");
     await expect(translate("hi", "ta-IN")).rejects.toMatchObject({ code: "setup" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("translating a paragraph", () => {
+  const sent = () => fetchMock.mock.calls.map(([url, init]) => [String(url).replace("https://api.sarvam.ai", ""), JSON.parse(init.body)]);
+  it("splits long ones into pieces the translator takes, and joins them again", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ translated_text: " வணக்கம் " }));
+    expect(await translateAll("Hello there. ".repeat(140).trim(), "ta-IN")).toBe("வணக்கம் வணக்கம் வணக்கம்");
+    expect(sent().every(([path, body]) => path === "/translate" && body.input.length <= 1000 && body.target_language_code === "ta-IN")).toBe(true);
+  });
+  it("writes Tamil in English letters", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ transliterated_text: "mazhai" }));
+    expect(await inEnglishLetters("மழை")).toBe("mazhai");
+    expect(sent()).toEqual([["/transliterate", { input: "மழை", source_language_code: "ta-IN", target_language_code: "en-IN" }]]);
+  });
+  it("doesn't pass on an empty answer", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ transliterated_text: " " }));
+    await expect(inEnglishLetters("மழை")).rejects.toMatchObject({ code: "invalid" });
   });
 });
 
