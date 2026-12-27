@@ -117,7 +117,7 @@ Voice needs one more step, in [`docs/voice-agent.md`](docs/voice-agent.md). Ever
 
 ## What's next
 
-- Sign-in with Google and Apple
+- Sign-in with Apple
 - Reminders to read, and to go back to a card
 - Podcasts you can download
 - Seasonal reading events

@@ -41,7 +41,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 
 | Phase | Feature | First version |
 |---|---|---|
-| 1 | Accounts and library | Guest and email link, four formats, shelves, search |
+| 1 | Accounts and library | Email and password, Google, or guest. Four formats, shelves, search |
 | 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
 | 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |

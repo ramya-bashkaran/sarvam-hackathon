@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Welcome } from "@/components/account/Welcome";
+import { AuthScreen } from "@/components/account/AuthScreen";
 import { Bee } from "@/components/bee/Bee";
 import { JoinGroup } from "@/components/groups/JoinGroup";
 import { niceDate, type Group } from "@/lib/groups/types";
+import { googleIsOn } from "@/lib/supabase/google";
 import { getReader } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "You're invited", robots: { index: false } };
@@ -14,14 +15,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   const { supabase, reader } = await getReader();
   const valid = /^[0-9a-f]{20}$/.test(code);
   if (!reader && valid) {
-    return (
-      <main className="welcome">
-        <Bee outfit="children" size={150} />
-        <h1>You&apos;re invited</h1>
-        <p className="lede">A friend wants to read a book with you on Readora. Start as a guest, then join their group.</p>
-        <Welcome next={`/join/${code}`} />
-      </main>
-    );
+    return <AuthScreen title="You're invited" text="A friend wants to read a book with you on Readora. Log in or start as a guest, then join their group." next={`/join/${code}`} google={await googleIsOn()} />;
   }
   const { data, error } = valid ? await supabase.rpc("group_by_code", { code }) : { data: null, error: null };
   if (error) throw new Error(`Could not open the invite: ${error.message}`);
