@@ -63,7 +63,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 3 | Recommendations | Next book from ready books and the reader's library |
 | 3 | Adaptive quizzes | Difficulty follows recent scores |
 
-Not in this build: Apple and Google sign-in, downloadable podcasts, notifications, seasonal events.
+Not in this build: Apple sign-in, downloadable podcasts, phone and email notifications, seasonal events. The bell inside the app only says things that are true right now: cards due, a streak at risk, new posts in your groups.
 
 ## Who builds what
 

@@ -26,8 +26,8 @@ export const THEMES = {
   general: {
     name: "General",
     bee: "BookieBee holding a book",
-    light: palette("#f6f8f7", "#ffffff", "#1c2826", "#55635f", "#d5dedb", "#8a4b00", "#ffffff", "#ffe08a"),
-    dark: palette("#131a19", "#1c2624", "#e6edeb", "#a0b0ac", "#33413e", "#ffc247", "#241800", "#6b4c00"),
+    light: palette("#faf7ff", "#ffffff", "#29213b", "#6a617d", "#ddd5ec", "#6d49b3", "#ffffff", "#e6dbff"),
+    dark: palette("#0c0a12", "#17131f", "#f3edff", "#aaa0bc", "#302840", "#b394f0", "#1c1230", "#3a2a5c"),
   },
   scifi: {
     name: "Science fiction",
