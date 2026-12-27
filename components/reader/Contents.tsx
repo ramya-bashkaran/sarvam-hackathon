@@ -1,8 +1,10 @@
 "use client";
+import { BookSearch } from "@/components/search/BookSearch";
 import type { Annotation } from "@/lib/types";
 import { Panel } from "./Panel";
 
 interface Props {
+  bookId: string;
   chapters: string[];
   position: number;
   annotations: Annotation[];
@@ -14,9 +16,10 @@ interface Props {
 
 const KINDS = { bookmark: "Bookmark", highlight: "Highlight", note: "Note" };
 
-export function Contents({ chapters, position, annotations, lang, onGo, onRemove, onClose }: Props) {
+export function Contents({ bookId, chapters, position, annotations, lang, onGo, onRemove, onClose }: Props) {
   return (
     <Panel title="Contents" onClose={onClose}>
+      <BookSearch bookId={bookId} chapters={chapters} position={position} onGo={(p) => onGo(position, p)} />
       <ol className="contents" lang={lang}>
         {chapters.map((title, i) => (
           <li key={i}><button aria-current={i === position ? "true" : undefined} onClick={() => onGo(i)}>{title}</button></li>

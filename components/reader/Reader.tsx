@@ -92,6 +92,14 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
     };
   }, []);
 
+  // Makes the chapters read so far ready to search, once the reader has settled in. Nothing waits for it.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookId: item.book_id }) }).catch(() => {});
+    }, 10_000);
+    return () => clearTimeout(timer);
+  }, [item.book_id]);
+
   const showOpen = useCallback((next: number[]) => setShowing((now) => (now.join() === next.join() ? now : next)), []);
 
   // Pages say what is open. When scrolling, it's whatever is on the screen, checked once the reader pauses.
@@ -296,7 +304,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       </header>
 
       {panel === "contents" && (
-        <Contents chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p, offset) => void goTo(c, p, { offset })} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
+        <Contents bookId={item.book_id} chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p, offset) => void goTo(c, p, { offset })} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
       )}
       {panel === "settings" && (
         <ReaderSettings settings={settings} change={change} changeView={changeView} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} mood={mood} onSide={lang && (() => setPanel("side"))} onClose={() => setPanel(null)} />
