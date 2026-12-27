@@ -174,6 +174,8 @@ Reported but not checked yet:
 
 Run the first three before every pull request, and `test:db` after any migration.
 
+The pictures in `README.md` come from `scripts/readme-pictures.mjs`. Run it again when the look changes. It uses a little Sarvam credit, and prints the guests to delete afterwards.
+
 ## Engineering rules
 
 - Call Sarvam only from `lib/sarvam/` on the server, with timeouts and readable errors. The live voice connection is the only exception.
