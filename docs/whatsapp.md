@@ -43,7 +43,7 @@ Guests can link too. A fresh code moves a number from an older library to the ne
 | Left out | We answer Twilio at once and send the reply as its own message. Voice notes also get a spoken reply |
 | `webhook` | The reply goes back inside Twilio's own request, which allows 15 seconds. A slower answer waits until the reader sends `answer`. Text only |
 
-A trial account may refuse messages of our own with error 21654, "ContentSid Required". If that shows in the Vercel log, set `TWILIO_REPLY` to `webhook` and redeploy. Twilio's trial page also says that it doesn't accept TwiML replies, which is what `webhook` sends. If neither works, the account has to be upgraded. The code stays the same.
+**A Twilio trial refuses our messages.** We saw this on Dec 28, 2026: every reply failed with error 21654, "ContentSid Required", because a trial sends only Twilio's own templates. With `webhook`, our answer went out and no reply arrived. Twilio's trial page says that it doesn't accept TwiML, which is what `webhook` sends. So the account has to be upgraded. After that, leave `TWILIO_REPLY` out, and use the number and join words of Twilio's **WhatsApp Sandbox**, which anyone can join by sending the words.
 
 ## Things to know
 
@@ -62,5 +62,7 @@ A trial account may refuse messages of our own with error 21654, "ContentSid Req
 | Nothing at all | Twilio isn't calling us. Check the address in Auto-Reply settings |
 | "A WhatsApp request was refused" | Check `TWILIO_AUTH_TOKEN` and `TWILIO_WEBHOOK_URL` |
 | "SUPABASE_SERVICE_ROLE_KEY is not set" | Add it in Vercel and redeploy |
-| "Twilio 21654" | See "Two ways to reply" |
+| "Twilio 21654" | The account is on a trial. See "Two ways to reply" |
+| Nothing wrong, and `TWILIO_REPLY` is `webhook` | Look in Twilio's own error log. Error 12300 means that it refused our reply |
+| "The voice note could not be downloaded" | The reason is in brackets. For status 401 or 403, check `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` |
 | "Twilio 21608" | Verify the phone number in Twilio, or upgrade |

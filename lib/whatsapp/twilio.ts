@@ -4,6 +4,7 @@ import { MAX_RECORDING } from "@/lib/voice";
 import { cutForWhatsApp } from "./messages";
 
 const TIMEOUT_MS = 15_000;
+const MEDIA_RETRY_MS = 1000;
 
 function setting(name: string): string {
   const value = process.env[name];
@@ -18,21 +19,28 @@ export function validSignature(signature: string | null, params: Record<string, 
 }
 
 export class MediaError extends Error {
-  constructor(readonly reason: "too_large" | "unavailable") {
-    super(reason === "too_large" ? "The voice note is too large." : "The voice note could not be downloaded.");
+  constructor(readonly reason: "too_large" | "unavailable", detail = "") {
+    super(reason === "too_large" ? "The voice note is too large." : `The voice note could not be downloaded${detail && ` (${detail})`}.`);
   }
 }
 
 /** Downloads a voice note from Twilio, with a timeout and a size cap. */
 export async function downloadMedia(url: string, maxBytes = MAX_RECORDING): Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string }> {
   const target = new URL(url);
-  if (target.protocol !== "https:" || !/(^|\.)twilio\.com$/.test(target.hostname)) throw new MediaError("unavailable");
+  if (target.protocol !== "https:" || !/(^|\.)twilio\.com$/.test(target.hostname)) throw new MediaError("unavailable", `unexpected address ${target.hostname}`);
 
   const login = Buffer.from(`${setting("TWILIO_ACCOUNT_SID")}:${setting("TWILIO_AUTH_TOKEN")}`).toString("base64");
-  const response = await fetch(target, { headers: { Authorization: `Basic ${login}` }, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {
-    throw new MediaError("unavailable");
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const load = () => fetch(target, { headers: { Authorization: `Basic ${login}` }, signal }).catch(() => {
+    throw new MediaError("unavailable", "no answer");
   });
-  if (!response.ok || !response.body) throw new MediaError("unavailable");
+  let response = await load();
+  // Twilio can call us a moment before the file is ready.
+  for (let tries = 0; response.status === 404 && tries < 2; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, MEDIA_RETRY_MS));
+    response = await load();
+  }
+  if (!response.ok || !response.body) throw new MediaError("unavailable", `status ${response.status}`);
   if (Number(response.headers.get("content-length")) > maxBytes) throw new MediaError("too_large");
 
   const chunks: Uint8Array[] = [];
