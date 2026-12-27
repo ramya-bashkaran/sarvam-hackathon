@@ -1,4 +1,5 @@
 "use client";
+import type { Mood } from "@/lib/mood";
 import { THEMES, THEME_KEYS, type ThemeKey } from "@/lib/themes";
 import { Panel } from "./Panel";
 import type { Mode, Settings } from "./useSettings";
@@ -12,12 +13,16 @@ interface Props {
   genre: ThemeKey;
   override: ThemeKey | null;
   changeTheme: (theme: ThemeKey | null) => void;
+  /** The mood of the open page, if it has one. */
+  mood: Mood | null;
   onClose: () => void;
 }
 
 const MODES: { key: Mode; label: string }[] = [{ key: "auto", label: "Automatic" }, { key: "light", label: "Light" }, { key: "dark", label: "Dark" }];
 
-export function ReaderSettings({ settings, change, changeView, mode, changeMode, genre, override, changeTheme, onClose }: Props) {
+const FEELS: Record<Mood, string> = { calm: "calm", joyful: "joyful", tense: "tense", sad: "sad", wonder: "full of wonder", dark: "dark" };
+
+export function ReaderSettings({ settings, change, changeView, mode, changeMode, genre, override, changeTheme, mood, onClose }: Props) {
   return (
     <Panel title="Display" onClose={onClose}>
       <div className="stack">
@@ -38,6 +43,8 @@ export function ReaderSettings({ settings, change, changeView, mode, changeMode,
             {THEME_KEYS.map((key) => <option key={key} value={key}>{THEMES[key].name}</option>)}
           </select>
         </label>
+        <label className="check"><input type="checkbox" checked={settings.moods} onChange={(e) => change({ moods: e.target.checked })} /> Let the colours follow the story</label>
+        <p className="muted small">{genre === "study" ? "Study books keep the same colours." : mood ? `This page feels ${FEELS[mood]}.` : "The paper shifts a little as scenes turn calm, tense or joyful."}</p>
         <label className="check wide-only"><input type="checkbox" checked={settings.phone} onChange={(e) => change({ phone: e.target.checked })} /> Show Readora in a phone</label>
       </div>
     </Panel>

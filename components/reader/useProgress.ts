@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { inOrder, percentRead } from "@/lib/reader";
 import type { LibraryItem } from "@/lib/types";
@@ -10,6 +10,8 @@ const queue = inOrder();
 /** Remembers the reader's place: shortly after they scroll or turn a page, and when they leave. */
 export function useProgress(item: LibraryItem, position: number, count: number, startAt: number, root: React.RefObject<HTMLElement | null>, scrolling: boolean, keep: boolean) {
   const place = useRef(startAt);
+  /** The same place, for parts of the page that change with it. */
+  const [at, setAt] = useState(startAt);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const saved = useRef(-1);
 
@@ -58,12 +60,16 @@ export function useProgress(item: LibraryItem, position: number, count: number, 
 
   const saveSoon = useCallback(() => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save(), 800);
+    timer.current = setTimeout(() => {
+      void save();
+      setAt(place.current);
+    }, 800);
   }, [save]);
 
   /** The reader turned to a page, and this paragraph is their place on it. */
   const move = useCallback((paragraph: number) => {
     place.current = paragraph;
+    setAt(paragraph);
     saveSoon();
   }, [saveSoon]);
 
@@ -82,5 +88,5 @@ export function useProgress(item: LibraryItem, position: number, count: number, 
     };
   }, [root, save, saveSoon, store, scrolling]);
 
-  return { place, save, move };
+  return { place, at, save, move };
 }

@@ -8,6 +8,7 @@ import { isExtra } from "@/lib/books/extras";
 import type { ParagraphStyle } from "@/lib/books/types";
 import { pickedText, type PickedText } from "@/lib/reader";
 import { createClient } from "@/lib/supabase/client";
+import { moodStyle } from "@/lib/mood";
 import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
 import type { Annotation, LibraryItem } from "@/lib/types";
 import { BeeChat, type BeeAsk } from "@/components/bee/BeeChat";
@@ -22,6 +23,7 @@ import { Contents } from "./Contents";
 import { Passage } from "./Passage";
 import { ReadAloud, type Spot } from "./ReadAloud";
 import { ReaderSettings } from "./ReaderSettings";
+import { useMood } from "./useMood";
 import { useKeepReading } from "./useKeepReading";
 import { useProgress } from "./useProgress";
 import { useSettings, type Settings } from "./useSettings";
@@ -65,12 +67,13 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const analysis = useAnalysis(book, readerId);
   const { settings, change, mode, changeMode } = useSettings();
   const scrolling = settings.view === "scroll";
-  const { place, save, move } = useProgress(item, position, paragraphs.length, startAt, text, scrolling, !visiting);
+  const { place, at, save, move } = useProgress(item, position, paragraphs.length, startAt, text, scrolling, !visiting);
   useKeepReading();
   const theme = override ?? analysis.genre;
   const lang = book.language === "other" ? undefined : book.language;
   const last = position === chapters.length - 1;
   const extra = isExtra(chapters[position]);
+  const mood = useMood(item.book_id, position, at, settings.moods && !extra && lang !== undefined && analysis.state !== "working" && analysis.genre !== "study");
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -200,7 +203,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
 
   const here = annotations.filter((a) => a.chapter_position === position);
   const style = {
-    ...themeStyle(theme),
+    ...themeStyle(theme), ...(mood && moodStyle(theme, mood)),
     "--reader-size": `${settings.size}px`, "--reader-spacing": settings.spacing, "--reader-width": `${settings.width}rem`,
   } as React.CSSProperties;
 
@@ -237,7 +240,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   );
 
   return (
-    <div className="reader" data-theme={theme} data-lamp={lamp.on ? "on" : "off"} data-reading={reading ? "" : undefined} style={style}>
+    <div className="reader" data-theme={theme} data-lamp={lamp.on ? "on" : "off"} data-reading={reading ? "" : undefined} data-mood={mood ?? undefined} style={style}>
       <BeeLamp on={lamp.on} turns={lamp.turns} outfit={theme} />
       <header className="reader-bar">
         <Link href="/library" className="bar-button" onClick={() => void save()}>Library</Link>
@@ -261,7 +264,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         <Contents chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p, offset) => void goTo(c, p, { offset })} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
       )}
       {panel === "settings" && (
-        <ReaderSettings settings={settings} change={change} changeView={changeView} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} onClose={() => setPanel(null)} />
+        <ReaderSettings settings={settings} change={change} changeView={changeView} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} mood={mood} onClose={() => setPanel(null)} />
       )}
 
       {panel === "bee" && (
