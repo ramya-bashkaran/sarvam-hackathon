@@ -6,8 +6,11 @@ const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+A
 
 export type PlayerState = "idle" | "loading" | "playing" | "paused" | "done";
 
-/** Plays an episode turn by turn. It loads only the next turn ahead, so parts nobody hears are never voiced. */
-export function usePlayer(podcastId: string, count: number) {
+/**
+ * Plays an episode or a chapter part by part, from `${base}/0` on. It loads only the next part ahead, so parts nobody hears are never voiced.
+ * `onTime` hears how much of a part has played, from 0 to 1.
+ */
+export function usePlayer(base: string, count: number, onTime?: (turn: number, played: number) => void) {
   const [state, setState] = useState<PlayerState>("idle");
   const [turn, setTurn] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -18,10 +21,10 @@ export function usePlayer(podcastId: string, count: number) {
   const request = useRef(0);
 
   const load = useCallback((n: number): Promise<string> => {
-    const key = `${podcastId}/${n}`;
+    const key = `${base}/${n}`;
     const before = loaded.current.get(key);
     if (before) return before;
-    const next = fetch(`/api/podcast/${key}`).then(async (response) => {
+    const next = fetch(key).then(async (response) => {
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.message ?? "This part couldn't be played. Try again.");
       return URL.createObjectURL(await response.blob());
     });
@@ -29,9 +32,9 @@ export function usePlayer(podcastId: string, count: number) {
     // A failed turn can be tried again.
     next.catch(() => loaded.current.delete(key));
     return next;
-  }, [podcastId]);
+  }, [base]);
 
-  const play = useCallback(async (n: number) => {
+  const play = useCallback(async (n: number, from = 0) => {
     const mine = ++request.current;
     const player = (audio.current ??= new Audio());
     player.pause();
@@ -44,12 +47,20 @@ export function usePlayer(podcastId: string, count: number) {
     }
     try {
       // Someone skipping ahead passes over turns quickly. Wait a moment, so only the one they stop at is voiced.
-      if (n > 0 && !loaded.current.has(`${podcastId}/${n}`)) await new Promise((done) => setTimeout(done, 400));
+      if (n > 0 && !loaded.current.has(`${base}/${n}`)) await new Promise((done) => setTimeout(done, 400));
       if (mine !== request.current) return;
       const url = await load(n);
       if (mine !== request.current) return;
       player.src = url;
       player.dataset.turn = String(n);
+      if (from > 0) {
+        await new Promise((ready) => {
+          player.onloadedmetadata = ready;
+          player.onerror = ready;
+        });
+        if (mine !== request.current) return;
+        if (Number.isFinite(player.duration)) player.currentTime = from * player.duration;
+      }
       player.playbackRate = Number(player.dataset.speed ?? 1);
       await player.play();
       if (mine !== request.current) return;
@@ -60,7 +71,17 @@ export function usePlayer(podcastId: string, count: number) {
       setState("paused");
       setProblem(error instanceof DOMException ? "Tap Play to carry on." : error instanceof TypeError ? "We couldn't load the sound. Check your connection and try again." : (error as Error).message);
     }
-  }, [podcastId, count, load]);
+  }, [base, count, load]);
+
+  useEffect(() => {
+    if (!onTime) return;
+    const player = (audio.current ??= new Audio());
+    const tell = () => {
+      if (!player.paused && player.src !== SILENCE && Number.isFinite(player.duration)) onTime(Number(player.dataset.turn), player.currentTime / player.duration);
+    };
+    player.addEventListener("timeupdate", tell);
+    return () => player.removeEventListener("timeupdate", tell);
+  }, [onTime]);
 
   useEffect(() => {
     const player = (audio.current ??= new Audio());

@@ -57,7 +57,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 2 | More games | Guess the Number, Guess the Equation, Word Builder |
 | 3 | Voice BookieBee | Live conversation in Tamil and English |
 | 3 | Mental model cards | Drafted from the conversation, linked across books |
-| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil |
+| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
 | 3 | Recommendations | Next book from ready books and the reader's library |
@@ -126,7 +126,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
-| Podcast voices | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
+| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Short translations | `mayura:v1` |
 
@@ -152,6 +152,7 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `pages` | 40 pages | 120 pages |
 | `podcast` | 2 episodes | 6 episodes |
 | `speech` | 30 recordings | 300 recordings |
+| `narration` | 9,000 characters read aloud | 40,000 characters |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
@@ -167,7 +168,7 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars, quizzes, games, recall, groups, insights |
+| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, games, recall, groups, insights |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |

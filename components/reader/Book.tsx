@@ -9,6 +9,8 @@ import { Passage } from "./Passage";
 export interface BookHandle {
   /** Turns to the page that holds this place in a paragraph. */
   show: (paragraph: number, offset: number) => void;
+  /** Whether this place is on an open page. */
+  shows: (paragraph: number, offset: number) => boolean;
 }
 
 interface Props {
@@ -19,6 +21,8 @@ interface Props {
   startAt: number;
   /** A paragraph the reader was sent to from a link. */
   linked: number | null;
+  /** The paragraph being read aloud. */
+  spoken: number | null;
   /** Anything besides the page size that changes how tall text is, so the pages are made again. */
   layoutKey: string;
   title: ReactNode;
@@ -45,7 +49,7 @@ const NEAR = 2;
 const TWO_PAGES = 700;
 
 /** A 3D book: a title page, the chapter's text, and a closing page. Each leaf has two sides and turns around the spine. */
-export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutKey, title, end, rootRef, handle, onPlace, onEdge, hasPrevious, hasNext, chapterLabel }: Props) {
+export function Book({ paragraphs, styles, marks, lang, startAt, linked, spoken, layoutKey, title, end, rootRef, handle, onPlace, onEdge, hasPrevious, hasNext, chapterLabel }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const sizer = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -116,7 +120,13 @@ export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutK
       setWhere({ kind: "text", paragraph, offset });
       onPlace(paragraph);
     },
-  }), [onPlace]);
+    shows: (paragraph, offset) => {
+      if (!pages) return false;
+      const leaf = pageOf(pages, paragraph, offset) + 1;
+      // The title page is alone. After it, two pages lie open.
+      return leaf === current || (!single && turned > 0 && leaf === current + 1);
+    },
+  }), [onPlace, pages, current, single, turned]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -146,7 +156,7 @@ export function Book({ paragraphs, styles, marks, lang, startAt, linked, layoutK
         {leaf?.kind === "text" && (
           <>
             <div className="page-body book-text" lang={lang}>
-              {leaf.page.map((f) => <Passage key={`${f.paragraph}-${f.start}`} index={f.paragraph} text={paragraphs[f.paragraph]} start={f.start} end={f.end} kind={styles[f.paragraph]} marks={marks} lang={lang} linked={linked === f.paragraph} />)}
+              {leaf.page.map((f) => <Passage key={`${f.paragraph}-${f.start}`} index={f.paragraph} text={paragraphs[f.paragraph]} start={f.start} end={f.end} kind={styles[f.paragraph]} marks={marks} lang={lang} linked={linked === f.paragraph} spoken={spoken === f.paragraph} />)}
             </div>
             <span className="folio" aria-hidden="true">{index}</span>
           </>

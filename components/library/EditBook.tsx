@@ -33,10 +33,12 @@ export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwne
   const remove = async () => {
     const supabase = createClient();
     setBusy(true);
-    // Podcast audio is kept as files, which don't go away with the book.
+    // Audio is kept as files, which don't go away with the book.
     const { data: podcasts } = isOwner ? await supabase.from("podcasts").select("id, user_id, lines").eq("book_id", item.book_id) : { data: [] };
     const files = (podcasts ?? []).flatMap((p) => (p.lines as unknown[]).map((_, turn) => `${p.user_id}/${p.id}/${turn}.mp3`));
     if (files.length) await supabase.storage.from("podcasts").remove(files);
+    const { data: narrations } = isOwner ? await supabase.from("narrations").select("id, folder, clips").eq("book_id", item.book_id) : { data: [] };
+    for (const n of narrations ?? []) await supabase.storage.from("narrations").remove(Array.from({ length: Math.min(n.clips, 1000) }, (_, clip) => `${n.folder}/${n.id}/${clip}.mp3`));
     void run(
       isOwner ? supabase.from("books").delete().eq("id", item.book_id) : supabase.from("library_entries").delete().eq("book_id", item.book_id).eq("user_id", item.user_id),
       "We couldn't remove that book. Try again.",
