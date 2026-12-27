@@ -6,9 +6,15 @@ export interface Settings {
   size: number;
   spacing: number;
   width: number;
+  /** Turning pages like a book, or one long page. */
+  view: "pages" | "scroll";
+  /** BookieBee waits in its honey jar instead of sitting beside the page. */
+  jar: boolean;
+  /** Shows the app inside a drawn phone, on wide screens. */
+  phone: boolean;
 }
 
-const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38 };
+const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38, view: "pages", jar: false, phone: false };
 const KEY = "readora-reader";
 const MODE_KEY = "readora-mode";
 const listeners = new Set<() => void>();
@@ -28,9 +34,14 @@ function write(key: string, value: string) {
   listeners.forEach((listener) => listener());
 }
 
+// Another tab can change these too, and so can the app inside the phone frame.
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
 };
 
 const within = (value: unknown, low: number, high: number, fallback: number) =>
@@ -47,6 +58,9 @@ export function useSettings() {
     size: within(parsed.size, 14, 30, DEFAULTS.size),
     spacing: within(parsed.spacing, 1.3, 2.4, DEFAULTS.spacing),
     width: within(parsed.width, 26, 56, DEFAULTS.width),
+    view: parsed.view === "scroll" ? "scroll" : "pages",
+    jar: parsed.jar === true,
+    phone: parsed.phone === true,
   };
   const change = useCallback((part: Partial<Settings>) => write(KEY, JSON.stringify({ ...JSON.parse(read(KEY) ?? "{}"), ...part })), []);
   const changeMode = useCallback((next: Mode) => {

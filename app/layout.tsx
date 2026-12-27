@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PhoneFrame } from "@/components/shell/PhoneFrame";
 import { themeStyle } from "@/lib/themes";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: setMode }} />
       </head>
-      <body style={themeStyle("general")}>{children}</body>
+      <body style={themeStyle("general")}><PhoneFrame>{children}</PhoneFrame></body>
     </html>
   );
 }

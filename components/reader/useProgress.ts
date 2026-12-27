@@ -7,9 +7,10 @@ import type { LibraryItem } from "@/lib/types";
 // Shared by every chapter, because the next one opens before the last one's save has always arrived.
 const queue = inOrder();
 
-/** Remembers the reader's place: shortly after they stop scrolling, and when they leave. */
-export function useProgress(item: LibraryItem, position: number, count: number, startAt: number, root: React.RefObject<HTMLElement | null>, keep = true) {
+/** Remembers the reader's place: shortly after they scroll or turn a page, and when they leave. */
+export function useProgress(item: LibraryItem, position: number, count: number, startAt: number, root: React.RefObject<HTMLElement | null>, scrolling: boolean, keep: boolean) {
   const place = useRef(startAt);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const saved = useRef(-1);
 
   /** Saves the place if it has changed. Settles once every earlier save has too. */
@@ -32,11 +33,12 @@ export function useProgress(item: LibraryItem, position: number, count: number, 
         // Only ever moves forward. What this page knows can be old: another tab, another device, or the Back button.
         ...(first ? [update({ furthest_chapter: position }).lt("furthest_chapter", position)] : []),
       ]);
-      if (results.some((r) => r.error)) saved.current = -1; // Try again on the next scroll.
+      if (results.some((r) => r.error)) saved.current = -1; // Try again on the next move.
     });
   }, [item, position, count, keep]);
 
   const locate = useCallback(() => {
+    if (!scrolling) return; // Pages say where they are, through `move`.
     if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
       place.current = count - 1;
       return;
@@ -47,33 +49,38 @@ export function useProgress(item: LibraryItem, position: number, count: number, 
         return;
       }
     }
-  }, [root, count]);
+  }, [root, count, scrolling]);
 
   const save = useCallback(() => {
     locate();
     return store();
   }, [locate, store]);
 
-  useEffect(() => {
-    if (startAt > 0) root.current?.querySelector(`[data-p="${startAt}"]`)?.scrollIntoView({ block: "start" });
-    void store();
+  const saveSoon = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(), 800);
+  }, [save]);
 
-    let timer: ReturnType<typeof setTimeout>;
-    const onScroll = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => void save(), 800);
-    };
+  /** The reader turned to a page, and this paragraph is their place on it. */
+  const move = useCallback((paragraph: number) => {
+    place.current = paragraph;
+    saveSoon();
+  }, [saveSoon]);
+
+  useEffect(() => {
+    if (scrolling && place.current > 0) root.current?.querySelector(`[data-p="${place.current}"]`)?.scrollIntoView({ block: "start" });
+    void store();
     const onHide = () => {
       if (document.visibilityState === "hidden") void save();
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
+    if (scrolling) window.addEventListener("scroll", saveSoon, { passive: true });
     document.addEventListener("visibilitychange", onHide);
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener("scroll", onScroll);
+      clearTimeout(timer.current);
+      window.removeEventListener("scroll", saveSoon);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [root, save, store, startAt]);
+  }, [root, save, saveSoon, store, scrolling]);
 
-  return { place, save };
+  return { place, save, move };
 }
