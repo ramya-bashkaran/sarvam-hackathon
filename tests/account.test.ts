@@ -7,7 +7,8 @@ describe("where a reader lands after signing in", () => {
     expect(safeNext(invite)).toBe(invite);
     expect(safeNext("/profile")).toBe("/profile");
     expect(safeNext("/library?drive=1")).toBe("/library?drive=1");
-    for (const bad of [undefined, "", "https://evil.example", "//evil.example", "/join/../api", `${invite}?x=1`, `${invite}\nSet-Cookie: a=b`, "/library", "/library?drive=2", "/library?drive=1&next=x", "/library?drive=1//evil.example"]) expect(safeNext(bad)).toBe("/home");
+    expect(safeNext("/settings?reset=1")).toBe("/settings?reset=1");
+    for (const bad of [undefined, "", "/settings", "/settings?reset=1&x=1", "https://evil.example", "//evil.example", "/join/../api", `${invite}?x=1`, `${invite}\nSet-Cookie: a=b`, "/library", "/library?drive=2", "/library?drive=1&next=x", "/library?drive=1//evil.example"]) expect(safeNext(bad)).toBe("/home");
   });
 });
 

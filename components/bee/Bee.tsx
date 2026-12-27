@@ -1,7 +1,9 @@
+"use client";
 import type { CSSProperties } from "react";
 import { THEMES, type ThemeKey } from "@/lib/themes";
+import { useBeePlay } from "./useBeePlay";
 
-export type BeeAction = "idle" | "flutter" | "dance" | "spin" | "surprise" | "sleep" | "hearts";
+export type BeeAction = "idle" | "flutter" | "dance" | "spin" | "surprise" | "sleep" | "hearts" | "sing" | "fly" | "hide";
 
 interface Props {
   outfit?: ThemeKey;
@@ -10,10 +12,15 @@ interface Props {
   /** Off for small bees that appear many times on one page. */
   animated?: boolean;
   action?: BeeAction;
+  /** Now and then the bee plays by itself. */
+  wander?: boolean;
 }
 
-/** One BookieBee, dressed for the book. Decorative unless `label` is set. */
-export function Bee({ outfit = "general", size = 96, label = false, animated = true, action = "idle" }: Props) {
+/** One BookieBee, dressed for the book. Decorative unless `label` is set. Hover or tap it and it plays, unless a page has already given it something to do. */
+export function Bee({ outfit = "general", size = 96, label = false, animated = true, action: given = "idle", wander = false }: Props) {
+  const { played, said, show, play } = useBeePlay(wander);
+  const free = given === "idle";
+  const action = free ? played : given;
   const a11y = label ? { role: "img", "aria-label": THEMES[outfit].bee } : { "aria-hidden": true };
   const style = { "--bee-size": `${size}px`, width: `${size}px`, height: `${size}px` } as CSSProperties;
 
@@ -21,14 +28,24 @@ export function Bee({ outfit = "general", size = 96, label = false, animated = t
     <span
       className={`bee bee-root action-${action}${animated ? " is-animated" : ""}`}
       style={style}
+      onClick={free ? play : undefined}
+      onPointerEnter={free ? (event) => { if (event.pointerType === "mouse") play(); } : undefined}
       {...a11y}
     >
+      {size >= 64 && <span className="bee-say" data-show={show || undefined} aria-hidden="true">{said}</span>}
       <span className="bee-actor">
         {action === "sleep" && (
           <span className="bee-sleep-zzzs">
             <span className="zzz z1">z</span>
             <span className="zzz z2">z</span>
             <span className="zzz z3">Z</span>
+          </span>
+        )}
+        {action === "sing" && (
+          <span className="bee-notes">
+            <span className="note n1">♪</span>
+            <span className="note n2">♫</span>
+            <span className="note n3">♪</span>
           </span>
         )}
         {action === "hearts" && (

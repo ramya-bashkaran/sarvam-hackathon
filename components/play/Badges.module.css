@@ -1,0 +1,228 @@
+.badges {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.collection,
+.next {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.next {
+  display: grid;
+  gap: 0.2rem;
+  align-content: center;
+  border: 0;
+  background: linear-gradient(120deg, #7653d6, #bd69c9);
+  color: #fff;
+  box-shadow: 0 8px 22px rgb(149 100 207 / 0.3);
+}
+
+.next h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.next p {
+  margin: 0;
+  color: #f5eaff;
+  font-size: 0.9375rem;
+}
+
+.next .eyebrow {
+  color: #eadfff;
+}
+
+.trophy {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ffd36c, #ff963f);
+  color: #fff;
+  box-shadow: 0 6px 14px rgb(255 150 63 / 0.35);
+}
+
+.progress {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.count {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.path {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+}
+
+/* The dashed trail that joins the medals. */
+.path::before {
+  content: "";
+  position: absolute;
+  top: 2.2rem;
+  bottom: 2.2rem;
+  left: calc(2.2rem - 2px);
+  border-left: 4px dashed var(--line);
+}
+
+.row {
+  --from: #ffd36c;
+  --to: #ff963f;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.row:nth-child(5n + 2) {
+  --from: #ff91c5;
+  --to: #f05282;
+}
+
+.row:nth-child(5n + 3) {
+  --from: #b18bff;
+  --to: #8051d9;
+}
+
+.row:nth-child(5n + 4) {
+  --from: #6ce4b0;
+  --to: #22a88a;
+}
+
+.row:nth-child(5n + 5) {
+  --from: #ffe66c;
+  --to: #e6a92c;
+}
+
+.medal {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--from), var(--to));
+  color: #fff;
+  box-shadow: 0 7px 16px rgb(0 0 0 / 0.18);
+  transition: transform 0.25s ease;
+}
+
+.row:hover .medal {
+  transform: scale(1.08) rotate(-6deg);
+}
+
+.row[data-earned="false"] .medal {
+  background: var(--line);
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.star {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: #fff;
+  color: #f3ae2f;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.row:hover .info,
+.row[data-next] .info {
+  border-color: var(--accent);
+  background: var(--mark);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.status {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.row[data-earned="true"] .status {
+  color: light-dark(#14805d, #6ee0b2);
+}
+
+.info p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 45rem) {
+  .summary {
+    grid-template-columns: 1fr;
+  }
+
+  .medal {
+    width: 3.8rem;
+    height: 3.8rem;
+  }
+
+  .path::before {
+    left: calc(1.9rem - 2px);
+  }
+}

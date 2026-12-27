@@ -21,15 +21,24 @@ export function makeNumber(hard: boolean, random = Math.random): { puzzle: Numbe
 const SIGNS = { "+": (a: number, b: number) => a + b, "-": (a: number, b: number) => a - b, "×": (a: number, b: number) => a * b };
 type Sign = keyof typeof SIGNS;
 
+/** The sum on the left of an equals sign, with × done before + and -. */
+function sum(left: string): number {
+  return left
+    .split(/(?=[+-])/)
+    .reduce((total, term) => {
+      const product = term.replace(/^[+-]/, "").split("×").reduce((p, n) => p * Number(n), 1);
+      return term.startsWith("-") ? total - product : total + product;
+    }, 0);
+}
+
 /** What is wrong with an equation, in words for the player. Empty when it's a true one. */
 export function equationProblem(text: string, size: number): string {
   if (text.length !== size) return `Fill all ${size} places.`;
-  const parts = /^(\d+)([+×-])(\d+)=(\d+)$/.exec(text);
-  if (!parts) return "Write it like 12+5=17, with one sign and one equals.";
-  const [, a, sign, b, c] = parts;
-  if ([a, b, c].some((n) => n.length > 1 && n.startsWith("0"))) return "A number can't start with 0.";
-  const real = SIGNS[sign as Sign](Number(a), Number(b));
-  return real === Number(c) ? "" : `${a} ${sign} ${b} isn't ${c}.`;
+  const parts = /^(\d+(?:[+×-]\d+)+)=(\d+)$/.exec(text);
+  if (!parts) return "Write it like 12+5=17 or 6×2-4=8: a sum, one equals, then the answer.";
+  const [, left, answer] = parts;
+  if ([...left.split(/[+×-]/), answer].some((n) => n.length > 1 && n.startsWith("0"))) return "A number can't start with 0.";
+  return sum(left) === Number(answer) ? "" : `${left.replace(/([+×-])/g, " $1 ")} isn't ${answer}.`;
 }
 
 /** A true equation that fills the row exactly. Order doesn't matter for + and ×, so both ways count. */
