@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { percentRead, pickedText, segments } from "@/lib/reader";
+import { inOrder, percentRead, pickedText, segments } from "@/lib/reader";
 
 const mark = (id: string, start_offset: number, end_offset: number) => ({ id, kind: "highlight" as const, note: "", start_offset, end_offset });
 
@@ -30,5 +30,25 @@ describe("pickedText", () => {
       { paragraph: 0, start: 8, end: 13, quote: "three" },
       { paragraph: 1, start: 0, end: 4, quote: "Four" },
     ]);
+  });
+});
+
+describe("inOrder", () => {
+  const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+  it("finishes a slow save before starting the next one", async () => {
+    const queue = inOrder();
+    const place: string[] = [];
+    void queue(async () => { await wait(20); place.push("chapter 2"); });
+    await queue(async () => { place.push("chapter 3"); });
+    expect(place).toEqual(["chapter 2", "chapter 3"]);
+  });
+
+  it("carries on after a save fails", async () => {
+    const queue = inOrder();
+    const place: string[] = [];
+    void queue(async () => { throw new Error("offline"); });
+    await queue(async () => { place.push("chapter 3"); });
+    expect(place).toEqual(["chapter 3"]);
   });
 });

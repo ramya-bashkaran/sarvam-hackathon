@@ -28,6 +28,12 @@ export function percentRead(chapter: number, paragraph: number, paragraphCount: 
   return Math.max(0, Math.min(100, Math.round(((chapter + within) / chapterCount) * 100)));
 }
 
+/** Runs jobs one at a time, in the order they were asked for, so a slow old save can't land on top of a newer one. */
+export function inOrder() {
+  let last: Promise<void> = Promise.resolve();
+  return (job: () => Promise<void>) => (last = last.then(job).catch(() => {}));
+}
+
 export interface PickedText {
   paragraph: number;
   start: number;
