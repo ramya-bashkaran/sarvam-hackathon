@@ -262,6 +262,19 @@ delete from storage.objects where bucket_id = 'narrations';
 select pg_temp.expect('nor can they remove its audio', (select count(*) = 1 from storage.objects where bucket_id = 'narrations'));
 select set_config('request.jwt.claim.sub', :asha, false);
 
+-- Scene colours.
+insert into public.chapter_moods (book_id, chapter_position, paragraphs, scenes) values (:'book_id', 0, 3, '[{"from":0,"mood":"calm"}]');
+select pg_temp.blocked('moods past the reader''s chapter', format('insert into public.chapter_moods (book_id, chapter_position, paragraphs, scenes) values (%L, 1, 3, ''[]'')', current_setting('test.book')));
+select pg_temp.blocked('sharing moods with everyone', format('insert into public.chapter_moods (user_id, book_id, chapter_position, paragraphs, scenes) values (null, %L, 0, 3, ''[]'')', current_setting('test.book')));
+select pg_temp.expect('a decision can be claimed', public.claim_decision());
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader finds no moods', (select count(*) = 0 from public.chapter_moods));
+select pg_temp.blocked('moods for a book they don''t have', format('insert into public.chapter_moods (book_id, chapter_position, paragraphs, scenes) values (%L, 0, 3, ''[]'')', current_setting('test.book')));
+select set_config('request.jwt.claim.sub', :asha, false);
+reset role; update private.daily_limits set per_reader = 1 where name = 'decisions'; set role authenticated;
+select pg_temp.expect('decisions stop at the daily limit', not public.claim_decision());
+reset role; update private.daily_limits set per_reader = 40 where name = 'decisions'; set role authenticated;
+
 -- Avatars and favourite genres.
 update public.profiles set avatar = '{"eyes": "happy"}', favourite_genres = '{fantasy,poetry-drama}' where id = auth.uid();
 select pg_temp.expect('a reader saves their avatar and genres', (select avatar ->> 'eyes' = 'happy' and cardinality(favourite_genres) = 2 from public.profiles where id = auth.uid()));
@@ -517,8 +530,8 @@ select pg_temp.expect('closing a group removes its posts, and keeps the book', (
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));

@@ -467,6 +467,8 @@ dialog > * + * { margin-top: 1rem; }
 .page-count { flex: 1; text-align: center; color: var(--muted); font-weight: 600; font-size: 0.875rem; }
 .book-stage[data-single] { gap: 0.65rem; padding: 0.6rem 0.6rem 5.5rem; }
 .book-stage[data-single] .book-frame { --page-w: min(100cqw, 34rem); --page-h: max(20rem, 100dvh - 13.25rem); width: var(--page-w); }
+/* The notice above the book takes some height, so the page buttons stay clear of BookieBee */
+.reader:has(.analysis) .book-stage[data-single] .book-frame { --page-h: max(20rem, 100dvh - 18.25rem); }
 .book-stage[data-single] .book { translate: none; }
 .book-stage[data-single] .leaf { left: 0; }
 .book-stage[data-single] .face { padding: 1.35rem 1.2rem 2.4rem; border-radius: 14px; }
@@ -496,7 +498,7 @@ dialog > * + * { margin-top: 1rem; }
 
 /* The lamp. Off, the room goes dark, the page stays lit, and only the page buttons are left around it */
 .lamp-scene { pointer-events: none; }
-.reader { transition: background 0.8s ease; }
+.reader, .reader-bar, .face { transition: background-color 1.6s ease; }
 .reader main { position: relative; z-index: 1; }
 .lamp-glow { position: fixed; inset: 0; z-index: 0; opacity: 0; background: radial-gradient(circle at 50% 45%, rgb(255 214 110 / 0.16), transparent 60%); transition: opacity 1s ease; }
 .reader[data-lamp="off"] { background: #101118; }
