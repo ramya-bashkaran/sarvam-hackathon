@@ -17,7 +17,6 @@ const MAIN = [
 const MORE = [
   { href: "/practise", label: "Practise", icon: "M7 3h13v14H7ZM4 7v14h13" },
   { href: "/play", label: "Games", icon: "M7 8h10a5 5 0 0 1 4 8c-1.5 2-3.5 1-4.5-1h-9C6.5 17 4.5 18 3 16a5 5 0 0 1 4-8Zm0 2.5v3M5.5 12h3M16 11.5h.1M18 13h.1" },
-  { href: "/insights", label: "Your reading", icon: "M4 20V4m0 16h17M8 16v-4m4 4V8m4 8v-6m4 6V6" },
   { href: "/settings", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm.2-13h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z" },
 ];
 const PROFILE = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4.5 3-7 8-7s8 2.5 8 7";
@@ -89,7 +88,6 @@ export function Nav({ avatar, isGuest }: { avatar: unknown; isGuest: boolean }) 
           {avatar ? <Avatar traits={avatar} size={36} /> : <Icon d={PROFILE} size={22} />}
           <span className="menu-badge"><Icon d={MENU} size={11} /></span>
         </button>
-        <Link href="/home" className="top-brand">Readora</Link>
         <button type="button" className="round-button" aria-expanded={open === "bell"} aria-label={bellLabel} onClick={toggleBell}><Icon d={BELL} size={22} />{dot}</button>
       </header>
 
@@ -99,7 +97,6 @@ export function Nav({ avatar, isGuest }: { avatar: unknown; isGuest: boolean }) 
           <aside id="menu-drawer" className="drawer" aria-label="Menu" tabIndex={-1} ref={drawer}>
             <div className="drawer-head">
               {avatar ? <Avatar traits={avatar} size={48} /> : <Bee size={48} animated={false} />}
-              <strong>Readora</strong>
               <button type="button" className="drawer-close" aria-label="Close menu" onClick={close}><Icon d="M6 6l12 12M18 6 6 18" size={22} /></button>
             </div>
             <nav className="drawer-links" aria-label="More">{[profile, ...MORE].map((item) => <div key={item.href}>{link(item)}</div>)}</nav>
@@ -111,7 +108,6 @@ export function Nav({ avatar, isGuest }: { avatar: unknown; isGuest: boolean }) 
       <nav className="nav" data-expanded={wide || undefined} aria-label="Main">
         <div className="nav-head">
           <button type="button" aria-label={wide ? "Make the menu smaller" : "Keep the menu open"} aria-pressed={wide} onClick={() => setWide(!wide)}><Icon d={MENU} size={22} /></button>
-          <Link href="/home" className="brand"><Bee size={30} animated={false} />Readora</Link>
         </div>
         <ul>
           {MAIN.map((item) => <li key={item.href}>{link(item)}</li>)}

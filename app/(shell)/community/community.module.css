@@ -1,0 +1,147 @@
+.page {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 12rem;
+  padding: 1.9rem;
+  overflow: hidden;
+  border-radius: 25px;
+  background: linear-gradient(115deg, light-dark(#e9dcff, #2b2347), light-dark(#ffe4ed, #43243a));
+  color: light-dark(#49386d, #f4ecff);
+}
+
+.heroBody {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+  min-width: 0;
+}
+
+.heroBody h2 {
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.8rem);
+  font-weight: 900;
+}
+
+.heroBody p {
+  color: light-dark(#75648c, #cbbfe0);
+  font-weight: 600;
+}
+
+.heroBody .button {
+  gap: 0.4rem;
+}
+
+.heroArt {
+  flex: none;
+  filter: drop-shadow(0 10px 8px color-mix(in srgb, #7a5bd8 30%, transparent));
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--surface);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.stat strong {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.stat small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.statIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 14px;
+}
+
+.stat:nth-child(1) .statIcon {
+  background: light-dark(#eee5ff, #2e2645);
+  color: light-dark(#6b42b8, #c6b0ff);
+}
+
+.stat:nth-child(2) .statIcon {
+  background: light-dark(#ffe5ec, #42232f);
+  color: light-dark(#b83961, #fca2bf);
+}
+
+.stat:nth-child(3) .statIcon {
+  background: light-dark(#fff0d4, #3f3115);
+  color: light-dark(#a16d12, #fcd06a);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.head h2 {
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-radius: 22px;
+  background: var(--mark);
+  color: var(--ink);
+}
+
+.tip h2 {
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.tip p {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 45rem) {
+  .hero {
+    padding: 1.4rem;
+  }
+
+  .heroArt {
+    display: none;
+  }
+
+  .stats {
+    grid-template-columns: 1fr;
+  }
+}

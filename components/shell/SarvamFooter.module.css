@@ -1,0 +1,24 @@
+.footer {
+  position: relative;
+  z-index: 1;
+  width: min(68rem, 100%);
+  margin: 0 auto;
+  padding: 1rem 1.1rem calc(5.5rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.footer p {
+  max-width: none;
+}
+
+@media (min-width: 60rem) {
+  .footer {
+    width: min(68rem, calc(100% - 4.85rem));
+    margin-left: max(4.85rem, calc((100% - 68rem) / 2));
+    padding: 1rem 2.5rem 2.5rem;
+  }
+}

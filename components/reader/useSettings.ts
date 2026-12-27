@@ -14,9 +14,11 @@ export interface Settings {
   phone: boolean;
   /** The paper shifts a little with the mood of each scene. */
   moods: boolean;
+  /** Buttons and links make a soft sound when pressed. */
+  sound: boolean;
 }
 
-const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38, view: "pages", jar: false, phone: false, moods: true };
+const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38, view: "pages", jar: false, phone: false, moods: true, sound: true };
 const KEY = "readora-reader";
 const MODE_KEY = "readora-mode";
 const listeners = new Set<() => void>();
@@ -49,6 +51,15 @@ const subscribe = (listener: () => void) => {
 const within = (value: unknown, low: number, high: number, fallback: number) =>
   typeof value === "number" && value >= low && value <= high ? value : fallback;
 
+/** Reads the sound setting outside React, for event handlers that must see the latest value. */
+export function soundOn(): boolean {
+  try {
+    return JSON.parse(read(KEY) ?? "{}")?.sound !== false;
+  } catch {
+    return true;
+  }
+}
+
 export function useSettings() {
   const saved = useSyncExternalStore(subscribe, () => read(KEY), () => null);
   const mode = useSyncExternalStore(subscribe, () => read(MODE_KEY), () => null);
@@ -64,6 +75,7 @@ export function useSettings() {
     jar: parsed.jar === true,
     phone: parsed.phone === true,
     moods: parsed.moods !== false,
+    sound: parsed.sound !== false,
   };
   const change = useCallback((part: Partial<Settings>) => write(KEY, JSON.stringify({ ...JSON.parse(read(KEY) ?? "{}"), ...part })), []);
   const changeMode = useCallback((next: Mode) => {

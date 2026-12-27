@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type CSSProperties } from "react";
 import { Bee } from "@/components/bee/Bee";
+import { Glyph } from "@/components/Glyph";
 import { toTraits, TRAIT_KEYS, TRAITS, type Trait, type Traits } from "@/lib/avatar/traits";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "./Avatar";
@@ -11,7 +12,7 @@ const words = (option: string) => option.charAt(0).toUpperCase() + option.slice(
 const BURST = Array.from({ length: 12 }, (_, i) => {
   const angle = (i / 12) * Math.PI * 2;
   const reach = 90 + (i % 3) * 30;
-  return { x: `${Math.round(Math.cos(angle) * reach)}px`, y: `${Math.round(Math.sin(angle) * reach)}px`, symbol: ["✨", "⭐", "✦", "💜"][i % 4] };
+  return { x: `${Math.round(Math.cos(angle) * reach)}px`, y: `${Math.round(Math.sin(angle) * reach)}px`, symbol: ["✦", "✧"][i % 2] };
 });
 
 /** Draws the reader. They can describe themselves for a first version, then change every part. */
@@ -88,7 +89,7 @@ export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: un
       </div>
       <div className="av-workspace">
         <section className="av-card av-preview" aria-label="Preview">
-          <div className="av-head"><span>✨ Your avatar</span><span className="av-live">● LIVE PREVIEW</span></div>
+          <div className="av-head"><span><Glyph name="sparkle" size={18} /> Your avatar</span><span className="av-live">● LIVE PREVIEW</span></div>
           <div className="av-stage">
             <div key={`bee-${tick}`} className="av-bee"><Bee size={64} action={celebrate ? "hearts" : "flutter"} /></div>
             <div key={`pop-${tick}`} className="av-pop"><div className="av-float"><Avatar traits={traits} size={200} label="Your avatar" /></div></div>
@@ -124,7 +125,7 @@ export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: un
             ))}
           </fieldset>
           <div className="av-actions">
-            <button type="button" className="av-soft" disabled={busy !== null} onClick={surprise}><span className="av-dice" aria-hidden="true">🎲</span> Surprise me</button>
+            <button type="button" className="av-soft" disabled={busy !== null} onClick={surprise}><Glyph name="dice" size={18} /> Surprise me</button>
             <button type="button" className="av-save" disabled={busy !== null} onClick={() => void save()}>{busy === "saving" ? "Saving…" : "Save avatar →"}</button>
           </div>
           <p role="status" className="muted">{message}</p>

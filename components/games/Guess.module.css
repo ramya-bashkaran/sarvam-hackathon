@@ -1,0 +1,240 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.intro {
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 0;
+}
+
+.progressWrap {
+  width: 100%;
+  height: 10px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.clueTitle {
+  font-size: 1.35rem;
+  font-weight: 900;
+  text-align: center;
+  margin: 0.25rem 0;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.clueTitle:focus {
+  outline: none;
+}
+
+.noticeBox {
+  background: light-dark(#def5e4, #183a22);
+  border: 1.5px solid light-dark(#2b7a42, #7bdba0);
+  color: light-dark(#0c4422, #d6fce0);
+  padding: 0.85rem 1.2rem;
+  border-radius: 14px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  text-align: center;
+  margin: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  align-items: center;
+}
+
+.inputField {
+  width: 100%;
+  max-width: 22rem;
+  padding: 0.85rem 1rem;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 14px;
+  outline: none;
+  font-weight: 800;
+  font-size: 1.35rem;
+  text-align: center;
+  letter-spacing: 0.12em;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.inputField:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.letterRack {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  max-width: 24rem;
+}
+
+.tileBtn {
+  min-width: 44px;
+  height: 48px;
+  padding: 0 0.6rem;
+  border-radius: 12px;
+  background: light-dark(#ede2ff, #2f2545);
+  color: light-dark(#5c39a3, #caaefc);
+  border: 1.5px solid light-dark(#d4beff, #4a3a6b);
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.tileBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.tileBtn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.tileBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.statusText {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-weight: 700;
+  margin: 0;
+  text-align: center;
+}
+
+.errorText {
+  font-size: 0.875rem;
+  color: #ff4a6e;
+  font-weight: 800;
+  margin: 0;
+  text-align: center;
+}
+
+.buttonRow {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.checkBtn {
+  padding: 0.7rem 1.4rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.checkBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.checkBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.checkBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.delBtn {
+  padding: 0.7rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.delBtn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.delBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.reviewList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviewItem {
+  padding: 0.85rem 1.1rem;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+}
+
+.reviewItem[data-correct="true"] {
+  border-color: light-dark(#2b7a42, #7bdba0);
+  background: light-dark(#def5e4, #183a22);
+}
+
+.reviewWord {
+  font-size: 1.1rem;
+  font-weight: 900;
+  margin-bottom: 0.25rem;
+  display: block;
+}
+
+.reviewClue {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.shaking {
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-6px);
+  }
+  40%, 80% {
+    transform: translateX(6px);
+  }
+}

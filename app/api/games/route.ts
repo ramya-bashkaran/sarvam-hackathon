@@ -1,4 +1,5 @@
 import { BeeProblem, checkReading, must } from "@/lib/bee/prepare";
+import { makeHoney, makeReflex } from "@/lib/games/arcade";
 import { makeLadder } from "@/lib/games/ladder";
 import ladderWords from "@/lib/games/ladder-words.json";
 import builderWords from "@/lib/games/builder-words.json";
@@ -36,6 +37,8 @@ export async function POST(httpRequest: Request) {
       if (kind === "number") ({ puzzle, key } = makeNumber(hard));
       else if (kind === "equation") ({ puzzle, key } = makeEquation(hard));
       else if (kind === "builder") ({ puzzle, key } = makeBuilder({ common: builderWords.common.split(" "), rest: builderWords.rest.split(" ") }, hard));
+      else if (kind === "honey") ({ puzzle } = makeHoney());
+      else if (kind === "reflex") ({ puzzle } = makeReflex());
       else puzzle = makeLadder(ladderWords.common.split(" "), hard ? 5 : 3);
     }
     const id = must(await supabase.rpc("create_game", { what: kind, puzzle, key, ...from })) as string | null;
