@@ -14,6 +14,9 @@ describe("Reading a model's JSON", () => {
     ['{"a": "அவன் "போ" என்றான்", "b": "two\nlines"}', { a: 'அவன் "போ" என்றான்', b: "two\nlines" }],
     ['{"a": "it\\\'s fine", "b": [1, 2,],}', { a: "it's fine", b: [1, 2] }],
     ['{"idea": "It ends with a "quote"", "passage": 2}', { idea: 'It ends with a "quote"', passage: 2 }],
+    ['{"summary": "The giant is called "selfish", "proud" and "alone", until spring.", "passage": 4}', { summary: 'The giant is called "selfish", "proud" and "alone", until spring.', passage: 4 }],
+    ['{"ideas": [{"idea": "He said "go", "now", or "never"", "passage": 2}, {"idea": "Rest", "passage": 3}]}', { ideas: [{ idea: 'He said "go", "now", or "never"', passage: 2 }, { idea: "Rest", passage: 3 }] }],
+    ['{"a": "one", "b": ["x "y", 2, "z"], "c": null}', { a: "one", b: ['x "y', 2, "z"], c: null }],
   ])("repairs %s", (text, value) => expect(readJson(text)).toEqual(value));
   it("still refuses what isn't JSON", () => {
     expect(() => readJson("Sorry, I can't do that.")).toThrow();

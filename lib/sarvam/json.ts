@@ -12,12 +12,13 @@ export function readJson(raw: string): unknown {
 }
 
 /** Whether a quotation mark here can end the string, judged by what follows it. */
-function closes(text: string, at: number, isKey: boolean): boolean {
+function closes(text: string, at: number, isKey: boolean, inObject: boolean): boolean {
   const rest = text.slice(at + 1).trimStart();
   if (isKey) return rest.startsWith(":");
   if (rest === "" || /^[}\]]/.test(rest)) return true;
-  // A comma ends a string only when another value or name comes next.
-  return /^,\s*("[^"]*"\s*:|["{[\d\-}\]]|true\b|false\b|null\b)/.test(rest);
+  // In an object, a comma ends the string only when another name comes next. The comma in "calm", "proud" is part of the sentence.
+  if (inObject) return /^,\s*("[^"]*"\s*:|\})/.test(rest);
+  return /^,\s*(["{[\d\-\]]|true\b|false\b|null\b)/.test(rest);
 }
 
 function repair(text: string): string {
@@ -42,7 +43,7 @@ function repair(text: string): string {
       const next = text[++i] ?? "";
       out += /["\\/bfnrtu]/.test(next) ? c + next : next;
     } else if (c === '"') {
-      if (closes(text, i, isKey)) inside = false;
+      if (closes(text, i, isKey, open.at(-1) === "{")) inside = false;
       else out += "\\";
       out += c;
     } else {
