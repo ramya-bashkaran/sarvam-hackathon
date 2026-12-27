@@ -571,12 +571,119 @@ select pg_temp.expect('badges are private', (select count(*) = 0 from public.bad
 select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('closing a group removes its posts, and keeps the book', (select count(*) = 0 from public.group_posts) and (select count(*) = 1 from public.books where id = :'book_id'));
 
+-- WhatsApp: linked with a one-time code, and answered through the service role only.
+reset role;
+\set chitra '''00000000-0000-0000-0000-00000000000c'''
+\set devi '''00000000-0000-0000-0000-00000000000d'''
+insert into auth.users values (:chitra), (:devi);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select public.make_whatsapp_code() as code \gset asha_old_
+select public.make_whatsapp_code() as code \gset asha_
+select pg_temp.expect('a code is eight letters or digits', :'asha_code' ~ '^[0-9A-F]{8}$' and :'asha_code' <> :'asha_old_code');
+select pg_temp.blocked('a reader reads the codes', 'select * from private.whatsapp_codes');
+select pg_temp.blocked('a reader links a number', format('select public.redeem_whatsapp_code(%L, ''+919800000001'')', :'asha_code'));
+select pg_temp.blocked('a reader writes a link', format('insert into public.whatsapp_links (user_id, phone) values (%L, ''+919800000009'')', :asha));
+select pg_temp.blocked('a reader marks a message as seen', $$select public.whatsapp_first_time('SM0')$$);
+select pg_temp.blocked('a reader spends someone else''s chat', format('select public.whatsapp_chat_allowance(%L)', :bala));
+select pg_temp.blocked('a reader spends someone else''s speech', format('select public.whatsapp_speech_allowance(%L)', :bala));
+select pg_temp.blocked('a reader spends someone else''s voice replies', format('select public.whatsapp_voice_allowance(%L)', :bala));
+select pg_temp.blocked('a reader leaves someone a late answer', format('select public.keep_whatsapp_reply(%L, ''hello'')', :bala));
+select pg_temp.blocked('a reader takes someone''s late answer', format('select * from public.take_whatsapp_reply(%L)', :bala));
+select pg_temp.blocked('a reader reads late answers', 'select * from private.whatsapp_waiting');
+-- Two readers with the same phone, such as a guest who started again.
+select set_config('request.jwt.claims', '{"is_anonymous":true}', false);
+select pg_temp.expect('a guest makes a code too', public.make_whatsapp_code() is not null);
+select public.make_whatsapp_code() as code \gset asha_
+select set_config('request.jwt.claims', '', false);
+select set_config('request.jwt.claim.sub', :bala, false);
+select public.make_whatsapp_code() as code \gset bala_
+reset role; set role service_role;
+select pg_temp.expect('a wrong code is refused', public.redeem_whatsapp_code('ZZZZZZZZ', '+919800000001') = 'invalid');
+select pg_temp.expect('a newer code replaces the older one', public.redeem_whatsapp_code(:'asha_old_code', '+919800000001') = 'invalid');
+select pg_temp.expect('the code links the number', public.redeem_whatsapp_code(lower(:'asha_code'), '+919800000001') = 'ok');
+select pg_temp.expect('a code works once', public.redeem_whatsapp_code(:'asha_code', '+919800000001') = 'invalid');
+select pg_temp.expect('a fresh code moves the number to its reader', public.redeem_whatsapp_code(:'bala_code', '+919800000001') = 'ok');
+select pg_temp.expect('and it leaves the old one', (select array_agg(user_id) = array[:bala::uuid] from public.whatsapp_links where phone = '+919800000001'));
+insert into public.whatsapp_links (user_id, phone) values (:asha, '+919800000007');
+reset role;
+select pg_temp.expect('a code is kept only as a hash', (select count(*) = 0 from private.whatsapp_codes where code_hash in (:'asha_code', :'bala_code')));
+set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select public.make_whatsapp_code() as code \gset asha_
+reset role;
+update private.whatsapp_codes set expires_at = now() - interval '1 minute' where user_id = :asha;
+set role service_role;
+select pg_temp.expect('an expired code is refused', public.redeem_whatsapp_code(:'asha_code', '+919800000003') = 'invalid');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :bala, false);
+select public.make_whatsapp_code() as code \gset bala_
+reset role; set role service_role;
+select pg_temp.expect('a new code links again', public.redeem_whatsapp_code(:'bala_code', '+919800000004') = 'ok');
+select pg_temp.expect('and replaces the number', (select phone = '+919800000004' from public.whatsapp_links where user_id = :bala) and (select count(*) = 1 from public.whatsapp_links where user_id = :bala));
+reset role; set role authenticated;
+select pg_temp.expect('a reader sees only their own link', (select count(*) = 1 and bool_and(user_id = :bala) from public.whatsapp_links));
+select pg_temp.blocked('a reader changes their link', 'update public.whatsapp_links set phone = ''+919800000005''');
+delete from public.whatsapp_links where user_id = :asha;
+reset role;
+select pg_temp.expect('a reader can''t remove another''s link', (select count(*) = 1 from public.whatsapp_links where user_id = :asha));
+set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+delete from public.whatsapp_links;
+reset role;
+select pg_temp.expect('a reader removes their own link', (select count(*) = 0 from public.whatsapp_links where user_id = :asha) and (select count(*) = 1 from public.whatsapp_links where user_id = :bala));
+
+set role service_role;
+select pg_temp.expect('a message is answered once', public.whatsapp_first_time('SM1') and not public.whatsapp_first_time('SM1') and public.whatsapp_first_time('SM2'));
+reset role;
+
+-- A late answer waits for its own reader, and is handed over once.
+set role service_role;
+select pg_temp.expect('nothing waits at first', (select state = 'none' from public.take_whatsapp_reply(:chitra)));
+select public.keep_whatsapp_reply(:chitra, null);
+select pg_temp.expect('it is still being worked on', (select state = 'waiting' and answer is null from public.take_whatsapp_reply(:chitra)));
+select public.keep_whatsapp_reply(:chitra, 'Because he was kind.');
+select pg_temp.expect('another reader gets nothing', (select state = 'none' from public.take_whatsapp_reply(:devi)));
+select pg_temp.expect('the reader gets it once', (select state = 'ready' and answer = 'Because he was kind.' from public.take_whatsapp_reply(:chitra)) and (select state = 'none' from public.take_whatsapp_reply(:chitra)));
+select public.keep_whatsapp_reply(:chitra, null);
+reset role;
+update private.whatsapp_waiting set created_at = now() - interval '5 minutes';
+set role service_role;
+select pg_temp.expect('work that was lost is not promised', (select state = 'none' from public.take_whatsapp_reply(:chitra)));
+reset role;
+
+-- Limits count for each reader and for everyone, and are the same ones the app uses.
+update private.daily_limits set per_reader = 2 where name in ('chat', 'speech', 'whatsapp_voice');
+set role service_role;
+select pg_temp.expect('chat is limited for each reader', public.whatsapp_chat_allowance(:chitra) and public.whatsapp_chat_allowance(:chitra) and not public.whatsapp_chat_allowance(:chitra) and public.whatsapp_chat_allowance(:devi));
+select pg_temp.expect('speech is limited for each reader', public.whatsapp_speech_allowance(:chitra) and public.whatsapp_speech_allowance(:chitra) and not public.whatsapp_speech_allowance(:chitra) and public.whatsapp_speech_allowance(:devi));
+select pg_temp.expect('voice replies are limited for each reader', public.whatsapp_voice_allowance(:chitra) and public.whatsapp_voice_allowance(:chitra) and not public.whatsapp_voice_allowance(:chitra) and public.whatsapp_voice_allowance(:devi));
+reset role;
+select pg_temp.expect('they count in the same places as the app', (select uses = 2 from private.ai_usage where user_id = :chitra) and (select clips = 2 from private.speech_usage where user_id = :chitra) and (select used = 2 from private.usage where name = 'whatsapp_voice' and user_id = :chitra));
+update private.daily_limits set per_reader = 100, everyone = 1 where name in ('chat', 'speech', 'whatsapp_voice');
+set role service_role;
+select pg_temp.expect('the shared limits stop everyone', not public.whatsapp_chat_allowance(:devi) and not public.whatsapp_speech_allowance(:devi) and not public.whatsapp_voice_allowance(:devi));
+reset role;
+update private.daily_limits set per_reader = 60, everyone = 2000 where name = 'chat';
+update private.daily_limits set per_reader = 30, everyone = 300 where name = 'speech';
+update private.daily_limits set per_reader = 10, everyone = 60 where name = 'whatsapp_voice';
+
+-- Voice replies are private, and only the service role handles them.
+insert into storage.objects (bucket_id, name) values ('whatsapp-voice', :asha || '/SM1.mp3');
+set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('a reader hears no voice replies directly', (select count(*) = 0 from storage.objects where bucket_id = 'whatsapp-voice'));
+select pg_temp.blocked('a reader saves a voice reply', format('insert into storage.objects (bucket_id, name) values (''whatsapp-voice'', ''%s/SM2.mp3'')', current_setting('request.jwt.claim.sub')));
+reset role;
+select pg_temp.expect('the voice bucket is private', (select not public from storage.buckets where id = 'whatsapp-voice'));
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','explanations','side_texts','chapter_meanings','saved_meanings','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_side(1)','claim_meaning(1)','meaning_gaps(null,1)','saved_gaps(1)','search_books(null,null,1)','search_saved(null,null,1)','save_explanation(gen_random_uuid(),0,''en'',''x'',''[]'','''')','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','explanations','side_texts','chapter_meanings','saved_meanings','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges','whatsapp_links']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_side(1)','claim_meaning(1)','meaning_gaps(null,1)','saved_gaps(1)','search_books(null,null,1)','search_saved(null,null,1)','save_explanation(gen_random_uuid(),0,''en'',''x'',''[]'','''')','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())','make_whatsapp_code()','redeem_whatsapp_code(''x'',''+919800000001'')','whatsapp_first_time(''x'')','whatsapp_chat_allowance(gen_random_uuid())','whatsapp_speech_allowance(gen_random_uuid())','whatsapp_voice_allowance(gen_random_uuid())']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));

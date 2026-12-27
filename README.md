@@ -63,6 +63,7 @@ Every AI feature in Readora runs on Sarvam.
 | What the reader sees | Sarvam product | Where to look |
 |---|---|---|
 | Talking out loud with BookieBee | Voice Agents | [`components/talk/useVoice.ts`](components/talk/useVoice.ts), [setup](docs/voice-agent.md) |
+| BookieBee on WhatsApp, by text or voice note | Chat, `saaras:v4` and `bulbul:v4-flash`, through Twilio | [`lib/whatsapp`](lib/whatsapp), [setup](docs/whatsapp.md) |
 | Chat, and talking by typing | `sarvam-105b-conversations` | [`lib/bee`](lib/bee), [`lib/talk`](lib/talk) |
 | Genre, summaries, cards, quizzes, word games, recall, podcast scripts, avatar suggestions | `sarvam-105b` | [`lib/cards`](lib/cards), [`lib/quiz`](lib/quiz), [`lib/podcast`](lib/podcast) |
 | Reading jumbled PDFs, scans and photos of pages | Document AI | [`lib/sarvam/documents.ts`](lib/sarvam/documents.ts) |
@@ -107,7 +108,7 @@ You need Node.js 22 or newer, a [Supabase](https://supabase.com) project and a [
 4. Add the free classics: `node supabase/ready-books/sql.mjs | psql "$DATABASE_URL"`
 5. Start with `npm run dev` and open http://127.0.0.1:3000.
 
-Voice needs one more step, in [`docs/voice-agent.md`](docs/voice-agent.md). Everything else works without it.
+Voice needs one more step, in [`docs/voice-agent.md`](docs/voice-agent.md). WhatsApp needs [`docs/whatsapp.md`](docs/whatsapp.md). Everything else works without them.
 
 | Command | What it checks |
 |---|---|
