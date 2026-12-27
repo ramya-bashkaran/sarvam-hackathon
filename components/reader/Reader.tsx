@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
+import { BeeJar } from "@/components/bee/BeeJar";
 import { isExtra } from "@/lib/books/extras";
 import type { ParagraphStyle } from "@/lib/books/types";
-import { pickedText, segments, type PickedText } from "@/lib/reader";
+import { pickedText, type PickedText } from "@/lib/reader";
 import { createClient } from "@/lib/supabase/client";
 import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
 import type { Annotation, LibraryItem } from "@/lib/types";
@@ -15,11 +16,14 @@ import { Quiz } from "@/components/quiz/Quiz";
 import { Talk } from "@/components/talk/Talk";
 import { useAnalysis } from "@/components/bee/useAnalysis";
 import { MAX_QUOTE } from "@/lib/bee/types";
+import { BeeLamp } from "./BeeLamp";
+import { Book, type BookHandle } from "./Book";
 import { Contents } from "./Contents";
+import { Passage } from "./Passage";
 import { ReaderSettings } from "./ReaderSettings";
 import { useKeepReading } from "./useKeepReading";
 import { useProgress } from "./useProgress";
-import { useSettings } from "./useSettings";
+import { useSettings, type Settings } from "./useSettings";
 
 interface Props {
   item: LibraryItem;
@@ -43,6 +47,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const router = useRouter();
   const book = item.books;
   const text = useRef<HTMLDivElement>(null);
+  const pages = useRef<BookHandle>(null);
   const [annotations, setAnnotations] = useState(initialAnnotations);
   const [override, setOverride] = useState<ThemeKey | null>(item.theme_override);
   const [panel, setPanel] = useState<Panel>(null);
@@ -50,9 +55,12 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const [writing, setWriting] = useState<{ picked: PickedText[]; note: string } | null>(null);
   const [message, setMessage] = useState("");
   const [ask, setAsk] = useState<BeeAsk | null>(null);
+  const [lamp, setLamp] = useState({ on: true, turns: 0 });
+  const [openAt, setOpenAt] = useState(startAt);
   const analysis = useAnalysis(book, readerId);
   const { settings, change, mode, changeMode } = useSettings();
-  const { place, save } = useProgress(item, position, paragraphs.length, startAt, text, !visiting);
+  const scrolling = settings.view === "scroll";
+  const { place, save, move } = useProgress(item, position, paragraphs.length, startAt, text, scrolling, !visiting);
   useKeepReading();
   const theme = override ?? analysis.genre;
   const lang = book.language === "other" ? undefined : book.language;
@@ -119,6 +127,12 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
     }
   }
 
+  function changeView(view: Settings["view"]) {
+    void save(); // Finds the place in the old view, so the new one opens there.
+    setOpenAt(place.current);
+    change({ view });
+  }
+
   async function finish() {
     await save(); // First, so a late save can't take the book back below 100%.
     const { error } = await createClient().from("library_entries").update({ shelf: "finished", percent: 100 }).eq("book_id", item.book_id).eq("user_id", item.user_id);
@@ -127,12 +141,12 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
     router.refresh();
   }
 
-  async function goTo(chapter: number, paragraph = 0, keepPanel = false) {
+  async function goTo(chapter: number, paragraph = 0, { keepPanel = false, offset = 0 } = {}) {
     if (chapter === position) {
-      const passage = text.current?.querySelector<HTMLElement>(`[data-p="${paragraph}"]`);
       // On wide screens the text sits beside the panel. On phones it is hidden behind it.
       if (!keepPanel || !window.matchMedia("(min-width: 64rem)").matches) setPanel(null);
-      passage?.scrollIntoView({ block: "center" });
+      if (scrolling) text.current?.querySelector(`[data-p="${paragraph}"]`)?.scrollIntoView({ block: "center" });
+      else pages.current?.show(paragraph, offset);
       return;
     }
     await save();
@@ -145,21 +159,54 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
     "--reader-size": `${settings.size}px`, "--reader-spacing": settings.spacing, "--reader-width": `${settings.width}rem`,
   } as React.CSSProperties;
 
+  const number = extra ? chapters[position] : `Chapter ${chapters.slice(0, position + 1).filter((c) => !isExtra(c)).length} of ${chapters.filter((c) => !isExtra(c)).length}`;
+  const heading = (
+    <>
+      {!extra && <p>{number}</p>}
+      <h1 className="book-title" lang={lang}>{chapters[position]}</h1>
+      {!extra && <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>}
+    </>
+  );
+  const closing = (
+    <>
+      {!extra && <section className="talk-invite" aria-labelledby="talk-invite">
+        <Bee outfit={theme} size={72} />
+        <div>
+          <h2 id="talk-invite">Finished this chapter?</h2>
+          <p>Talk it through with BookieBee, out loud or by typing. Or see what stayed with you.</p>
+        </div>
+        <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
+        <button className="button quiet" onClick={() => setPanel("quiz")}>Take the quiz</button>
+        {groups.map((g) => <Link key={g.id} className="button quiet" href={g.same ? `/community/${g.id}/${position}` : `/community/${g.id}`}>Discuss in {g.name}</Link>)}
+      </section>}
+
+      <nav className="chapter-nav" aria-label="Chapters">
+        {position > 0 && <button className="button quiet" onClick={() => void goTo(position - 1)}>Previous chapter</button>}
+        {last && book.owner_id === readerId && (book.format === "photo" || book.format === "pdf") && <Link className="button quiet" href={`/library/pages?book=${item.book_id}`}>Add more pages</Link>}
+        {last ? <button className="button" onClick={() => void finish()}>I finished this book</button> : <button className="button" onClick={() => void goTo(position + 1)}>Next chapter</button>}
+      </nav>
+    </>
+  );
+
   return (
-    <div className="reader" data-theme={theme} style={style}>
+    <div className="reader" data-theme={theme} data-lamp={lamp.on ? "on" : "off"} style={style}>
+      <BeeLamp on={lamp.on} turns={lamp.turns} outfit={theme} />
       <header className="reader-bar">
         <Link href="/library" className="bar-button" onClick={() => void save()}>Library</Link>
         <span className="bar-title" lang={lang}>{book.title}</span>
         <button className="bar-button" aria-expanded={panel === "contents"} onClick={() => setPanel(panel === "contents" ? null : "contents")}>Contents</button>
+        <button className="bar-button lamp-switch" aria-pressed={!lamp.on} aria-label="Dim the room" title={lamp.on ? "Dim the room" : "Lamp on"} onClick={() => setLamp({ on: !lamp.on, turns: lamp.turns + 1 })}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M8 3h8l4 9H4ZM12 12v8M8 20.5h8" /></svg>
+        </button>
         <button className="bar-button" onClick={() => void bookmark()}>Bookmark</button>
         <button className="bar-button" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? null : "settings")}>Display</button>
       </header>
 
       {panel === "contents" && (
-        <Contents chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p) => void goTo(c, p)} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
+        <Contents chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p, offset) => void goTo(c, p, { offset })} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
       )}
       {panel === "settings" && (
-        <ReaderSettings settings={settings} change={change} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} onClose={() => setPanel(null)} />
+        <ReaderSettings settings={settings} change={change} changeView={changeView} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} onClose={() => setPanel(null)} />
       )}
 
       {panel === "bee" && (
@@ -176,7 +223,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       {panel === "quiz" && (
         <Quiz
           bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme}
-          onGo={(p) => void goTo(position, p, true)} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
+          onGo={(p) => void goTo(position, p, { keepPanel: true })} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
         />
       )}
 
@@ -201,48 +248,22 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         {visiting && (
           <p className="notice analysis">You&apos;re looking at one passage. <Link href={`/read/${item.book_id}`}>Go back to your place</Link></p>
         )}
-        <div className="chapter-head atmosphere">
-          <div>
-            {!extra && <p>Chapter {chapters.slice(0, position + 1).filter((c) => !isExtra(c)).length} of {chapters.filter((c) => !isExtra(c)).length}</p>}
-            <h1 className="book-title" lang={lang}>{chapters[position]}</h1>
-            {!extra && <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>}
-          </div>
-          <Bee outfit={theme} size={104} label />
-        </div>
-
-        <div className="book-text" ref={text} lang={lang}>
-          {paragraphs.map((paragraph, i) => {
-            const marks = here.filter((a) => a.paragraph === i);
-            return (
-              <p key={i} data-p={i} data-style={styles[i]} lang={lang === "ta" && !/\p{Script=Tamil}/u.test(paragraph) ? "en" : undefined} role={styles[i] === "heading" ? "heading" : undefined} aria-level={styles[i] === "heading" ? 2 : undefined} data-linked={(visiting && i === startAt) || undefined} data-bookmarked={marks.some((a) => a.kind === "bookmark") || undefined}>
-                {segments(paragraph, marks).map((part, n) =>
-                  part.annotation ? (
-                    <mark key={n} data-kind={part.annotation.kind} title={part.annotation.note || undefined}>{part.text}</mark>
-                  ) : (
-                    <span key={n}>{part.text}</span>
-                  ),
-                )}
-              </p>
-            );
-          })}
-        </div>
-
-        {!extra && <section className="talk-invite" aria-labelledby="talk-invite">
-          <Bee outfit={theme} size={72} />
-          <div>
-            <h2 id="talk-invite">Finished this chapter?</h2>
-            <p>Talk it through with BookieBee, out loud or by typing. Or see what stayed with you.</p>
-          </div>
-          <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
-          <button className="button quiet" onClick={() => setPanel("quiz")}>Take the quiz</button>
-          {groups.map((g) => <Link key={g.id} className="button quiet" href={g.same ? `/community/${g.id}/${position}` : `/community/${g.id}`}>Discuss in {g.name}</Link>)}
-        </section>}
-
-        <nav className="chapter-nav" aria-label="Chapters">
-          {position > 0 && <button className="button quiet" onClick={() => void goTo(position - 1)}>Previous chapter</button>}
-          {last && book.owner_id === readerId && (book.format === "photo" || book.format === "pdf") && <Link className="button quiet" href={`/library/pages?book=${item.book_id}`}>Add more pages</Link>}
-          {last ? <button className="button" onClick={() => void finish()}>I finished this book</button> : <button className="button" onClick={() => void goTo(position + 1)}>Next chapter</button>}
-        </nav>
+        {scrolling ? (
+          <>
+            <div className="chapter-head atmosphere"><div>{heading}</div><Bee outfit={theme} size={104} label /></div>
+            <div className="book-text" ref={text} lang={lang}>
+              {paragraphs.map((paragraph, i) => <Passage key={i} index={i} text={paragraph} kind={styles[i]} marks={here} lang={lang} linked={visiting && i === startAt} />)}
+            </div>
+            {closing}
+          </>
+        ) : (
+          <Book
+            paragraphs={paragraphs} styles={styles} marks={here} lang={lang} startAt={openAt} linked={visiting ? startAt : null}
+            layoutKey={`${settings.size}/${settings.spacing}/${theme}`} rootRef={text} handle={pages} onPlace={move}
+            hasPrevious={position > 0} hasNext={!last} onEdge={(direction) => void goTo(position + direction)} chapterLabel={number}
+            title={<><Bee outfit={theme} size={104} label />{heading}</>} end={closing}
+          />
+        )}
       </main>
 
       {picked.length > 0 && !writing && (
@@ -267,9 +288,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           </div>
         </form>
       )}
-      {picked.length === 0 && !writing && panel === null && (
-        <button className="bee-button" onClick={() => openBee()}><Bee outfit={theme} size={52} />Ask BookieBee</button>
-      )}
+      <BeeJar outfit={theme} home={settings.jar} onHome={(jar) => change({ jar })} onOpen={() => openBee()} hidden={picked.length > 0 || writing !== null || panel !== null} />
       <p className="toast" role="status" key={message} hidden={!message} onAnimationEnd={() => setMessage("")}>{message}</p>
     </div>
   );

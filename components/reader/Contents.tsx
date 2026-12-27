@@ -7,7 +7,7 @@ interface Props {
   position: number;
   annotations: Annotation[];
   lang?: string;
-  onGo: (chapter: number, paragraph?: number) => void;
+  onGo: (chapter: number, paragraph?: number, offset?: number) => void;
   onRemove: (id: string) => void;
   onClose: () => void;
 }
@@ -29,7 +29,7 @@ export function Contents({ chapters, position, annotations, lang, onGo, onRemove
         <ul className="saved">
           {annotations.map((a) => (
             <li key={a.id}>
-              <button onClick={() => onGo(a.chapter_position, a.paragraph)}>
+              <button onClick={() => onGo(a.chapter_position, a.paragraph, a.start_offset)}>
                 <span className="muted small">{KINDS[a.kind]}, chapter {a.chapter_position + 1}</span>
                 {a.note && <strong>{a.note}</strong>}
                 <q lang={lang}>{a.quote.length > 120 ? `${a.quote.slice(0, 120)}…` : a.quote}</q>

@@ -43,7 +43,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 |---|---|---|
 | 1 | Accounts and library | Guest and email link, four formats, shelves, search |
 | 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
-| 1 | Reader | Position, bookmarks, highlights, notes, text settings |
+| 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each |
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
