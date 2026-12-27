@@ -19,7 +19,7 @@
 
 ## Why Readora
 
-Most of what we read is gone in a week. A summary doesn't help much, because somebody else did the thinking.
+We forget most of what we read. A summary doesn't help much, because somebody else did the thinking.
 
 In Readora you finish a chapter and talk it through with **BookieBee**, a bee who has read it too. The conversation becomes a **mental model card**: the idea, when to use it, when it fails, and an example from your own life. Later, BookieBee describes a real situation and asks which of your cards fits.
 
