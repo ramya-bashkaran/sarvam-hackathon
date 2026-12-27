@@ -21,7 +21,17 @@ describe("parseCommand", () => {
     expect(parseCommand("  Link ab12 cd34 ")).toEqual({ kind: "link", code: "ab12cd34" });
     expect(parseCommand("link")).toEqual({ kind: "link", code: "" });
   });
+  it("leaves a question that starts with link alone", () => {
+    expect(parseCommand("link the two chapters for me")).toEqual({ kind: "question", text: "link the two chapters for me" });
+  });
+  it("reads help and answer, in English and Tamil", () => {
+    for (const text of ["help", "Hi!", "hello", "உதவி", "வணக்கம்"]) expect(parseCommand(text)).toEqual({ kind: "help" });
+    for (const text of ["answer", "Answer.", "பதில்"]) expect(parseCommand(text)).toEqual({ kind: "answer" });
+    expect(parseCommand("answer this: who is he?")).toMatchObject({ kind: "question" });
+    expect(parseCommand("Hi, who is Holmes?")).toMatchObject({ kind: "question" });
+  });
   it("reads the book list and a number reply", () => {
+    expect(parseCommand("புத்தகம்")).toEqual({ kind: "books" });
     expect(parseCommand("book")).toEqual({ kind: "books" });
     expect(parseCommand("Books")).toEqual({ kind: "books" });
     expect(parseCommand(" 2 ")).toEqual({ kind: "pick", number: 2 });
@@ -74,7 +84,7 @@ describe("plainAnswer", () => {
     expect(plainAnswer("Maybe [9].", sources, "en")).toBe("Maybe.");
   });
   it("writes the note in Tamil", () => {
-    expect(plainAnswer("ஆம் [1].", sources, "ta")).toBe("ஆம்.\n\nமூலம் அத்தியாயம் 3");
+    expect(plainAnswer("ஆம் [1].", sources, "ta")).toBe("ஆம்.\n\nமூலம்: அத்தியாயம் 3");
   });
 });
 

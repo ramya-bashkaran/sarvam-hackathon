@@ -7,18 +7,18 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("twilio", async (original) => {
-  const real = await original<{ default: { validateRequest: unknown; getExpectedTwilioSignature: unknown } }>();
+  const real = await original<{ default: { validateRequest: unknown; getExpectedTwilioSignature: unknown; twiml: unknown } }>();
   const client = Object.assign(
     (...args: unknown[]) => {
       h.clientArgs = args;
       return { messages: { create: h.create } };
     },
-    { validateRequest: real.default.validateRequest, getExpectedTwilioSignature: real.default.getExpectedTwilioSignature },
+    { validateRequest: real.default.validateRequest, getExpectedTwilioSignature: real.default.getExpectedTwilioSignature, twiml: real.default.twiml },
   );
   return { default: client };
 });
 const { default: twilio } = await import("twilio");
-const { downloadMedia, MediaError, sendWhatsApp, validSignature } = await import("@/lib/whatsapp/twilio");
+const { downloadMedia, MediaError, replyXml, sendWhatsApp, validSignature, why } = await import("@/lib/whatsapp/twilio");
 
 const URL_ = "https://readora.example.com/api/whatsapp";
 const MEDIA = "https://api.twilio.com/2010-04-01/Accounts/AC1/Messages/MM1/Media/ME1";
@@ -103,25 +103,45 @@ describe("downloadMedia", () => {
 
 describe("sendWhatsApp", () => {
   it("sends a text reply from the bot number to the reader", async () => {
-    await expect(sendWhatsApp("+919800000001", "Hello")).resolves.toBe("SM123");
+    await expect(sendWhatsApp("+919800000001", { text: "Hello" })).resolves.toBe("SM123");
     expect(h.clientArgs).toEqual(["AC123", "secret-token", { timeout: 15000 }]);
     expect(h.create).toHaveBeenCalledWith({ from: "whatsapp:+14155238886", to: "whatsapp:+919800000001", body: "Hello" });
   });
   it("accepts a bot number that already has the whatsapp prefix", async () => {
     vi.stubEnv("TWILIO_WHATSAPP_NUMBER", "whatsapp:+14155238886");
-    await sendWhatsApp("+919800000001", "Hello");
+    await sendWhatsApp("+919800000001", { text: "Hello" });
     expect(h.create.mock.calls[0][0]).toMatchObject({ from: "whatsapp:+14155238886" });
   });
-  it("attaches one media file", async () => {
-    await sendWhatsApp("+919800000001", "Listen", "https://files.example.com/a.mp3");
-    expect(h.create.mock.calls[0][0]).toMatchObject({ mediaUrl: ["https://files.example.com/a.mp3"] });
+  it("sends a recording on its own, because WhatsApp drops text sent with audio", async () => {
+    await sendWhatsApp("+919800000001", { audio: "https://files.example.com/a.mp3" });
+    expect(h.create).toHaveBeenCalledWith({ from: "whatsapp:+14155238886", to: "whatsapp:+919800000001", mediaUrl: ["https://files.example.com/a.mp3"] });
   });
   it("cuts a long reply to Twilio's limit", async () => {
-    await sendWhatsApp("+919800000001", "word ".repeat(1000));
+    await sendWhatsApp("+919800000001", { text: "word ".repeat(1000) });
     expect((h.create.mock.calls[0][0].body as string).length).toBeLessThanOrEqual(1600);
   });
   it("passes on a failure from Twilio", async () => {
     h.create.mockRejectedValueOnce(new Error("Twilio said no"));
-    await expect(sendWhatsApp("+919800000001", "Hello")).rejects.toThrow("Twilio said no");
+    await expect(sendWhatsApp("+919800000001", { text: "Hello" })).rejects.toThrow("Twilio said no");
+  });
+});
+
+describe("replyXml", () => {
+  it("writes each reply as a plain message, with nothing in it read as markup", () => {
+    expect(replyXml(["Tom & Jerry <Media>x</Media>"])).toContain("<Response><Message>Tom &amp; Jerry &lt;Media&gt;x&lt;/Media&gt;</Message></Response>");
+  });
+  it("is empty when there is nothing to say", () => {
+    expect(replyXml([])).toMatch(/<Response\s*\/>$/);
+  });
+  it("cuts a long reply and drops characters XML can't hold", () => {
+    expect(replyXml(["word ".repeat(1000)]).length).toBeLessThan(1700);
+    expect(replyXml(["a\u0000b\u0008c"])).toContain("<Message>abc</Message>");
+  });
+});
+
+describe("why", () => {
+  it("names Twilio's code and hides the reader's number", () => {
+    expect(why(Object.assign(new Error("The number whatsapp:+919800000001 is unverified."), { code: 21608 }))).toBe("Twilio 21608: The number whatsapp:(number) is unverified.");
+    expect(why("odd")).toBe("unknown error");
   });
 });

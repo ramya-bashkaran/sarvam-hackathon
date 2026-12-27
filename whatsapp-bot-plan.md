@@ -1,5 +1,7 @@
 # WhatsApp BookieBee plan
 
+> Built. Two decisions changed since: guests can link too, and a fresh code moves a number to its new library. How it works now is in [`docs/whatsapp.md`](docs/whatsapp.md).
+
 ## Overview
 
 Let a reader talk to BookieBee on WhatsApp, by text or voice note, using Twilio. This follows the Sarvam cookbook (https://docs.sarvam.ai/api/cookbook/guides/whats-app-bot), rebuilt as a Next.js route that reuses Readora's own Sarvam wrappers instead of the cookbook's Flask script.

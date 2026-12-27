@@ -47,6 +47,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each. The paper shifts with the mood of each scene |
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
+| 1 | BookieBee on WhatsApp | Questions about the book being read, by text or voice note. It only replies, never writes first |
 | 1 | Quizzes | Five questions per chapter, three question types |
 | 1 | Explain it back | The reader puts the chapter in their own words and sees which ideas came across. No lives |
 | 1 | Search by meaning | "The part where he forgives his friend" finds passages, notes and cards, in one book or all of them. Never past the reader's chapter |

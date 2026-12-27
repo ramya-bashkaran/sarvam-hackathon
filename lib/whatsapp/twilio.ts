@@ -53,15 +53,32 @@ export async function downloadMedia(url: string, maxBytes = MAX_RECORDING): Prom
   return { bytes: new Uint8Array(Buffer.concat(chunks)), type: response.headers.get("content-type") ?? "" };
 }
 
-/** Sends a text reply, with one media file if there is one. Returns Twilio's message id. */
-export async function sendWhatsApp(phone: string, body: string, mediaUrl?: string): Promise<string> {
+/**
+ * Sends one message and returns Twilio's id for it. A recording goes on its own,
+ * because WhatsApp drops any text sent along with audio.
+ */
+export async function sendWhatsApp(phone: string, message: { text: string } | { audio: string }): Promise<string> {
   const client = twilio(setting("TWILIO_ACCOUNT_SID"), setting("TWILIO_AUTH_TOKEN"), { timeout: TIMEOUT_MS });
   const from = setting("TWILIO_WHATSAPP_NUMBER").replace(/^whatsapp:/i, "");
-  const message = await client.messages.create({
+  const sent = await client.messages.create({
     from: `whatsapp:${from}`,
     to: `whatsapp:${phone}`,
-    body: cutForWhatsApp(body),
-    ...(mediaUrl && { mediaUrl: [mediaUrl] }),
+    ...("text" in message ? { body: cutForWhatsApp(message.text) } : { mediaUrl: [message.audio] }),
   });
-  return message.sid;
+  return sent.sid;
+}
+
+/** The same replies, written into the answer to Twilio's own request. */
+export function replyXml(texts: string[]): string {
+  const response = new twilio.twiml.MessagingResponse();
+  // XML can't hold control characters, so one would spoil the whole reply.
+  for (const text of texts) response.message(cutForWhatsApp(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ""));
+  return response.toString();
+}
+
+/** What went wrong, for the server log. Twilio's own messages can name the reader's number, so numbers are hidden. */
+export function why(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown error";
+  const code = (error as { code?: unknown }).code;
+  return `${typeof code === "number" ? `Twilio ${code}: ` : ""}${error.message}`.replace(/\+?\d{8,}/g, "(number)");
 }

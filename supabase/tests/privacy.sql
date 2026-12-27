@@ -588,8 +588,13 @@ select pg_temp.blocked('a reader marks a message as seen', $$select public.whats
 select pg_temp.blocked('a reader spends someone else''s chat', format('select public.whatsapp_chat_allowance(%L)', :bala));
 select pg_temp.blocked('a reader spends someone else''s speech', format('select public.whatsapp_speech_allowance(%L)', :bala));
 select pg_temp.blocked('a reader spends someone else''s voice replies', format('select public.whatsapp_voice_allowance(%L)', :bala));
+select pg_temp.blocked('a reader leaves someone a late answer', format('select public.keep_whatsapp_reply(%L, ''hello'')', :bala));
+select pg_temp.blocked('a reader takes someone''s late answer', format('select * from public.take_whatsapp_reply(%L)', :bala));
+select pg_temp.blocked('a reader reads late answers', 'select * from private.whatsapp_waiting');
+-- Two readers with the same phone, such as a guest who started again.
 select set_config('request.jwt.claims', '{"is_anonymous":true}', false);
-select pg_temp.blocked('a guest makes a code', 'select public.make_whatsapp_code()');
+select pg_temp.expect('a guest makes a code too', public.make_whatsapp_code() is not null);
+select public.make_whatsapp_code() as code \gset asha_
 select set_config('request.jwt.claims', '', false);
 select set_config('request.jwt.claim.sub', :bala, false);
 select public.make_whatsapp_code() as code \gset bala_
@@ -598,8 +603,9 @@ select pg_temp.expect('a wrong code is refused', public.redeem_whatsapp_code('ZZ
 select pg_temp.expect('a newer code replaces the older one', public.redeem_whatsapp_code(:'asha_old_code', '+919800000001') = 'invalid');
 select pg_temp.expect('the code links the number', public.redeem_whatsapp_code(lower(:'asha_code'), '+919800000001') = 'ok');
 select pg_temp.expect('a code works once', public.redeem_whatsapp_code(:'asha_code', '+919800000001') = 'invalid');
-select pg_temp.expect('a number can''t link to two readers', public.redeem_whatsapp_code(:'bala_code', '+919800000001') = 'taken');
-select pg_temp.expect('the refused code still works for a free number', public.redeem_whatsapp_code(:'bala_code', '+919800000002') = 'ok');
+select pg_temp.expect('a fresh code moves the number to its reader', public.redeem_whatsapp_code(:'bala_code', '+919800000001') = 'ok');
+select pg_temp.expect('and it leaves the old one', (select array_agg(user_id) = array[:bala::uuid] from public.whatsapp_links where phone = '+919800000001'));
+insert into public.whatsapp_links (user_id, phone) values (:asha, '+919800000007');
 reset role;
 select pg_temp.expect('a code is kept only as a hash', (select count(*) = 0 from private.whatsapp_codes where code_hash in (:'asha_code', :'bala_code')));
 set role authenticated;
@@ -630,6 +636,21 @@ select pg_temp.expect('a reader removes their own link', (select count(*) = 0 fr
 
 set role service_role;
 select pg_temp.expect('a message is answered once', public.whatsapp_first_time('SM1') and not public.whatsapp_first_time('SM1') and public.whatsapp_first_time('SM2'));
+reset role;
+
+-- A late answer waits for its own reader, and is handed over once.
+set role service_role;
+select pg_temp.expect('nothing waits at first', (select state = 'none' from public.take_whatsapp_reply(:chitra)));
+select public.keep_whatsapp_reply(:chitra, null);
+select pg_temp.expect('it is still being worked on', (select state = 'waiting' and answer is null from public.take_whatsapp_reply(:chitra)));
+select public.keep_whatsapp_reply(:chitra, 'Because he was kind.');
+select pg_temp.expect('another reader gets nothing', (select state = 'none' from public.take_whatsapp_reply(:devi)));
+select pg_temp.expect('the reader gets it once', (select state = 'ready' and answer = 'Because he was kind.' from public.take_whatsapp_reply(:chitra)) and (select state = 'none' from public.take_whatsapp_reply(:chitra)));
+select public.keep_whatsapp_reply(:chitra, null);
+reset role;
+update private.whatsapp_waiting set created_at = now() - interval '5 minutes';
+set role service_role;
+select pg_temp.expect('work that was lost is not promised', (select state = 'none' from public.take_whatsapp_reply(:chitra)));
 reset role;
 
 -- Limits count for each reader and for everyone, and are the same ones the app uses.

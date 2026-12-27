@@ -15,15 +15,20 @@ export function phoneFrom(sender: string | null | undefined): string | null {
 export type Command =
   | { kind: "link"; code: string }
   | { kind: "books" }
+  | { kind: "help" }
+  | { kind: "answer" }
   | { kind: "pick"; number: number }
   | { kind: "question"; text: string };
 
 /** Reads what the reader sent. A bare number answers the list that "book" shows. */
 export function parseCommand(body: string): Command {
   const text = body.trim();
-  const link = text.match(/^link(?:\s+(.*))?$/i);
+  // A code, or one word that may be a mistyped one. "Link the two chapters for me" is a question.
+  const link = text.match(/^link(?:\s+((?:[0-9a-f]\s*){8}|\S{1,12}))?$/i);
   if (link) return { kind: "link", code: (link[1] ?? "").replace(/\s+/g, "") };
-  if (/^books?$/i.test(text)) return { kind: "books" };
+  if (/^(books?|புத்தகம்|புத்தகங்கள்)$/i.test(text)) return { kind: "books" };
+  if (/^(help|hi|hello|hey|start|உதவி|வணக்கம்)[!. ]*$/i.test(text)) return { kind: "help" };
+  if (/^(answer|பதில்)[!. ]*$/i.test(text)) return { kind: "answer" };
   if (/^\d{1,2}$/.test(text)) return { kind: "pick", number: Number(text) };
   return { kind: "question", text };
 }
@@ -43,7 +48,7 @@ export function cutForWhatsApp(text: string, max = MAX_MESSAGE): string {
   return `${window.slice(0, cut).trimEnd()}…`;
 }
 
-const FROM = { en: "From", ta: "மூலம்" };
+const FROM = { en: "From", ta: "மூலம்:" };
 const CHAPTER = { en: ["chapter", "chapters"], ta: ["அத்தியாயம்", "அத்தியாயம்"] };
 
 /** WhatsApp shows no markdown and can't open a passage, so "[3]" becomes a note of the chapters used. */
@@ -64,8 +69,8 @@ export function plainAnswer(text: string, sources: Source[], language: ReplyLang
 
 export const REPLIES = {
   notLinked: {
-    en: "Link your Readora account first. In Readora, open Profile and tap Link WhatsApp. Then send me: link CODE",
-    ta: "முதலில் உங்கள் Readora கணக்கை இணைக்கவும். Readora-வில் Profile பகுதியைத் திறந்து Link WhatsApp என்பதை அழுத்துங்கள். பிறகு இதை அனுப்புங்கள்: link CODE",
+    en: "Hi, I'm BookieBee! Link your Readora library first. In Readora, open Profile and tap Link WhatsApp. Then send me: link CODE",
+    ta: "வணக்கம், நான் BookieBee! முதலில் உங்கள் Readora நூலகத்தை இணைக்கவும். Readora-வில் Profile பகுதியைத் திறந்து Link WhatsApp என்பதை அழுத்துங்கள். பிறகு இதை அனுப்புங்கள்: link CODE",
   },
   linked: {
     en: "Done! Your WhatsApp is linked. Ask me about your book, or send a voice note. Send \"book\" to change the book.",
@@ -75,9 +80,17 @@ export const REPLIES = {
     en: "That code didn't work. It may have expired or been used already. Get a new one in Readora and try again.",
     ta: "அந்தக் குறியீடு வேலை செய்யவில்லை. அது காலாவதியாகியிருக்கலாம் அல்லது ஏற்கனவே பயன்படுத்தப்பட்டிருக்கலாம். Readora-வில் புதிய குறியீட்டைப் பெற்று மீண்டும் முயலுங்கள்.",
   },
-  numberTaken: {
-    en: "This number is already linked to another Readora account.",
-    ta: "இந்த எண் ஏற்கனவே வேறொரு Readora கணக்குடன் இணைக்கப்பட்டுள்ளது.",
+  thinking: {
+    en: "Still thinking. Send \"answer\" in a moment and I'll tell you.",
+    ta: "இன்னும் யோசிக்கிறேன். சிறிது நேரத்தில் \"answer\" என்று அனுப்புங்கள், சொல்கிறேன்.",
+  },
+  nothingWaiting: {
+    en: "No answer is waiting. Ask me your question again.",
+    ta: "காத்திருக்கும் பதில் எதுவும் இல்லை. உங்கள் கேள்வியை மீண்டும் கேளுங்கள்.",
+  },
+  cantOpen: {
+    en: "I can't open pictures or files here. Type your question, or send a voice note.",
+    ta: "படங்களையும் கோப்புகளையும் என்னால் இங்கே திறக்க முடியாது. உங்கள் கேள்வியை எழுதுங்கள், அல்லது குரல் செய்தி அனுப்புங்கள்.",
   },
   limitReached: {
     en: "You've reached today's limit for BookieBee on WhatsApp. It starts again tomorrow. You can keep reading in the app.",
@@ -117,6 +130,12 @@ export function bookListText(titles: string[], current: number, language: ReplyL
   const intro = language === "ta" ? "உங்கள் புத்தகங்கள்:" : "Your books:";
   const outro = language === "ta" ? "மாற்ற ஒரு எண்ணை அனுப்புங்கள்." : "Reply with a number to switch.";
   return `${intro}\n${lines.join("\n")}\n\n${outro}`;
+}
+
+export function helpText(title: string, language: ReplyLanguage = "en"): string {
+  return language === "ta"
+    ? `வணக்கம், நான் BookieBee! "${shortTitle(title)}" பற்றி எதையும் கேளுங்கள். எழுதலாம், அல்லது குரல் செய்தி அனுப்பலாம். நீங்கள் படித்த இடம் வரை மட்டுமே சொல்வேன்.\n\nபுத்தகத்தை மாற்ற "book" என்று அனுப்புங்கள்.`
+    : `Hi, I'm BookieBee! Ask me anything about "${shortTitle(title)}". Type it, or send a voice note. I only talk about what you've read so far.\n\nSend "book" to change the book.`;
 }
 
 export function switchedText(title: string, language: ReplyLanguage = "en"): string {

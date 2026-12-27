@@ -14,8 +14,11 @@ const h = vi.hoisted(() => ({
   saved: [] as [string, unknown][],
   updated: [] as [string, unknown][],
   sent: [] as string[],
-  media: [] as (string | undefined)[],
+  media: [] as string[],
+  order: [] as string[],
   sendFails: false,
+  audioFails: false,
+  chatTakes: 0,
   note: null as null | { bytes: Uint8Array; type: string } | "too_large",
   transcript: "Who is Holmes?",
   transcribed: [] as unknown[],
@@ -64,10 +67,12 @@ vi.mock("@/lib/whatsapp/twilio", async (original) => {
   const real = await original<typeof import("@/lib/whatsapp/twilio")>();
   return {
     ...real,
-    sendWhatsApp: async (_phone: string, text: string, mediaUrl?: string) => {
+    sendWhatsApp: async (_phone: string, message: { text: string } | { audio: string }) => {
       if (h.sendFails) throw new Error("Twilio is down");
-      h.sent.push(text);
-      h.media.push(mediaUrl);
+      if ("audio" in message && h.audioFails) throw new Error("Twilio can't send audio");
+      h.order.push("audio" in message ? "audio" : "text");
+      if ("audio" in message) h.media.push(message.audio);
+      else h.sent.push(message.text);
       return "SMx";
     },
     downloadMedia: async () => {
@@ -115,6 +120,7 @@ vi.mock("@/lib/sarvam/client", async (original) => {
     chatStream: async function* (request: unknown) {
       h.steps.push("chat");
       h.streamed.push(request);
+      if (h.chatTakes) await new Promise((done) => setTimeout(done, h.chatTakes));
       if (h.streamFails) throw new real.SarvamError("failed");
       yield* h.pieces;
       return false;
@@ -122,7 +128,7 @@ vi.mock("@/lib/sarvam/client", async (original) => {
   };
 });
 
-const { handleMessage } = await import("@/lib/whatsapp/handle");
+const { handleMessage, replyWithin } = await import("@/lib/whatsapp/handle");
 
 const entry = (bookId: string, title: string, furthest: number, openedAt: string | null) => ({ book_id: bookId, furthest_chapter: furthest, last_opened_at: openedAt, books: { title } });
 const say = (body: string, sid = "SM1") => handleMessage({ sid, phone: PHONE, body });
@@ -140,6 +146,9 @@ beforeEach(() => {
     updated: [],
     sent: [],
     media: [],
+    order: [],
+    audioFails: false,
+    chatTakes: 0,
     note: { bytes: new Uint8Array([1, 2, 3, 4]), type: "audio/ogg" },
     transcript: "Who is Holmes?",
     transcribed: [],
@@ -186,13 +195,10 @@ describe("a number that is not linked", () => {
     expect(h.rpcCalls.find(([name]) => name === "redeem_whatsapp_code")?.[1]).toEqual({ code: "ab12cd34", phone_number: PHONE });
     expect(h.sent[0]).toContain("linked");
   });
-  it("is told when the code failed, or the number belongs to someone else", async () => {
+  it("is told when the code failed", async () => {
     h.rpc.redeem_whatsapp_code = "invalid";
     await say("link nope", "SM2");
-    h.rpc.redeem_whatsapp_code = "taken";
-    await say("link AB12CD34", "SM3");
     expect(h.sent[0]).toContain("didn't work");
-    expect(h.sent[1]).toContain("already linked");
   });
   it("can't pick or list books", async () => {
     await say("book", "SM2");
@@ -208,6 +214,8 @@ describe("a text question from a linked reader", () => {
     expect(readerId).toBe(READER);
     expect(request).toMatchObject({ bookId: BOOK_B, chapter: 5, action: "ask", question: "Who is Holmes?", wholeBook: false, language: "en" });
     expect(h.prepared).toHaveLength(1);
+    // Search by meaning needs a signed-in reader, so it isn't tried.
+    expect((h.prepared[0] as unknown[])[5]).toBe(true);
     expect(h.sent).toEqual(["Holmes is a detective.\n\nFrom chapter 3"]);
   });
   it("saves both lines for that reader, book and chapter", async () => {
@@ -329,6 +337,8 @@ describe("a voice note from a linked reader", () => {
     expect(h.checked[0]).toMatchObject({ 2: { question: "ஹோம்ஸ் யார்?", language: "ta" } });
     expect(h.sent).toHaveLength(1);
     expect(h.media).toEqual(["https://files.example.com/reader-1/SM9.mp3?seconds=600"]);
+    // On their own and text first, because WhatsApp drops text sent along with audio.
+    expect(h.order).toEqual(["text", "audio"]);
     expect(h.uploaded).toEqual([["whatsapp-voice", "reader-1/SM9.mp3", { contentType: "audio/mpeg", upsert: true }]]);
     expect(h.spoken).toHaveLength(1);
     expect(h.spoken[0]).toMatchObject({ 1: "ta" });
@@ -351,15 +361,21 @@ describe("a voice note from a linked reader", () => {
     h.rpc.whatsapp_voice_allowance = false;
     await note();
     expect(h.sent).toHaveLength(1);
-    expect(h.media).toEqual([undefined]);
+    expect(h.media).toEqual([]);
     expect(h.spoken).toEqual([]);
   });
   it("gets only the text when Sarvam can't speak", async () => {
     h.speechFails = true;
     await note();
     expect(h.sent).toHaveLength(1);
-    expect(h.media).toEqual([undefined]);
+    expect(h.media).toEqual([]);
     expect(h.uploaded).toEqual([]);
+  });
+  it("keeps its text, and gets no apology, when the recording can't be sent", async () => {
+    h.audioFails = true;
+    await note();
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]).toContain("Holmes");
   });
   it("is told when nothing was heard, without asking Sarvam to answer", async () => {
     h.transcript = "";
@@ -406,8 +422,94 @@ describe("a text question", () => {
     await say("Who is Holmes?");
     expect(h.spoken).toEqual([]);
     expect(h.uploaded).toEqual([]);
-    expect(h.media).toEqual([undefined]);
+    expect(h.media).toEqual([]);
     expect(h.rpcCalls.some(([name]) => name === "whatsapp_voice_allowance")).toBe(false);
   });
 });
 
+
+describe("short messages that aren't questions", () => {
+  it("says hello and explains itself, without using Sarvam", async () => {
+    await say("hi");
+    expect(h.sent[0]).toContain('"The Happy Prince"');
+    expect(h.sent[0]).toContain('Send "book"');
+    expect(h.streamed).toEqual([]);
+  });
+  it("follows the profile language, because a command doesn't show one", async () => {
+    h.tables.profiles = { level: "beginner", language: "ta" };
+    await say("help");
+    await say("book", "SM2");
+    expect(h.sent[0]).toMatch(/\p{Script=Tamil}/u);
+    expect(h.sent[1]).toContain("உங்கள் புத்தகங்கள்");
+  });
+  it("answers a question in its own language, whatever the profile says", async () => {
+    h.tables.profiles = { level: "beginner", language: "ta" };
+    await say("Who is Holmes?");
+    expect(h.checked[0]).toMatchObject({ 2: { language: "en" } });
+  });
+  it("says it can't open a picture", async () => {
+    await handleMessage({ sid: "SM1", phone: PHONE, body: "", otherFile: true });
+    expect(h.sent[0]).toContain("can't open pictures");
+    expect(h.streamed).toEqual([]);
+  });
+  it("answers the words that came with a picture", async () => {
+    await handleMessage({ sid: "SM1", phone: PHONE, body: "Who is Holmes?", otherFile: true });
+    expect(h.sent[0]).toContain("Holmes is a detective");
+  });
+});
+
+describe("a reply that goes back inside Twilio's own request", () => {
+  const ask = (body: string, media?: { url: string; type: string }) => replyWithin({ sid: "SM1", phone: PHONE, body, media }, 40);
+
+  it("holds the whole answer, and sends nothing of its own", async () => {
+    const { texts, rest } = await ask("Who is Holmes?");
+    await rest;
+    expect(texts).toEqual(["Holmes is a detective.\n\nFrom chapter 3"]);
+    expect(h.order).toEqual([]);
+    expect(h.rpcCalls.some(([name]) => name === "keep_whatsapp_reply")).toBe(false);
+  });
+  it("answers a voice note in text only, because there is no time to record", async () => {
+    const { texts } = await ask("", { url: "https://api.twilio.com/media/ME1", type: "audio/ogg" });
+    expect(texts).toHaveLength(1);
+    expect(h.spoken).toEqual([]);
+    expect(h.uploaded).toEqual([]);
+  });
+  it("says it is still thinking when the answer is slow, and keeps the answer for later", async () => {
+    h.chatTakes = 80;
+    const { texts, rest } = await ask("Who is Holmes?");
+    expect(texts[0]).toContain('Send "answer"');
+    const kept = () => h.rpcCalls.filter(([name]) => name === "keep_whatsapp_reply").map(([, args]) => args);
+    expect(kept()).toEqual([{ reader: READER, answer: null }]);
+    await rest;
+    expect(kept()[1]).toEqual({ reader: READER, answer: "Holmes is a detective.\n\nFrom chapter 3" });
+    expect(h.saved).toHaveLength(1);
+  });
+  it("keeps the apology when a slow answer fails", async () => {
+    h.chatTakes = 80;
+    h.streamFails = true;
+    await (await ask("Who is Holmes?")).rest;
+    expect(h.rpcCalls.at(-1)?.[1]).toMatchObject({ answer: expect.stringContaining("Sorry") });
+  });
+  it("gives nothing for a message that was already answered", async () => {
+    h.rpc.whatsapp_first_time = false;
+    expect((await ask("Who is Holmes?")).texts).toEqual([]);
+  });
+});
+
+describe('"answer"', () => {
+  it("hands over the late answer", async () => {
+    h.rpc.take_whatsapp_reply = [{ state: "ready", answer: "Holmes is a detective." }];
+    await say("answer");
+    expect(h.sent).toEqual(["Holmes is a detective."]);
+    expect(h.rpcCalls.at(-1)).toEqual(["take_whatsapp_reply", { reader: READER }]);
+    expect(h.streamed).toEqual([]);
+  });
+  it("says when it isn't ready, or when nothing is waiting", async () => {
+    h.rpc.take_whatsapp_reply = [{ state: "waiting", answer: null }];
+    await say("answer");
+    h.rpc.take_whatsapp_reply = [{ state: "none", answer: null }];
+    await say("answer", "SM2");
+    expect(h.sent[0]).toContain("Still thinking");
+    expect(h.sent[1]).toContain("No answer is waiting");
+  });
+});

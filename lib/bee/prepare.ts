@@ -51,8 +51,10 @@ async function related(supabase: SupabaseClient, question: string, book: string)
   }
 }
 
-/** Collects only what BookieBee may see, then writes the prompt. */
-export async function prepareChat(supabase: SupabaseClient, readerId: string, request: BeeRequest, reading: Reading, level: "beginner" | "experienced"): Promise<Prepared> {
+/** Collects only what BookieBee may see, then writes the prompt. Search by meaning needs a signed-in reader, so WhatsApp asks for words only. */
+export async function prepareChat(
+  supabase: SupabaseClient, readerId: string, request: BeeRequest, reading: Reading, level: "beginner" | "experienced", wordsOnly = false,
+): Promise<Prepared> {
   const lastChapter = request.wholeBook ? reading.book.chapter_count - 1 : reading.furthest;
   const summary = request.action === "summarise";
   const words = summary ? [] : keywords(`${request.question} ${request.quote}`);
@@ -66,7 +68,7 @@ export async function prepareChat(supabase: SupabaseClient, readerId: string, re
       ? supabase.from("bee_messages").select("role, content").eq("user_id", readerId).eq("book_id", request.bookId)
           .eq("chapter_position", request.chapter).order("id", { ascending: false }).limit(6)
       : { data: [], error: null },
-    summary ? [] : related(supabase, `${request.question} ${request.quote}`.trim(), request.bookId),
+    summary || wordsOnly ? [] : related(supabase, `${request.question} ${request.quote}`.trim(), request.bookId),
   ]);
   const chapter = must(chapterRow) as { title: string; paragraphs: string[] } | null;
   if (!chapter) throw new BeeProblem(404, "We couldn't find that chapter.");

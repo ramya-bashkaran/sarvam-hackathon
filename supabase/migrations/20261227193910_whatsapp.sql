@@ -35,10 +35,19 @@ create table private.whatsapp_events (
 );
 alter table private.whatsapp_events enable row level security;
 
+-- An answer that took too long to go back inside Twilio's own request. It waits here until the reader sends "answer".
+-- An empty reply means BookieBee is still working on it.
+create table private.whatsapp_waiting (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  reply text check (char_length(reply) <= 2000),
+  created_at timestamptz not null default now()
+);
+alter table private.whatsapp_waiting enable row level security;
+
 -- Voice replies on WhatsApp are paid for by the clip.
 insert into private.daily_limits values ('whatsapp_voice', 10, 60);
 
--- Gives a signed-in reader, not a guest, a new code. An older unused code stops working.
+-- Gives a reader or guest a new code. An older unused code stops working.
 create function private.make_whatsapp_code() returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -48,9 +57,6 @@ begin
   if reader is null then
     raise exception 'not_signed_in' using errcode = '42501';
   end if;
-  if coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'is_anonymous', 'false')::boolean then
-    raise exception 'guests_cannot_link' using errcode = '42501';
-  end if;
   insert into private.whatsapp_codes as c (user_id, code_hash, expires_at, used)
   values (reader, encode(sha256(convert_to(made, 'utf8')), 'hex'), now() + interval '10 minutes', false)
   on conflict (user_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, used = false;
@@ -58,7 +64,8 @@ begin
 end;
 $$;
 
--- Links a phone number to the reader who made the code: 'ok', 'invalid' (wrong, used or expired) or 'taken'.
+-- Links a phone number to the reader who made the code: 'ok', or 'invalid' when it is wrong, used or expired.
+-- The code proves the account and WhatsApp proves the phone, so a number that was linked elsewhere moves here.
 create function private.redeem_whatsapp_code(code text, phone_number text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -70,9 +77,7 @@ begin
     and not c.used and c.expires_at > now()
   for update;
   if not found then return 'invalid'; end if;
-  if exists (select 1 from public.whatsapp_links l where l.phone = phone_number and l.user_id <> found_code.user_id) then
-    return 'taken';
-  end if;
+  delete from public.whatsapp_links l where l.phone = phone_number and l.user_id <> found_code.user_id;
   update private.whatsapp_codes c set used = true where c.user_id = found_code.user_id;
   insert into public.whatsapp_links as l (user_id, phone) values (found_code.user_id, phone_number)
   on conflict (user_id) do update set phone = excluded.phone, book_id = null, created_at = now();
@@ -90,6 +95,31 @@ begin
   insert into private.whatsapp_events (message_sid) values (sid) on conflict do nothing;
   get diagnostics added = row_count;
   return added = 1;
+end;
+$$;
+
+-- Keeps a late answer for a reader. An empty one says BookieBee is still working, and clears an older answer.
+create function private.keep_whatsapp_reply(reader uuid, answer text) returns void
+language sql security definer set search_path = '' as $$
+  insert into private.whatsapp_waiting as w (user_id, reply) values (reader, left(answer, 2000))
+  on conflict (user_id) do update set reply = excluded.reply, created_at = now();
+$$;
+
+-- Hands over a late answer once: 'none', 'waiting', or 'ready' with the answer.
+create function private.take_whatsapp_reply(reader uuid) returns table (state text, answer text)
+language plpgsql security definer set search_path = '' as $$
+declare
+  kept private.whatsapp_waiting;
+begin
+  select * into kept from private.whatsapp_waiting w where w.user_id = reader and w.created_at > now() - interval '1 day' for update;
+  if not found then return query select 'none', null::text; return; end if;
+  if kept.reply is null then
+    -- Work never takes this long, so it was lost on the way.
+    return query select case when kept.created_at > now() - interval '3 minutes' then 'waiting' else 'none' end, null::text;
+    return;
+  end if;
+  delete from private.whatsapp_waiting w where w.user_id = reader;
+  return query select 'ready', kept.reply;
 end;
 $$;
 
@@ -153,6 +183,10 @@ create function public.redeem_whatsapp_code(code text, phone_number text) return
 language sql security invoker set search_path = '' as $$ select private.redeem_whatsapp_code(code, phone_number); $$;
 create function public.whatsapp_first_time(sid text) returns boolean
 language sql security invoker set search_path = '' as $$ select private.whatsapp_first_time(sid); $$;
+create function public.keep_whatsapp_reply(reader uuid, answer text) returns void
+language sql security invoker set search_path = '' as $$ select private.keep_whatsapp_reply(reader, answer); $$;
+create function public.take_whatsapp_reply(reader uuid) returns table (state text, answer text)
+language sql security invoker set search_path = '' as $$ select * from private.take_whatsapp_reply(reader); $$;
 create function public.whatsapp_chat_allowance(reader uuid) returns boolean
 language sql security invoker set search_path = '' as $$ select private.whatsapp_chat_allowance(reader); $$;
 create function public.whatsapp_speech_allowance(reader uuid) returns boolean
@@ -161,11 +195,11 @@ create function public.whatsapp_voice_allowance(reader uuid) returns boolean
 language sql security invoker set search_path = '' as $$ select private.whatsapp_voice_allowance(reader); $$;
 
 revoke execute on function
-  private.make_whatsapp_code(), private.redeem_whatsapp_code(text, text), private.whatsapp_first_time(text),
+  private.make_whatsapp_code(), private.redeem_whatsapp_code(text, text), private.whatsapp_first_time(text), private.keep_whatsapp_reply(uuid, text), private.take_whatsapp_reply(uuid),
   private.whatsapp_chat_allowance(uuid), private.whatsapp_speech_allowance(uuid), private.whatsapp_voice_allowance(uuid)
   from public;
 revoke execute on function
-  public.make_whatsapp_code(), public.redeem_whatsapp_code(text, text), public.whatsapp_first_time(text),
+  public.make_whatsapp_code(), public.redeem_whatsapp_code(text, text), public.whatsapp_first_time(text), public.keep_whatsapp_reply(uuid, text), public.take_whatsapp_reply(uuid),
   public.whatsapp_chat_allowance(uuid), public.whatsapp_speech_allowance(uuid), public.whatsapp_voice_allowance(uuid)
   from public, anon, authenticated;
 
@@ -173,11 +207,13 @@ revoke execute on function
 grant execute on function private.make_whatsapp_code(), public.make_whatsapp_code() to authenticated;
 grant usage on schema private to service_role;
 grant execute on function
-  private.redeem_whatsapp_code(text, text), private.whatsapp_first_time(text),
+  private.redeem_whatsapp_code(text, text), private.whatsapp_first_time(text), private.keep_whatsapp_reply(uuid, text), private.take_whatsapp_reply(uuid),
   private.whatsapp_chat_allowance(uuid), private.whatsapp_speech_allowance(uuid), private.whatsapp_voice_allowance(uuid),
-  public.redeem_whatsapp_code(text, text), public.whatsapp_first_time(text),
+  public.redeem_whatsapp_code(text, text), public.whatsapp_first_time(text), public.keep_whatsapp_reply(uuid, text), public.take_whatsapp_reply(uuid),
   public.whatsapp_chat_allowance(uuid), public.whatsapp_speech_allowance(uuid), public.whatsapp_voice_allowance(uuid)
   to service_role;
+-- BookieBee finds passages by words, always after checking that the book is in the reader's library.
+grant execute on function public.find_passages(uuid, text[], integer, integer) to service_role;
 
 -- Voice replies, at <reader>/<message id>.mp3. No reader policies: only the service role saves a file or signs its link.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

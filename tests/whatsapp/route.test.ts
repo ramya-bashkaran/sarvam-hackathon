@@ -1,18 +1,28 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   valid: true,
   checked: [] as [string | null, Record<string, string>][],
   handled: [] as unknown[],
   later: [] as (() => unknown)[],
+  within: 0,
+  restDone: false,
 }));
 
 vi.mock("next/server", () => ({ after: (task: () => unknown) => h.later.push(task) }));
 vi.mock("@/lib/whatsapp/twilio", () => ({
   validSignature: (signature: string | null, params: Record<string, string>) => (h.checked.push([signature, params]), h.valid),
+  replyXml: (texts: string[]) => `<Response>${texts.map((t) => `<Message>${t}</Message>`).join("")}</Response>`,
 }));
-vi.mock("@/lib/whatsapp/handle", () => ({ handleMessage: async (message: unknown) => void h.handled.push(message) }));
+vi.mock("@/lib/whatsapp/handle", () => ({
+  handleMessage: async (message: unknown) => void h.handled.push(message),
+  replyWithin: async (message: unknown, milliseconds: number) => {
+    h.handled.push(message);
+    h.within = milliseconds;
+    return { texts: ["Hello"], rest: Promise.resolve().then(() => { h.restDone = true; }) };
+  },
+}));
 
 const { POST } = await import("@/app/api/whatsapp/route");
 
@@ -21,8 +31,10 @@ const post = (fields: Record<string, string>, headers: Record<string, string> = 
 const fields = { MessageSid: "SM1", From: "whatsapp:+919800000001", Body: "Who is Holmes?" };
 
 beforeEach(() => {
-  Object.assign(h, { valid: true, checked: [], handled: [], later: [] });
+  Object.assign(h, { valid: true, checked: [], handled: [], later: [], within: 0, restDone: false });
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("the WhatsApp webhook", () => {
   it("rejects a request Twilio did not sign, and does nothing", async () => {
@@ -64,7 +76,16 @@ describe("the WhatsApp webhook", () => {
     await h.later[1]();
     expect(h.handled).toEqual([
       { sid: "SM1", phone: "+919800000001", body: "", media: { url: "https://api.twilio.com/media/ME1", type: "audio/ogg" } },
-      { sid: "SM2", phone: "+919800000001", body: "Who is Holmes?" },
+      { sid: "SM2", phone: "+919800000001", body: "Who is Holmes?", otherFile: true },
     ]);
+  });
+  it("puts the reply in this answer when TWILIO_REPLY is webhook, well inside Twilio's 15 seconds", async () => {
+    vi.stubEnv("TWILIO_REPLY", "webhook");
+    const response = await post(fields);
+    expect(await response.text()).toBe("<Response><Message>Hello</Message></Response>");
+    expect(h.within).toBeLessThanOrEqual(13_000);
+    // Anything unfinished keeps running after the answer.
+    await h.later[0]();
+    expect(h.restDone).toBe(true);
   });
 });

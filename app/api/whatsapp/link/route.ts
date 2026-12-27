@@ -2,11 +2,10 @@ import { must } from "@/lib/must";
 import { getReader } from "@/lib/supabase/server";
 import { problem } from "@/lib/talk/answer";
 
-/** Gives the signed-in reader a one-time code to send to the bot. A new code replaces any older one. */
+/** Gives the reader or guest a one-time code to send to the bot. A new code replaces any older one. */
 export async function POST() {
   const { supabase, reader } = await getReader();
   if (!reader) return problem(401, "Sign in to link WhatsApp.");
-  if (reader.isGuest) return problem(403, "Add an email and password to link WhatsApp.");
   try {
     const code = must(await supabase.rpc("make_whatsapp_code"));
     if (typeof code !== "string") throw new Error("No code came back.");

@@ -7,8 +7,8 @@ import { transcribe } from "@/lib/sarvam/listen";
 import { speak, VOICES } from "@/lib/sarvam/speech";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MAX_NOTE_SECONDS, oggSeconds } from "./audio";
-import { bookListText, cutForWhatsApp, parseCommand, plainAnswer, reply, replyLanguage, switchedText, type ReplyLanguage } from "./messages";
-import { downloadMedia, MediaError, sendWhatsApp } from "./twilio";
+import { bookListText, cutForWhatsApp, helpText, parseCommand, plainAnswer, reply, replyLanguage, switchedText, type ReplyLanguage } from "./messages";
+import { downloadMedia, MediaError, sendWhatsApp, why } from "./twilio";
 
 export interface Incoming {
   /** Twilio's id for the message. */
@@ -16,12 +16,27 @@ export interface Incoming {
   /** The sender, as "+919800000001". */
   phone: string;
   body: string;
-  /** A voice note the reader sent. Pictures and other files never get here. */
+  /** A voice note the reader sent. */
   media?: { url: string; type: string };
+  /** True when a picture or another file came along. We can't open those. */
+  otherFile?: boolean;
 }
 
 type Admin = ReturnType<typeof createAdminClient>;
-type Send = (text: string, mediaUrl?: string) => Promise<unknown>;
+type Send = (text: string) => Promise<unknown>;
+
+/** What we know so far about one message. */
+interface State {
+  /** The language of the reply. It changes once we know more, such as what a voice note said. */
+  language: ReplyLanguage;
+  readerId?: string;
+}
+
+/** How replies travel. Without a way to play audio, a voice note gets only the text. */
+interface Way {
+  say: Send;
+  play?: (audioUrl: string) => Promise<unknown>;
+}
 
 interface Entry {
   bookId: string;
@@ -57,29 +72,61 @@ async function profileOf(admin: Admin, readerId: string): Promise<{ level: "begi
   return { level: row?.level === "experienced" ? "experienced" : "beginner", language: row?.language === "ta" ? "ta" : "en" };
 }
 
-/** Reads one WhatsApp message from a reader and sends back the reply. Never throws. */
+/** Reads one WhatsApp message from a reader and sends the reply as its own message. Never throws. */
 export async function handleMessage(message: Incoming): Promise<void> {
-  // The language of the reply. It changes once we know more, such as what a voice note said.
-  const state = { language: replyLanguage(message.body) };
-  const send: Send = (text, mediaUrl) => sendWhatsApp(message.phone, text, mediaUrl);
+  await answer(message, { language: replyLanguage(message.body) }, {
+    say: (text) => sendWhatsApp(message.phone, { text }),
+    play: (audio) => sendWhatsApp(message.phone, { audio }),
+  });
+}
+
+/**
+ * Reads one message and gives the reply back, for Twilio accounts that may only answer inside Twilio's own request.
+ * Twilio waits 15 seconds. When BookieBee needs longer, the reader is told to send "answer", and `rest` finishes the work.
+ */
+export async function replyWithin(message: Incoming, milliseconds: number): Promise<{ texts: string[]; rest: Promise<void> }> {
+  const state: State = { language: replyLanguage(message.body) };
+  const texts: string[] = [];
+  const work = answer(message, state, { say: async (text) => void texts.push(text) });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const inTime = await Promise.race([
+    work.then(() => true),
+    new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), milliseconds); }),
+  ]);
+  clearTimeout(timer);
+  const { readerId, language } = state;
+  if (inTime || texts.length) return { texts: texts.splice(0), rest: work };
+  // The database itself is slow, so there is nowhere to keep the answer either.
+  if (!readerId) return { texts: [reply("failed", language)], rest: work };
+
+  const keep = async (text: string | null) => {
+    const { error } = await createAdminClient().rpc("keep_whatsapp_reply", { reader: readerId, answer: text });
+    if (error) console.error("Could not keep a late WhatsApp answer", error.message);
+  };
+  await keep(null);
+  return { texts: [reply("thinking", language)], rest: work.then(() => keep(texts.join("\n\n") || reply("failed", state.language))) };
+}
+
+async function answer(message: Incoming, state: State, way: Way): Promise<void> {
   try {
     const admin = createAdminClient();
     // Twilio may send a message twice. Only the first is answered.
     if (!must(await admin.rpc("whatsapp_first_time", { sid: message.sid }))) return;
-    await respond(admin, message, state, send);
+    await respond(admin, message, state, way);
   } catch (error) {
-    console.error("A WhatsApp message failed", error instanceof Error ? error.message : "unknown error");
+    console.error("A WhatsApp message failed", why(error));
     const text = error instanceof BeeProblem ? error.message : reply("failed", state.language);
-    await send(text).catch((again) => console.error("The WhatsApp apology failed", again instanceof Error ? again.message : "unknown error"));
+    await way.say(text).catch((again) => console.error("The WhatsApp apology failed", why(again)));
   }
 }
 
-async function respond(admin: Admin, message: Incoming, state: { language: ReplyLanguage }, send: Send): Promise<void> {
+async function respond(admin: Admin, message: Incoming, state: State, way: Way): Promise<void> {
+  const send = way.say;
   const command = parseCommand(message.body);
 
   if (command.kind === "link") {
     const result = must(await admin.rpc("redeem_whatsapp_code", { code: command.code, phone_number: message.phone }));
-    await send(reply(result === "ok" ? "linked" : result === "taken" ? "numberTaken" : "linkFailed", state.language));
+    await send(reply(result === "ok" ? "linked" : "linkFailed", state.language));
     return;
   }
 
@@ -89,7 +136,21 @@ async function respond(admin: Admin, message: Incoming, state: { language: Reply
     return;
   }
   const readerId = link.user_id;
-  if (!message.media && command.kind === "question" && !command.text) return;
+  state.readerId = readerId;
+  const nothingSaid = !message.media && command.kind === "question" && !command.text;
+  if (nothingSaid && !message.otherFile) return;
+  const profile = await profileOf(admin, readerId);
+  // A question shows its own language. "book" or a picture doesn't, so the profile decides.
+  if ((command.kind !== "question" || !command.text) && state.language === "en") state.language = profile.language;
+  if (nothingSaid) {
+    await send(reply("cantOpen", state.language));
+    return;
+  }
+  if (command.kind === "answer") {
+    const [late] = must(await admin.rpc("take_whatsapp_reply", { reader: readerId })) as { state: string; answer: string | null }[];
+    await send(late?.answer ?? reply(late?.state === "waiting" ? "thinking" : "nothingWaiting", state.language));
+    return;
+  }
 
   const entries = await libraryOf(admin, readerId);
   if (!entries.length) {
@@ -99,16 +160,20 @@ async function respond(admin: Admin, message: Incoming, state: { language: Reply
   const book = currentBook(entries, link.book_id);
 
   if (message.media) {
-    const profile = await profileOf(admin, readerId);
-    state.language = profile.language;
     const heard = await listen(admin, readerId, message.media, profile.language, send);
     if (heard === null) return;
     state.language = replyLanguage(heard);
-    await ask(admin, readerId, book, heard, state.language, send, message.sid, true);
+    const spoken = await ask(admin, readerId, book, heard, state.language, profile.level, send);
+    // The text has already arrived, so a problem with the recording costs the reader nothing.
+    if (spoken && way.play) await playReply(admin, readerId, message.sid, spoken, state.language, way.play);
     return;
   }
 
   const { language } = state;
+  if (command.kind === "help") {
+    await send(helpText(book.title, language));
+    return;
+  }
   if (command.kind === "books" || (command.kind === "pick" && !entries[command.number - 1])) {
     const listed = entries.slice(0, LISTED);
     const list = bookListText(listed.map((e) => e.title), listed.indexOf(book), language);
@@ -122,7 +187,7 @@ async function respond(admin: Admin, message: Incoming, state: { language: Reply
     await send(switchedText(chosen.title, language));
     return;
   }
-  if (command.kind === "question") await ask(admin, readerId, book, command.text, language, send, message.sid, false);
+  if (command.kind === "question") await ask(admin, readerId, book, command.text, language, profile.level, send);
 }
 
 /** Turns a voice note into text, in the language on the reader's profile. Answers null after telling the reader why it can't. */
@@ -153,39 +218,40 @@ async function listen(admin: Admin, readerId: string, media: { url: string; type
   return text;
 }
 
-/** Answers a question from the book and chapter the reader has reached, the same way the app does. */
-async function ask(admin: Admin, readerId: string, book: Entry, question: string, language: ReplyLanguage, send: Send, sid: string, voice: boolean): Promise<void> {
+/** Answers a question from the book and chapter the reader has reached, the same way the app does. Gives back the text it sent. */
+async function ask(admin: Admin, readerId: string, book: Entry, question: string, language: ReplyLanguage, level: "beginner" | "experienced", send: Send): Promise<string | null> {
   const request = beeRequest.parse({ bookId: book.bookId, chapter: book.furthest, paragraph: 0, action: "ask", question: question.slice(0, MAX_QUESTION), language, wholeBook: false });
   if (!sarvamIsReady()) throw new SarvamError("setup");
 
-  const profile = await profileOf(admin, readerId);
+  // This client passes every privacy rule, so checkReading must come first: it looks only in this reader's own library.
   const reading = await checkReading(admin, readerId, request);
-  const prepared = await prepareChat(admin, readerId, request, reading, profile.level);
+  const prepared = await prepareChat(admin, readerId, request, reading, level, true);
   if (!must(await admin.rpc("whatsapp_chat_allowance", { reader: readerId }))) {
     await send(reply("limitReached", language));
-    return;
+    return null;
   }
 
-  let answer = "";
-  for await (const piece of chatStream(prepared.chat)) answer += piece;
-  answer = answer.trim().slice(0, 12_000);
-  if (!answer) throw new SarvamError("invalid");
+  let said = "";
+  for await (const piece of chatStream(prepared.chat)) said += piece;
+  said = said.trim().slice(0, 12_000);
+  if (!said) throw new SarvamError("invalid");
 
   const row = { user_id: readerId, book_id: book.bookId, chapter_position: book.furthest, action: "ask", quote: "" };
   const { error } = await admin.from("bee_messages").insert([
     { ...row, role: "reader", content: request.question, sources: [] },
-    { ...row, role: "bee", content: answer, sources: usedSources(answer, prepared.sources) },
+    { ...row, role: "bee", content: said, sources: usedSources(said, prepared.sources) },
   ]);
   if (error) console.error("Could not save BookieBee's WhatsApp answer", error.message);
 
-  const text = plainAnswer(answer, prepared.sources, language);
-  await send(text, voice ? await voiceReply(admin, readerId, sid, text, language) : undefined);
+  const text = plainAnswer(said, prepared.sources, language);
+  await send(text);
+  return text;
 }
 
-/** A link to the answer read aloud, or undefined when it can't be made. The text reply goes out either way. */
-async function voiceReply(admin: Admin, readerId: string, sid: string, text: string, language: ReplyLanguage): Promise<string | undefined> {
+/** Sends the answer read aloud. Never throws, because the text has already gone out. */
+async function playReply(admin: Admin, readerId: string, sid: string, text: string, language: ReplyLanguage, play: NonNullable<Way["play"]>): Promise<void> {
   try {
-    if (!must(await admin.rpc("whatsapp_voice_allowance", { reader: readerId }))) return undefined;
+    if (!must(await admin.rpc("whatsapp_voice_allowance", { reader: readerId }))) return;
     const audio = await speak(cutForWhatsApp(text, MAX_SPOKEN), language, VOICES[language].bee);
     const files = admin.storage.from("whatsapp-voice");
     // Only the newest reply is kept for each reader. Older ones go before the new one is saved.
@@ -196,9 +262,8 @@ async function voiceReply(admin: Admin, readerId: string, sid: string, text: str
     if (saved.error) throw new Error(saved.error.message);
     const signed = await files.createSignedUrl(path, VOICE_LINK_SECONDS);
     if (signed.error) throw new Error(signed.error.message);
-    return signed.data.signedUrl;
+    await play(signed.data.signedUrl);
   } catch (error) {
-    console.error("The WhatsApp voice reply failed", error instanceof Error ? error.message : "unknown error");
-    return undefined;
+    console.error("The WhatsApp voice reply failed", why(error));
   }
 }

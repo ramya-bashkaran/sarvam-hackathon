@@ -53,10 +53,10 @@ describe("making a WhatsApp code", () => {
     expect((await POST()).status).toBe(401);
     expect(h.rpcCalls).toEqual([]);
   });
-  it("refuses a guest", async () => {
+  it("gives a guest a code too", async () => {
     h.reader = { id: "g1", isGuest: true };
-    expect((await POST()).status).toBe(403);
-    expect(h.rpcCalls).toEqual([]);
+    expect((await POST()).status).toBe(200);
+    expect(h.rpcCalls).toEqual(["make_whatsapp_code"]);
   });
   it("gives a plain message when the database fails", async () => {
     h.rpcResult = { data: null, error: { message: "connection string leaked" } };

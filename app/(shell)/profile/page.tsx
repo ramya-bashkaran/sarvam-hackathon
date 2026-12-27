@@ -20,7 +20,8 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
   const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null, can_be_followed: false };
   const { data: whatsapp, error: whatsappError } = await supabase.from("whatsapp_links").select("phone").eq("user_id", reader.id).maybeSingle<{ phone: string }>();
-  if (whatsappError) throw new Error(`Could not load the WhatsApp link: ${whatsappError.message}`);
+  // An extra, so a problem here never hides the rest of the page.
+  if (whatsappError) console.error("Could not load the WhatsApp link", whatsappError.message);
 
   return (
     <>
@@ -35,15 +36,11 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         </section>
         <section className="card stack" id="whatsapp">
           <h2>BookieBee on WhatsApp</h2>
-          {reader.isGuest ? (
-            <p>Add an email and password in <a href="#account">your account</a> to link WhatsApp.</p>
-          ) : (
-            <WhatsAppLink
-              linkedPhone={whatsapp ? `${whatsapp.phone.slice(0, 3)} •••• ${whatsapp.phone.slice(-4)}` : ""}
-              botNumber={process.env.TWILIO_WHATSAPP_NUMBER?.replace(/^whatsapp:/i, "") ?? ""}
-              sandboxJoin={process.env.TWILIO_SANDBOX_JOIN ?? ""}
-            />
-          )}
+          <WhatsAppLink
+            linkedPhone={whatsapp ? `${whatsapp.phone.slice(0, 3)} •••• ${whatsapp.phone.slice(-4)}` : ""}
+            botNumber={whatsappError ? "" : (process.env.TWILIO_WHATSAPP_NUMBER?.replace(/^whatsapp:/i, "").trim() ?? "")}
+            testerJoin={process.env.TWILIO_SANDBOX_JOIN?.trim() ?? ""}
+          />
         </section>
         <section className="card stack" id="account">
           <h2>{reader.isGuest ? "Keep your library" : "Your account"}</h2>
