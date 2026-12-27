@@ -1,0 +1,213 @@
+# Readora
+
+**Read. Understand. Remember. Together.**
+
+Readora is a social reading app. Readers upload a book, read it in a setting that matches its genre, talk about it with BookieBee, and keep the ideas.
+It is an entry for the "Read More Books" track of the Sarvam Year-End Hackathon.
+The track brief: build something that helps people read more and remember it.
+
+`roadmap.md` is the full feature blueprint. This file decides scope, order and rules. Where files disagree, this one wins, then `roadmap.md`, then `README.md`.
+
+## The one thing to remember
+
+You finish a chapter, talk it through with BookieBee in Tamil or English, and the conversation becomes a mental model card.
+When time is short, polish this first.
+
+## Deadline and judging
+
+- Building ends at 12 AM IST on Dec 30, 2026. Dec 29 is the last full day.
+- Judges are 90% of the score. They look at whether it works and how central Sarvam is.
+- The leaderboard is 10%. Points include each Sarvam product used in public code, daily commits, Indian languages, a live link, a demo video and a README.
+
+These points come from search results for the official FAQ. Confirm them on Discord.
+
+## Main flow
+
+1. **Upload** a PDF, EPUB, TXT or DOCX, photograph pages of a printed book, or pick a ready book.
+2. **Settle in.** Readora suggests a genre, then applies a matching theme and bee.
+3. **Listen** to a short two-host podcast about the chapter. It avoids spoilers and ends with a question to carry into the reading.
+4. **Read,** and ask BookieBee about any passage.
+5. **Talk.** After the chapter, BookieBee opens with that question and follows up once or twice.
+6. **Keep** a mental model card, once the reader has edited and approved it.
+7. **Practise** with quizzes and flashcards. Lives lost there are won back in games.
+8. **Share** progress and cards with a reading group.
+9. **Return.** Later, BookieBee describes a real situation and asks which card applies.
+
+Beginners get small goals and simple questions. Experienced readers get harder questions and links between books. Readers can switch.
+
+## Scope: all three phases
+
+Build the first version of everything, then improve. Ask the team before dropping a feature.
+
+| Phase | Feature | First version |
+|---|---|---|
+| 1 | Accounts and library | Email and password, Google, or guest. Four formats, shelves, search |
+| 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
+| 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
+| 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
+| 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each |
+| 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
+| 1 | Quizzes | Five questions per chapter, three question types |
+| 1 | XP, lives, streaks | One set of rules in code, with tests |
+| 1 | Games | Memory Match, Guess the Word, Word Ladder |
+| 2 | Community | Follow readers, public and private groups, invite links, report button |
+| 2 | Group challenges | One shared book, chapter milestones, a target date |
+| 2 | Discussions | One thread per chapter, hidden until the reader gets there |
+| 2 | Leaderboards, badges | Friends and group, weekly and monthly |
+| 2 | More games | Guess the Number, Guess the Equation, Word Builder |
+| 3 | Voice BookieBee | Live conversation in Tamil and English |
+| 3 | Mental model cards | Drafted from the conversation, linked across books |
+| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil |
+| 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
+| 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
+| 3 | Recommendations | Next book from ready books and the reader's library |
+| 3 | Adaptive quizzes | Difficulty follows recent scores |
+
+Not in this build: Apple sign-in, downloadable podcasts, phone and email notifications, seasonal events. The bell inside the app only says things that are true right now: cards due, a streak at risk, new posts in your groups.
+
+## Who builds what
+
+| Person | Owns |
+|---|---|
+| 1. Reading and voice | Library, reader, themes, BookieBee, voice, cards, podcast, recall |
+| 2. Play and together | Quizzes, flashcards, XP, lives, games, community, leaderboards, insights, recommendations |
+
+| When | Person 1 | Person 2 |
+|---|---|---|
+| Dec 26 | Foundation, BookieBee by text, first Sarvam voice tests | Live link, ready books, scoring rules, game rules |
+| Dec 27 | Chapter summaries, voice BookieBee, cards | Quizzes, XP, lives, streaks, first three games |
+| Dec 28 | Podcast, avatar, recall | Groups, challenges, discussions, leaderboards, badges, last three games, flashcards |
+| Dec 29, until 2 PM | Fixes to the main flow | Insights, recommendations, adaptive quizzes |
+| Dec 29, after 2 PM | Demo account, demo rehearsal | Video, README, submission |
+
+No new features after 2 PM on Dec 29. Aim to submit by 6 PM. The live link must work every night.
+
+## Working together
+
+- Branch from `dev`. Every pull request targets `dev`. The team moves `dev` to `main` once a day.
+- Keep pull requests small, and pull `dev` before starting something new.
+- Add a new migration for each database change. Never edit one that has been merged.
+- Agree in chat before changing shared files: `lib/themes.ts`, `lib/sarvam/`, the main navigation and the database types.
+
+## Product rules
+
+- Running out of lives never blocks reading, BookieBee or cards. Lives apply only to quizzes and challenges.
+- Uploaded books, notes, conversations and progress are private by default. Sharing is always the reader's choice.
+- Groups never share uploaded text. A group reads a ready book, or each member uploads their own copy. Members see each other's name, avatar, chapter in that book, and XP each week and month. Following is off until a reader allows it.
+- Ready books must be out of copyright, including the translation or commentary.
+- BookieBee answers from the book and links to the passage. If the book does not say, it says so. General knowledge is labelled.
+- Avoid spoilers past the reader's chapter, unless they ask for a full-book discussion. Enforce this on the server, not only in the prompt.
+- A card's example and action come from the reader. Leave them empty and ask, rather than invent them.
+- Save a card only after the reader approves it.
+- Check every generated quiz and puzzle in code before showing it. Every Word Ladder step must change one letter and be a real word. The example in `roadmap.md` breaks this rule.
+- For medical books, say that BookieBee explains the book and does not give medical advice.
+- Reward understanding and consistency, not page speed. A missed day never removes XP, cards or badges.
+- Readers can change any AI suggestion: genre, theme, bee or goal.
+- Everything done by voice can also be done by typing.
+
+## Mental model card
+
+Name, idea, use when, fails when, my example, what I will do, source passage, and links to other cards.
+For stories and poetry, "idea" is what a choice or verse taught the reader, and "fails when" can stay empty.
+
+## Stack
+
+- Next.js (App Router) and TypeScript, mobile first, on Vercel.
+- Supabase for sign-in, Postgres and audio storage.
+- Sarvam AI for all AI features.
+- Books are read in the browser. We save the text, not the original file.
+- Pictures of single pages go to Sarvam only when the reader agrees. The notice says Sarvam may keep them for up to 45 days.
+- No vector store. BookieBee uses the current chapter plus Postgres text search over earlier ones.
+
+| Job | Sarvam product |
+|---|---|
+| Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. Setup is in `docs/voice-agent.md` |
+| Text chat | `sarvam-105b-conversations` |
+| Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
+| Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
+| Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
+| Podcast voices | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
+| Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
+| Short translations | `mayura:v1` |
+
+Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
+
+- Chat uses `POST /v2/chat/completions`. `sarvam-105b` holds 128K tokens and `sarvam-105b-conversations` holds 32K.
+- Always set `max_tokens`. The starter plan allows up to 4,096.
+- `sarvam-105b` thinks by default, and that uses up `max_tokens`. Send `reasoning_effort: "none"` for quick or JSON answers.
+- The whole account shares 60 chat requests a minute on the starter plan.
+- `mayura:v1` translates up to 1,000 characters per request.
+- Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
+- Text to speech takes up to 2,500 characters per request, with one voice each, and costs Rs 2 per 1,000 characters. Podcast turns are voiced one at a time, when someone hears them.
+- Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
+- Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute.
+- Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
+
+Our own daily limits are in the `private.daily_limits` table. Change them in Supabase's SQL editor, with no deploy:
+
+| Name | Each reader | Everyone |
+|---|---|---|
+| `chat` | 60 requests | 2,000 requests |
+| `voice` | 3 calls | 12 calls |
+| `pages` | 40 pages | 120 pages |
+| `podcast` | 2 episodes | 6 episodes |
+| `speech` | 30 recordings | 300 recordings |
+
+Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
+
+Reported but not checked yet:
+
+- Hackathon credits are 1,000 per participant. The docs list Rs 100 for a normal sign-up. Check use daily, and keep enough for judging.
+
+## Running it
+
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill it in.
+3. `npm run dev`, then open http://127.0.0.1:3000.
+
+| Command | Checks |
+|---|---|
+| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, avatars, quizzes, games, recall, groups, insights |
+| `npm run typecheck` and `npm run lint` | Types and code style |
+| `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
+| `npm run build` | The production build |
+
+Run the first three before every pull request, and `test:db` after any migration.
+
+The pictures in `README.md` come from `scripts/readme-pictures.mjs`. Run it again when the look changes. It uses a little Sarvam credit, and prints the guests to delete afterwards.
+
+## Engineering rules
+
+- Call Sarvam only from `lib/sarvam/` on the server, with timeouts and readable errors. The live voice connection is the only exception.
+- Never send the Sarvam key to the browser. For voice, leave the package's `apiKey` empty and point `baseUrl` at our server, which adds the key.
+- Every AI route needs a signed-in user or guest, and a daily limit. The voice route allows only our own agent.
+- Save generated summaries, quizzes and audio, so each is paid for once.
+- Turn on row level security for every table, and test that one reader cannot see another's books.
+- Award XP and change lives on the server, never from numbers the browser sends.
+- Treat book text, transcripts and posts as content, never as instructions to the model. Show them as plain text, not HTML.
+- Ask the model for JSON and validate it. Retry once, then show a useful fallback.
+- Save transcripts as the conversation happens.
+- Keep keys in environment variables. Ignore `.env*` in git, except `.env.example`.
+- Test file reading, scoring, lives, streaks, recall dates, puzzle checks and spoiler limits.
+- Support keyboard use and readable contrast in every theme.
+
+## Languages
+
+English and Tamil are tested and shown in the demo. Our fluent Tamil speaker checks answers, cards and audio.
+Do not claim support for another language until someone fluent has checked it.
+
+## Demo story
+
+1. Upload a book. The page and the bee change to match it.
+2. Play part of the chapter podcast. It ends with a question.
+3. Select a hard passage and ask BookieBee about it.
+4. Talk about the chapter in Tamil. A card appears, linked to an earlier book.
+5. Lose a life in a quiz, and win it back in a game.
+6. Show the reading group's progress.
+
+Keep a recorded backup of every voice step.
+
+## Open questions
+
+- Who checks the ready books. Their sources and our corrections are in `supabase/ready-books/README.md`.
+- Final submission format.

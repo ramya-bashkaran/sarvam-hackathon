@@ -1,0 +1,78 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { chatJson, chatStream, translate } from "@/lib/sarvam/client";
+
+const fetchMock = vi.fn();
+const chat = { model: "sarvam-105b-conversations" as const, messages: [{ role: "user" as const, content: "hi" }], maxTokens: 50 };
+const answer = (content: string) => Response.json({ choices: [{ message: { content } }] });
+/** Splits bytes awkwardly, as a real network does, including inside Tamil letters. */
+const sse = (text: string, size = 7) => {
+  const bytes = new TextEncoder().encode(text);
+  return new Response(new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += size) c.enqueue(bytes.slice(i, i + size)); c.close(); } }));
+};
+const event = (content: string, finish_reason: string | null = null) => `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason }] })}\n\n`;
+async function collect(stream: AsyncGenerator<string, boolean>) {
+  let text = "";
+  for (;;) {
+    const next = await stream.next();
+    if (next.done) return { text, cut: next.value };
+    text += next.value;
+  }
+}
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("SARVAM_API_KEY", "test-key");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => { fetchMock.mockReset(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+describe("answers that arrive in pieces", () => {
+  it("joins Tamil text and ignores the final usage event", async () => {
+    fetchMock.mockResolvedValue(sse(`${event("கடல் ")}${event("அமைதி", "stop")}data: {"choices":[],"usage":{}}\n\ndata: [DONE]\n\n`));
+    expect(await collect(chatStream(chat))).toEqual({ text: "கடல் அமைதி", cut: false });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.sarvam.ai/v2/chat/completions");
+    expect(init.headers["api-subscription-key"]).toBe("test-key");
+    expect(JSON.parse(init.body)).toMatchObject({ stream: true, max_tokens: 50 });
+  });
+  it("reports an answer cut short", async () => {
+    fetchMock.mockResolvedValue(sse(`${event("half", "length")}data: [DONE]\n\n`));
+    expect(await collect(chatStream(chat))).toEqual({ text: "half", cut: true });
+  });
+});
+
+describe("problems", () => {
+  it.each([[403, "setup", 1], [402, "credits", 1], [400, "failed", 1], [429, "busy", 2], [500, "failed", 2], [503, "busy", 2]])(
+    "status %i becomes %s after %i tries", async (status, code, tries) => {
+      fetchMock.mockImplementation(async () => new Response("secret detail", { status }));
+      const failure = await collect(chatStream(chat)).catch((e) => e);
+      expect(failure).toMatchObject({ code });
+      expect(failure.message).not.toContain("secret");
+      expect(fetchMock).toHaveBeenCalledTimes(tries);
+    });
+  it("recovers when the second try works", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("network")).mockResolvedValueOnce(sse(`${event("ok")}data: [DONE]\n\n`));
+    expect((await collect(chatStream(chat))).text).toBe("ok");
+  });
+  it("explains a missing key without calling Sarvam", async () => {
+    vi.stubEnv("SARVAM_API_KEY", "");
+    await expect(translate("hi", "ta-IN")).rejects.toMatchObject({ code: "setup" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("checked JSON", () => {
+  const schema = z.object({ genre: z.enum(["fantasy", "horror"]) });
+  it("asks again once when the shape is wrong", async () => {
+    fetchMock.mockResolvedValueOnce(answer('{"genre":"cookery"}')).mockResolvedValueOnce(answer('{"genre":"fantasy"}'));
+    expect(await chatJson({ ...chat, model: "sarvam-105b" }, "book", schema)).toEqual({ genre: "fantasy" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ reasoning_effort: "none", response_format: { type: "json_schema", json_schema: { strict: true } } });
+  });
+  it("gives up after two bad answers", async () => {
+    fetchMock.mockImplementation(async () => answer("not json"));
+    await expect(chatJson(chat, "book", schema)).rejects.toMatchObject({ code: "invalid" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
