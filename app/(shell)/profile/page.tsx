@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DeleteAccount } from "@/components/account/DeleteAccount";
 import { KeepLibrary } from "@/components/account/KeepLibrary";
-import { NewPassword } from "@/components/account/NewPassword";
 import { ProfileForm } from "@/components/account/ProfileForm";
-import { SignOut } from "@/components/account/SignOut";
 import { WhatsAppLink } from "@/components/account/WhatsAppLink";
 import { AvatarBuilder } from "@/components/avatar/AvatarBuilder";
 import { googleIsOn } from "@/lib/supabase/google";
@@ -42,26 +39,15 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             testerJoin={process.env.TWILIO_SANDBOX_JOIN?.trim() ?? ""}
           />
         </section>
-        <section className="card stack" id="account">
-          <h2>{reader.isGuest ? "Keep your library" : "Your account"}</h2>
-          {reader.isGuest ? (
-            <>
-              <p>You&apos;re reading as a guest, so you can open your library only in this browser. Add an email and password to open it anywhere. Your books stay.</p>
-              {link === "taken" && <p className="error" role="alert">That Google account already has its own library. Use a different one, or leave this library and log in.</p>}
-              {link === "expired" && <p className="error" role="alert">That didn&apos;t finish. Try again.</p>}
-              <KeepLibrary google={await googleIsOn()} />
-            </>
-          ) : (
-            <>
-              <p>Signed in as <strong>{reader.email}</strong>.</p>
-              <NewPassword />
-            </>
-          )}
-          <div className="row">
-            <SignOut isGuest={reader.isGuest} />
-            {!reader.isGuest && <DeleteAccount />}
-          </div>
-        </section>
+        {reader.isGuest && (
+          <section className="card stack" id="account">
+            <h2>Keep your library</h2>
+            <p>You&apos;re reading as a guest, so you can open your library only in this browser. Add an email and password to open it anywhere. Your books stay.</p>
+            {link === "taken" && <p className="error" role="alert">That Google account already has its own library. Use a different one, or leave this library and log in.</p>}
+            {link === "expired" && <p className="error" role="alert">That didn&apos;t finish. Try again.</p>}
+            <KeepLibrary google={await googleIsOn()} />
+          </section>
+        )}
       </div>
     </>
   );

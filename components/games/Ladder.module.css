@@ -1,0 +1,225 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.intro {
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.intro strong {
+  color: var(--accent);
+}
+
+.ladderList {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: 0.35rem;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row {
+    animation: slideDown 0.25s ease-out;
+  }
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--bg);
+  font-weight: 900;
+  font-size: 1.25rem;
+  text-transform: uppercase;
+  color: var(--ink);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.tile[data-fits] {
+  border-color: light-dark(#2b7a42, #7bdba0);
+  background: light-dark(#e2f5e9, #153820);
+  color: light-dark(#0c4422, #d6fce0);
+}
+
+.tile[data-new] {
+  border-width: 2.5px;
+  border-color: var(--accent);
+  background: light-dark(#f1e8ff, #2e2246);
+  color: light-dark(#5c34a3, #d0b8fc);
+}
+
+.currentRow .tile {
+  border-color: light-dark(#cbb8f5, #56437c);
+  background: light-dark(#eee5ff, #2b2242);
+  color: light-dark(#5934a3, #caaafc);
+}
+
+.goalRow {
+  opacity: 0.85;
+  margin-top: 0.25rem;
+}
+
+.goalTile {
+  display: grid;
+  place-items: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 11px;
+  border: 2px dashed var(--line);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  font-weight: 900;
+  font-size: 1.25rem;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  align-items: center;
+}
+
+.inputField {
+  width: 100%;
+  max-width: 18rem;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 14px;
+  outline: none;
+  font-weight: 900;
+  font-size: 1.25rem;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.inputField:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.shaking {
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-6px);
+  }
+  40%, 80% {
+    transform: translateX(6px);
+  }
+}
+
+.buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.addBtn {
+  padding: 0.7rem 1.4rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+}
+
+.addBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.addBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.addBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.undoBtn {
+  padding: 0.7rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.undoBtn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.undoBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hintBtn {
+  padding: 0.7rem 1rem;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.hintBtn:hover {
+  color: var(--ink);
+}
+
+.noteText {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-weight: 600;
+  min-height: 1.3rem;
+  margin: 0;
+  text-align: center;
+}

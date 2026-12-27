@@ -5,8 +5,8 @@ import { Icon } from "@/components/account/SettingsSection";
 interface Panel { id: string; label: string; icon: string; content: ReactNode }
 
 /** The Settings menu and its cards. On wide screens the menu picks which card shows. Narrow screens have no menu, so every card shows. */
-export function SettingsPanels({ panels }: { panels: Panel[] }) {
-  const [active, setActive] = useState(panels[0].id);
+export function SettingsPanels({ panels, first }: { panels: Panel[]; first?: string }) {
+  const [active, setActive] = useState(first ?? panels[0].id);
   return (
     <div className="settings-grid">
       <nav className="settings-nav" aria-label="Settings sections">

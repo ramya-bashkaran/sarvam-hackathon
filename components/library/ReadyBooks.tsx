@@ -6,7 +6,7 @@ import type { Book } from "@/lib/types";
 import { BookCover } from "./BookCover";
 
 /** Free books that open with one tap. */
-export function ReadyBooks({ books }: { books: Book[] }) {
+export function ReadyBooks({ books, title = "Ready to read" }: { books: Book[]; title?: string }) {
   const router = useRouter();
   const [opening, setOpening] = useState("");
   const [problem, setProblem] = useState("");
@@ -25,7 +25,7 @@ export function ReadyBooks({ books }: { books: Book[] }) {
 
   return (
     <section className="stack">
-      <h2>Ready to read</h2>
+      <h2>{title}</h2>
       <p>Free classics, picked for you to start with.</p>
       {problem && <p className="error" role="alert">{problem}</p>}
       <ul className="ready">
