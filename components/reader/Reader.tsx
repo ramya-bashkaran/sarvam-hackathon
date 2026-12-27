@@ -120,6 +120,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   }
 
   async function finish() {
+    await save(); // First, so a late save can't take the book back below 100%.
     const { error } = await createClient().from("library_entries").update({ shelf: "finished", percent: 100 }).eq("book_id", item.book_id).eq("user_id", item.user_id);
     if (error) return setMessage("We couldn't mark this as finished. Try again.");
     router.push("/home");
