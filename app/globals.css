@@ -1080,6 +1080,12 @@ a.model-card:hover { border-color: var(--accent); }
 .quiz-review li { padding: 0.6rem 0.9rem; border-left: 4px solid light-dark(#a51d2d, #ff9a9a); }
 .quiz-review li[data-correct="true"] { border-color: light-dark(#1c7a46, #7fdca4); }
 .quiz-review .link { padding: 0; }
+.found { display: grid; gap: 0.5rem; padding: 0; margin: 0; list-style: none; }
+.found li > * { display: grid; gap: 0.2rem; width: 100%; min-height: 44px; padding: 0.7rem 0.9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.found :is(a, button):hover { background: var(--mark); }
+.inside-books { display: grid; gap: 0.75rem; justify-items: start; margin-bottom: 1.5rem; }
+.inside-books .stack { width: 100%; }
+.inside-books .button { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
 .side-lines { display: grid; gap: 1rem; font-size: 1.0625rem; line-height: 1.65; }
 .side-lines > div { display: grid; gap: 0.35rem; }
 .side-original { padding-left: 0.75rem; border-left: 3px solid var(--line); font-size: 0.9375rem; color: var(--muted); }
