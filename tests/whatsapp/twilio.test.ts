@@ -86,11 +86,33 @@ describe("downloadMedia", () => {
     stubFetch(new Response(new Uint8Array(500)));
     await expect(downloadMedia(MEDIA, 100)).rejects.toMatchObject({ reason: "too_large" });
   });
-  it("reports a failed or missing download", async () => {
-    stubFetch(new Response("no", { status: 404 }));
-    await expect(downloadMedia(MEDIA)).rejects.toBeInstanceOf(MediaError);
+  it("reports a refused or failed download, and says why", async () => {
+    const refused = stubFetch(new Response("no", { status: 401 }));
+    const error = await downloadMedia(MEDIA).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MediaError);
+    expect(why(error)).toContain("status 401");
+    expect(refused).toHaveBeenCalledTimes(1);
     stubFetch(new Error("network"));
     await expect(downloadMedia(MEDIA)).rejects.toMatchObject({ reason: "unavailable" });
+  });
+  it("tries again when Twilio's file isn't ready yet, then gives up", async () => {
+    vi.useFakeTimers();
+    try {
+      const answers = [new Response("no", { status: 404 }), new Response(new Uint8Array([7]))];
+      const late = vi.fn(async () => answers.shift());
+      vi.stubGlobal("fetch", late);
+      const media = downloadMedia(MEDIA);
+      await vi.runAllTimersAsync();
+      expect([...(await media).bytes]).toEqual([7]);
+
+      const never = stubFetch(new Response("no", { status: 404 }));
+      const missing = expect(downloadMedia(MEDIA)).rejects.toThrow("status 404");
+      await vi.runAllTimersAsync();
+      await missing;
+      expect(never).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("never sends the login to anyone but Twilio", async () => {
     const fetcher = stubFetch(new Response("x"));
