@@ -29,7 +29,7 @@ These points come from search results for the official FAQ. Confirm them on Disc
 4. **Read,** and ask BookieBee about any passage.
 5. **Talk.** After the chapter, BookieBee opens with that question and follows up once or twice.
 6. **Keep** a mental model card, once the reader has edited and approved it.
-7. **Practise** with quizzes and flashcards. Lives lost there are won back in games.
+7. **Practise** by explaining the chapter back, with quizzes and with flashcards. Lives lost there are won back in games.
 8. **Share** progress and cards with a reading group.
 9. **Return.** Later, BookieBee describes a real situation and asks which card applies.
 
@@ -48,6 +48,9 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each. The paper shifts with the mood of each scene |
 | 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
 | 1 | Quizzes | Five questions per chapter, three question types |
+| 1 | Explain it back | The reader puts the chapter in their own words and sees which ideas came across. No lives |
+| 1 | Search by meaning | "The part where he forgives his friend" finds passages, notes and cards, in one book or all of them. Never past the reader's chapter |
+| 1 | Side by side | The open page in Tamil or English, or Tamil in English letters. Made only when asked |
 | 1 | XP, lives, streaks | One set of rules in code, with tests |
 | 1 | Games | Memory Match, Guess the Word, Word Ladder |
 | 2 | Community | Follow readers, public and private groups, invite links, report button |
@@ -117,7 +120,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 - Sarvam AI for all AI features.
 - Books are read in the browser. We save the text, not the original file.
 - Pictures of single pages go to Sarvam only when the reader agrees. The notice says Sarvam may keep them for up to 45 days.
-- No vector store. BookieBee uses the current chapter plus Postgres text search over earlier ones.
+- Search by meaning runs inside Postgres, with the `vector` extension. There is no separate vector store. BookieBee uses the current chapter, plus earlier passages found by words and by meaning. If meaning fails, words alone still answer.
 
 | Job | Sarvam product |
 |---|---|
@@ -127,9 +130,11 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
 | Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
-| Scene colours | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
+| Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
-| Short translations | `mayura:v1` |
+| Search by meaning | `embeddinggemma-2`, called from `lib/sarvam/embed.ts`. We keep the first 256 of its 768 numbers |
+| Short translations, "Side by side" | `mayura:v1`. Change the translator in `lib/sarvam/translate.ts` |
+| Tamil in English letters | Transliterate, called from `lib/sarvam/translate.ts` |
 
 Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 
@@ -137,10 +142,11 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - Always set `max_tokens`. The starter plan allows up to 4,096.
 - `sarvam-105b` thinks by default, and that uses up `max_tokens`. Send `reasoning_effort: "none"` for quick or JSON answers.
 - The whole account shares 60 chat requests a minute on the starter plan.
-- `mayura:v1` translates up to 1,000 characters per request.
+- `mayura:v1` translates up to 1,000 characters per request, and `sarvam-translate:v1` up to 2,000. Translating and transliterating cost Rs 2 per 1,000 characters, and the account shares 60 requests a minute.
 - Chat costs Rs 10 per million input tokens and Rs 25 per million output tokens. Voice Agents start at Rs 3.50 a minute.
 - Text to speech takes up to 2,500 characters per request, with one voice each, and costs Rs 2 per 1,000 characters. Podcast turns are voiced one at a time, when someone hears them.
 - Prism takes 32,768 tokens a request and costs Rs 4 per million. The account shares 120 requests a minute between Prism and embeddings.
+- `embeddinggemma-2` takes 8,192 tokens a text and costs Rs 2 per million. Sarvam's page doesn't mention Tamil, so check Tamil searches.
 - Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
 - Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute.
 - Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
@@ -156,6 +162,8 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `speech` | 30 recordings | 300 recordings |
 | `narration` | 9,000 characters read aloud | 40,000 characters |
 | `decisions` | 40 requests to Prism | 1,000 requests |
+| `side_by_side` | 5,000 characters | 20,000 characters |
+| `meaning` | 2,000 thousand characters read, where a search counts as one | 10,000 thousand |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
@@ -171,9 +179,9 @@ Reported but not checked yet:
 
 | Command | Checks |
 |---|---|
-| `npm test` | File and page reading, ready books, themes, reader logic, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, games, recall, groups, insights |
+| `npm test` | File and page reading, ready books, themes, reader logic, side by side, search, BookieBee, talks, cards, podcast scripts, reading aloud, avatars, quizzes, explaining back, games, recall, groups, insights |
 | `npm run typecheck` and `npm run lint` | Types and code style |
-| `npm run test:db` | Privacy rules, on a local Postgres (set `PGHOST` and `PGUSER`) |
+| `npm run test:db` | Privacy rules, on a local Postgres with `pgvector` (set `PGHOST` and `PGUSER`) |
 | `npm run build` | The production build |
 
 Run the first three before every pull request, and `test:db` after any migration.

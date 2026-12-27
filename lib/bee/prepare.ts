@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { must } from "@/lib/must";
 import type { ChatRequest } from "@/lib/sarvam/client";
+import { nearPassages, readQuestion, type NearPassage } from "@/lib/search/meaning";
 import { aroundFocus, budgetFor, keywords, numberPassages, type Passage } from "./context";
 import { buildMessages } from "./prompts";
 import type { BeeMessage, BeeRequest, Source } from "./types";
@@ -18,10 +20,7 @@ export interface Prepared {
   partial: boolean;
 }
 
-export function must<T>({ data, error }: { data: T | null; error: { message: string } | null }): T | null {
-  if (error) throw new Error(error.message);
-  return data;
-}
+export { must };
 
 export interface Reading {
   furthest: number;
@@ -41,13 +40,24 @@ export async function checkReading(supabase: SupabaseClient, readerId: string, r
   return { furthest: entry.furthest_chapter, book: entry.books };
 }
 
+/** Passages close in meaning to a question. A nice extra: when it's slow or fails, the words alone still find passages. */
+async function related(supabase: SupabaseClient, question: string, book: string): Promise<NearPassage[]> {
+  try {
+    const meaning = await readQuestion(supabase, question.slice(0, 2000), AbortSignal.timeout(2500));
+    return meaning ? await nearPassages(supabase, meaning, book, 4) : [];
+  } catch (error) {
+    console.error("BookieBee looked by words only", (error as Error).message);
+    return [];
+  }
+}
+
 /** Collects only what BookieBee may see, then writes the prompt. */
 export async function prepareChat(supabase: SupabaseClient, readerId: string, request: BeeRequest, reading: Reading, level: "beginner" | "experienced"): Promise<Prepared> {
   const lastChapter = request.wholeBook ? reading.book.chapter_count - 1 : reading.furthest;
   const summary = request.action === "summarise";
   const words = summary ? [] : keywords(`${request.question} ${request.quote}`);
 
-  const [chapterRow, foundRows, historyRows] = await Promise.all([
+  const [chapterRow, foundRows, historyRows, near] = await Promise.all([
     supabase.from("chapters").select("title, paragraphs").eq("book_id", request.bookId).eq("position", request.chapter).maybeSingle(),
     words.length
       ? supabase.rpc("find_passages", { book: request.bookId, words, last_chapter: lastChapter, max_results: 8 })
@@ -56,6 +66,7 @@ export async function prepareChat(supabase: SupabaseClient, readerId: string, re
       ? supabase.from("bee_messages").select("role, content").eq("user_id", readerId).eq("book_id", request.bookId)
           .eq("chapter_position", request.chapter).order("id", { ascending: false }).limit(6)
       : { data: [], error: null },
+    summary ? [] : related(supabase, `${request.question} ${request.quote}`.trim(), request.bookId),
   ]);
   const chapter = must(chapterRow) as { title: string; paragraphs: string[] } | null;
   if (!chapter) throw new BeeProblem(404, "We couldn't find that chapter.");
@@ -65,7 +76,9 @@ export async function prepareChat(supabase: SupabaseClient, readerId: string, re
   const sample = chapter.paragraphs.slice(0, 20).join(" ").slice(0, 4000);
   const { from, to } = aroundFocus(chapter.paragraphs, summary ? 0 : request.paragraph, budgetFor(sample, summary ? "chapter" : "chat"));
   const current: Passage[] = chapter.paragraphs.slice(from, to).map((text, i) => ({ chapter: request.chapter, paragraph: from + i, text }));
-  const others: Passage[] = found
+  const parts = near.map((n) => ({ chapter_position: n.chapter_position, paragraph: n.paragraph, last: n.last_paragraph, content: n.content }));
+  const alone = found.filter((p) => !parts.some((n) => n.chapter_position === p.chapter_position && p.paragraph >= n.paragraph && p.paragraph <= n.last));
+  const others: Passage[] = [...alone, ...parts]
     .filter((p) => p.chapter_position <= lastChapter && !(p.chapter_position === request.chapter && p.paragraph >= from && p.paragraph < to))
     .map((p) => ({ chapter: p.chapter_position, paragraph: p.paragraph, text: p.content }))
     .sort((a, b) => a.chapter - b.chapter || a.paragraph - b.paragraph);

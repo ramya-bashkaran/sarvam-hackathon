@@ -7,7 +7,7 @@ export { BookError } from "./types";
 export type { BookFormat, BookLanguage, ParagraphStyle, ParsedBook, ParsedChapter, PdfPages } from "./types";
 
 export const ACCEPTED_FILES = ".pdf,.epub,.txt,.docx";
-const MAX_FILE_BYTES = 30 * 1024 * 1024;
+export const MAX_FILE_BYTES = 30 * 1024 * 1024;
 
 /** Goes by content first, because file names are often wrong. */
 function detectFormat(name: string, bytes: Uint8Array): BookFormat {

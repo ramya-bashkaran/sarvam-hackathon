@@ -275,6 +275,51 @@ reset role; update private.daily_limits set per_reader = 1 where name = 'decisio
 select pg_temp.expect('decisions stop at the daily limit', not public.claim_decision());
 reset role; update private.daily_limits set per_reader = 40 where name = 'decisions'; set role authenticated;
 
+-- Search by meaning.
+\set zeros `printf '[1%s]' "$(printf ',0%.0s' $(seq 255))"`
+\set ones `printf '[0,1%s]' "$(printf ',0%.0s' $(seq 254))"`
+select set_config('test.vector', :'zeros', false) \g /dev/null
+select pg_temp.expect('a book never opened isn''t read', (select count(*) = 0 from public.meaning_gaps(:'book_id', 50)));
+update public.library_entries set last_opened_at = now() where book_id = :'book_id';
+select pg_temp.expect('a chapter waits to be read', (select count(*) >= 1 from public.meaning_gaps(:'book_id', 50)));
+insert into public.chapter_meanings (book_id, chapter_position, paragraphs, starts, meanings)
+  select :'book_id', 0, cardinality(c.paragraphs), array[0], array[:'zeros'::extensions.vector] from public.chapters c where c.book_id = :'book_id' and c.position = 0;
+select pg_temp.expect('a chapter that was read no longer waits', not exists (select 1 from public.meaning_gaps(:'book_id', 50) where chapter_position = 0));
+select pg_temp.expect('a passage is found by its meaning', (select count(*) = 1 and bool_and(distance < 0.01 and content <> '') from public.search_books(:'zeros', null, 5)));
+select pg_temp.blocked('meanings past the reader''s chapter', format('insert into public.chapter_meanings (book_id, chapter_position, paragraphs, starts, meanings) values (%L, 1, 1, array[0], array[%L::extensions.vector])', current_setting('test.book'), current_setting('test.vector')));
+select pg_temp.blocked('sharing meanings with everyone', format('insert into public.chapter_meanings (user_id, book_id, chapter_position, paragraphs, starts, meanings) values (null, %L, 0, 1, array[0], array[%L::extensions.vector])', current_setting('test.book'), current_setting('test.vector')));
+insert into public.annotations (book_id, kind, chapter_position, paragraph, quote, note) values (:'book_id', 'note', 0, 0, 'a quote', 'my own thought') returning id as meaning_note \gset
+select set_config('test.meaning_note', :'meaning_note', false) \g /dev/null
+select pg_temp.expect('a new note waits to be read', exists (select 1 from public.saved_gaps(50) where id = :'meaning_note'));
+insert into public.saved_meanings (annotation_id, meaning) values (:'meaning_note', :'ones');
+select pg_temp.expect('a note is found by its meaning', (select count(*) = 1 from public.search_saved(:'ones', :'book_id', 5) where id = :'meaning_note'));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader finds none of it', (select count(*) from public.search_books(:'zeros', null, 5)) + (select count(*) from public.search_saved(:'ones', null, 5)) + (select count(*) from public.meaning_gaps(:'book_id', 50)) = 0);
+select pg_temp.blocked('meaning for someone else''s note', format('insert into public.saved_meanings (annotation_id, meaning) values (%L, %L)', current_setting('test.meaning_note'), current_setting('test.vector')));
+select set_config('request.jwt.claim.sub', :asha, false);
+delete from public.annotations where id = :'meaning_note';
+select pg_temp.expect('a deleted note is forgotten', (select count(*) = 0 from public.saved_meanings));
+
+-- Side by side.
+insert into public.side_texts (book_id, chapter_position, paragraph, side, version, content) values (:'book_id', 0, 0, 'ta', '0123456789abcdef', 'x');
+select pg_temp.blocked('a side text past the reader''s chapter', format('insert into public.side_texts (book_id, chapter_position, paragraph, side, version, content) values (%L, 1, 0, ''ta'', ''0123456789abcdef'', ''x'')', current_setting('test.book')));
+select pg_temp.blocked('sharing side texts with everyone', format('insert into public.side_texts (user_id, book_id, chapter_position, paragraph, side, version, content) values (null, %L, 0, 1, ''ta'', ''0123456789abcdef'', ''x'')', current_setting('test.book')));
+select pg_temp.expect('side by side counts characters, up to the daily limit', public.claim_side(4000) and not public.claim_side(1001) and public.claim_side(1000));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader finds no side texts, and has their own limit', (select count(*) = 0 from public.side_texts) and public.claim_side(10));
+select set_config('request.jwt.claim.sub', :asha, false);
+
+-- Explain it back.
+\set ideas '[{"idea":"x","mark":"clear","paragraph":0}]'
+select pg_temp.expect('explaining a chapter earns XP once', public.save_explanation(:'book_id', 0, 'en', repeat('My own words. ', 3), :'ideas', 'Well done.') = 15 and public.save_explanation(:'book_id', 0, 'en', repeat('Better words. ', 3), :'ideas', null) = 0);
+select pg_temp.expect('only the latest go is kept', (select count(*) = 1 and bool_and(said like 'Better%') from public.explanations));
+select pg_temp.blocked('explaining a chapter not reached', format('select public.save_explanation(%L, 1, ''en'', repeat(''words '', 9), ''[]'', '''')', current_setting('test.book')));
+select pg_temp.blocked('saving an explanation directly', format('insert into public.explanations (user_id, book_id, chapter_position, language, said, ideas) values (auth.uid(), %L, 0, ''en'', repeat(''words '', 9), ''[]'')', current_setting('test.book')));
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no explanation', (select count(*) = 0 from public.explanations));
+select pg_temp.blocked('explaining a book they don''t have', format('select public.save_explanation(%L, 0, ''en'', repeat(''words '', 9), ''[]'', '''')', current_setting('test.book')));
+select set_config('request.jwt.claim.sub', :asha, false);
+
 -- Avatars and favourite genres.
 update public.profiles set avatar = '{"eyes": "happy"}', favourite_genres = '{fantasy,poetry-drama}' where id = auth.uid();
 select pg_temp.expect('a reader saves their avatar and genres', (select avatar ->> 'eyes' = 'happy' and cardinality(favourite_genres) = 2 from public.profiles where id = auth.uid()));
@@ -530,8 +575,8 @@ select pg_temp.expect('closing a group removes its posts, and keeps the book', (
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','explanations','side_texts','chapter_meanings','saved_meanings','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_side(1)','claim_meaning(1)','meaning_gaps(null,1)','saved_gaps(1)','search_books(null,null,1)','search_saved(null,null,1)','save_explanation(gen_random_uuid(),0,''en'',''x'',''[]'','''')','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));

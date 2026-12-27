@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DeleteAccount } from "@/components/account/DeleteAccount";
 import { KeepLibrary } from "@/components/account/KeepLibrary";
 import { NewPassword } from "@/components/account/NewPassword";
 import { ProfileForm } from "@/components/account/ProfileForm";
@@ -44,7 +45,10 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
               <NewPassword />
             </>
           )}
-          <SignOut isGuest={reader.isGuest} />
+          <div className="row">
+            <SignOut isGuest={reader.isGuest} />
+            {!reader.isGuest && <DeleteAccount />}
+          </div>
         </section>
       </div>
     </>

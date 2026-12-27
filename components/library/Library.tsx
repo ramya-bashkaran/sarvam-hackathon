@@ -2,6 +2,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { Results } from "@/components/search/Results";
+import { useSearch } from "@/components/search/useSearch";
+import type { DriveNotice } from "@/lib/account";
+import { MAX_SEARCH } from "@/lib/search/types";
 import { createClient } from "@/lib/supabase/client";
 import { THEMES, THEME_KEYS, type ThemeKey } from "@/lib/themes";
 import type { Book, LibraryItem, Shelf } from "@/lib/types";
@@ -25,13 +29,14 @@ const SORTS = {
   added: { label: "Newest", compare: (a: LibraryItem, b: LibraryItem) => b.added_at.localeCompare(a.added_at) },
 };
 
-export function Library({ items, ready, readerId }: { items: LibraryItem[]; ready: Book[]; readerId: string }) {
+export function Library({ items, ready, readerId, drive }: { items: LibraryItem[]; ready: Book[]; readerId: string; drive?: DriveNotice }) {
   const router = useRouter();
   const [shelf, setShelf] = useState<Shelf | "all">("all");
   const [genre, setGenre] = useState("all");
   const [author, setAuthor] = useState("all");
   const [sort, setSort] = useState<keyof typeof SORTS>("recent");
   const [search, setSearch] = useState("");
+  const inside = useSearch();
   const [editing, setEditing] = useState<LibraryItem | null>(null);
   const [error, setError] = useState("");
 
@@ -50,12 +55,18 @@ export function Library({ items, ready, readerId }: { items: LibraryItem[]; read
       .sort(SORTS[sort].compare);
   }, [items, shelf, genre, author, sort, search]);
 
+  /** Titles are filtered while typing. Searching inside the books waits until it's asked. */
+  function typed(text: string) {
+    setSearch(text);
+    if (!text.trim()) inside.clear();
+  }
+
   const hasActiveFilters = shelf !== "all" || genre !== "all" || author !== "all" || search.trim() !== "";
   const resetFilters = () => {
     setShelf("all");
     setGenre("all");
     setAuthor("all");
-    setSearch("");
+    typed("");
   };
 
   async function move(item: LibraryItem, to: Shelf) {
@@ -68,7 +79,7 @@ export function Library({ items, ready, readerId }: { items: LibraryItem[]; read
     <>
       <h1>Library</h1>
       <LibraryTabs current="books" />
-      <AddBook />
+      <AddBook drive={drive} />
       {items.length > 0 && (
         <>
           <div className="filter-system">
@@ -88,7 +99,7 @@ export function Library({ items, ready, readerId }: { items: LibraryItem[]; read
             </div>
 
             <div className="criteria-controls">
-              <div className="search-bar-wrap">
+              <form role="search" className="search-bar-wrap" onSubmit={(e) => { e.preventDefault(); inside.run(search); }}>
                 <span className="search-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="11" cy="11" r="8" />
@@ -98,22 +109,23 @@ export function Library({ items, ready, readerId }: { items: LibraryItem[]; read
                 <input
                   type="search"
                   className="search-input"
-                  placeholder="Search title or author"
+                  maxLength={MAX_SEARCH}
+                  placeholder="A title, or something you remember"
                   aria-label="Search your library"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => typed(e.target.value)}
                 />
                 {search && (
                   <button
                     type="button"
                     className="search-clear-btn"
-                    onClick={() => setSearch("")}
+                    onClick={() => typed("")}
                     aria-label="Clear search text"
                   >
                     ✕
                   </button>
                 )}
-              </div>
+              </form>
 
               <div className="criteria-dropdowns">
                 {authors.length > 0 && (
@@ -184,7 +196,7 @@ export function Library({ items, ready, readerId }: { items: LibraryItem[]; read
                     </button>
                   )}
                   {search.trim() !== "" && (
-                    <button type="button" className="criteria-chip" onClick={() => setSearch("")}>
+                    <button type="button" className="criteria-chip" onClick={() => typed("")}>
                       Search: &ldquo;{search}&rdquo; ✕
                     </button>
                   )}
@@ -196,6 +208,14 @@ export function Library({ items, ready, readerId }: { items: LibraryItem[]; read
             )}
           </div>
           {error && <p className="error" role="alert">{error}</p>}
+          {search.trim().length > 1 && (
+            <section className="inside-books" aria-labelledby="inside-books">
+              <h2 id="inside-books">Inside your books</h2>
+              {inside.answer?.query === search.trim() || inside.busy || inside.problem ? <Results search={inside} /> : (
+                <button type="button" className="button quiet" onClick={() => inside.run(search)}>Find “{search.trim()}” in your books, notes and cards</button>
+              )}
+            </section>
+          )}
           {shown.length === 0 ? (
             <p className="muted">No books match. Try another shelf or search.</p>
           ) : (

@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { DriveNotice } from "@/lib/account";
 import { ACCEPTED_FILES, BookError, parseBook, withPages, type ParsedBook, type PdfPages } from "@/lib/books";
 import { pageList } from "@/lib/books/pages";
 import { createClient } from "@/lib/supabase/client";
+import { DriveModal } from "./DriveModal";
 import { PageRange, PAGES_NOTICE, PagesProgress } from "./PagesParts";
 import { Preview } from "./Preview";
 import { useReadPages } from "./useReadPages";
@@ -22,12 +24,35 @@ const SAVE_ERRORS: Record<string, string> = {
   book_too_long: "This book is too long for Readora right now. Try one volume at a time.",
 };
 
-export function AddBook() {
+/** `drive` is set when Google has just sent the reader back, so the Drive window opens again. */
+export function AddBook({ drive }: { drive?: DriveNotice }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>({ name: "choose" });
   const [dragging, setDragging] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [driveNotice, setDriveNotice] = useState(drive);
+  const [driveOpen, setDriveOpen] = useState(Boolean(drive));
+  const menu = useRef<HTMLDivElement>(null);
   const { left, refresh, progress, read, cancel } = useReadPages();
+
+  useEffect(() => {
+    // So that reloading the page doesn't open the window again.
+    if (drive) window.history.replaceState(null, "", "/library");
+  }, [drive]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (event: PointerEvent) => { if (!menu.current?.contains(event.target as Node)) setMenuOpen(false); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menu.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", escape); };
+  }, [menuOpen]);
 
   async function open(file: File | undefined) {
     if (!file) return;
@@ -151,8 +176,23 @@ export function AddBook() {
         <h2>{reading ? "Opening your book…" : "Add a book"}</h2>
         <p className="muted" role="status">{reading ? step.file : "PDF, EPUB, TXT or DOCX, up to 30 MB. Only you can see books you add."}</p>
       </div>
+      {driveOpen && <DriveModal notice={driveNotice} onClose={() => { setDriveOpen(false); setDriveNotice(undefined); }} onPick={(file) => void open(file)} />}
       <div className="row">
-        <button className="button" disabled={reading} onClick={() => input.current?.click()}>Choose a file</button>
+        <div className="menu-wrap" ref={menu}>
+          <button className="button" disabled={reading} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}> Upload ▾</button>
+          {menuOpen && (
+            <div className="upload-menu" role="menu" onKeyDown={(event) => {
+              if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+              event.preventDefault();
+              const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=menuitem]")];
+              const next = items.indexOf(document.activeElement as HTMLButtonElement) + (event.key === "ArrowDown" ? 1 : -1);
+              items[(next + items.length) % items.length]?.focus();
+            }}>
+              <button role="menuitem" autoFocus onClick={() => { setMenuOpen(false); input.current?.click(); }}>From local</button>
+              <button role="menuitem" onClick={() => { setMenuOpen(false); setDriveOpen(true); }}>From Drive</button>
+            </div>
+          )}
+        </div>
         {!reading && <Link className="button quiet" href="/library/pages">Snap a page</Link>}
       </div>
       {step.name === "choose" && step.error && <p className="error" role="alert">{step.error}</p>}

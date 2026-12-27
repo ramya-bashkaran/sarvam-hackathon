@@ -21,8 +21,10 @@ import { BeeLamp } from "./BeeLamp";
 import { Book, type BookHandle } from "./Book";
 import { Contents } from "./Contents";
 import { Passage } from "./Passage";
+import { ExplainBack } from "./ExplainBack";
 import { ReadAloud, type Spot } from "./ReadAloud";
 import { ReaderSettings } from "./ReaderSettings";
+import { SideBySide } from "./SideBySide";
 import { useMood } from "./useMood";
 import { useKeepReading } from "./useKeepReading";
 import { useProgress } from "./useProgress";
@@ -44,7 +46,7 @@ interface Props {
   language: "en" | "ta";
 }
 
-type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | "quiz" | null;
+type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | "quiz" | "explain" | "side" | null;
 
 export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, groups, readerId, language }: Props) {
   const router = useRouter();
@@ -63,6 +65,8 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   /** Where the voice was asked to start. Null when nothing is read aloud. */
   const [reading, setReading] = useState<Spot | null>(null);
   const [spoken, setSpoken] = useState<number | null>(null);
+  /** The paragraphs on the open page. */
+  const [showing, setShowing] = useState<number[]>([]);
   const spokenAt = useRef<Spot | null>(null);
   const analysis = useAnalysis(book, readerId);
   const { settings, change, mode, changeMode } = useSettings();
@@ -87,6 +91,38 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       document.removeEventListener("selectionchange", onSelect);
     };
   }, []);
+
+  // Makes the chapters read so far ready to search, once the reader has settled in. Nothing waits for it.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookId: item.book_id }) }).catch(() => {});
+    }, 10_000);
+    return () => clearTimeout(timer);
+  }, [item.book_id]);
+
+  const showOpen = useCallback((next: number[]) => setShowing((now) => (now.join() === next.join() ? now : next)), []);
+
+  // Pages say what is open. When scrolling, it's whatever is on the screen, checked once the reader pauses.
+  useEffect(() => {
+    if (!scrolling || panel !== "side") return;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => showOpen([...(text.current?.querySelectorAll<HTMLElement>("[data-p]") ?? [])].filter((p) => {
+      const { top, bottom } = p.getBoundingClientRect();
+      return bottom > 80 && top < window.innerHeight - 40;
+    }).map((p) => Number(p.dataset.p)));
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(look, 250);
+    };
+    later();
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+    };
+  }, [scrolling, panel, showOpen]);
 
   async function annotate(kind: Annotation["kind"], where: PickedText[], note = "") {
     const rows = where.map((p, i) => ({
@@ -215,6 +251,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       <div className="row center">
         {!extra && <button className="button quiet listen" aria-expanded={panel === "listen"} onClick={() => setPanel("listen")}>Listen first</button>}
         {lang && !reading && <button className="button quiet listen" onClick={readToMe}>Read to me</button>}
+        {lang && <button className="button quiet listen" aria-expanded={panel === "side"} onClick={() => setPanel("side")}>Side by side</button>}
       </div>
     </>
   );
@@ -224,9 +261,10 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         <Bee outfit={theme} size={72} />
         <div>
           <h2 id="talk-invite">Finished this chapter?</h2>
-          <p>Talk it through with BookieBee, out loud or by typing. Or see what stayed with you.</p>
+          <p>Talk it through with BookieBee, out loud or by typing. Or explain it in your own words and see what stayed with you.</p>
         </div>
         <button className="button" onClick={() => setPanel("talk")}>Talk it through</button>
+        <button className="button quiet" onClick={() => setPanel("explain")}>Explain it back</button>
         <button className="button quiet" onClick={() => setPanel("quiz")}>Take the quiz</button>
         {groups.map((g) => <Link key={g.id} className="button quiet" href={g.same ? `/community/${g.id}/${position}` : `/community/${g.id}`}>Discuss in {g.name}</Link>)}
       </section>}
@@ -254,6 +292,11 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /></svg>
           </button>
         )}
+        {lang && (
+          <button className="bar-button roomy-only" aria-label="Side by side" title={lang === "ta" ? "See this page in English" : "See this page in Tamil"} aria-expanded={panel === "side"} onClick={() => setPanel(panel === "side" ? null : "side")}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M3.5 5h17v14h-17ZM12 5v14M6.5 9h2.5M6.5 12.5h2.5M15 9h2.5M15 12.5h2.5" /></svg>
+          </button>
+        )}
         <button className="bar-button" aria-label="Bookmark" title="Bookmark this place" onClick={() => void bookmark()}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4Z" /></svg>
         </button>
@@ -261,10 +304,17 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       </header>
 
       {panel === "contents" && (
-        <Contents chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p, offset) => void goTo(c, p, { offset })} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
+        <Contents bookId={item.book_id} chapters={chapters} position={position} annotations={annotations} lang={lang} onGo={(c, p, offset) => void goTo(c, p, { offset })} onRemove={(id) => void removeAnnotation(id)} onClose={() => setPanel(null)} />
       )}
       {panel === "settings" && (
-        <ReaderSettings settings={settings} change={change} changeView={changeView} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} mood={mood} onClose={() => setPanel(null)} />
+        <ReaderSettings settings={settings} change={change} changeView={changeView} mode={mode} changeMode={changeMode} genre={analysis.genre} override={override} changeTheme={(t) => void changeTheme(t)} mood={mood} onSide={lang && (() => setPanel("side"))} onClose={() => setPanel(null)} />
+      )}
+
+      {panel === "side" && (
+        <SideBySide
+          bookId={item.book_id} chapter={position} paragraphs={paragraphs} lang={lang} showing={showing} onClose={() => setPanel(null)}
+          onTurn={(by) => (scrolling ? window.scrollBy({ top: by * window.innerHeight * 0.8 }) : pages.current?.turn(by))}
+        />
       )}
 
       {panel === "bee" && (
@@ -280,6 +330,13 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
 
       {panel === "quiz" && (
         <Quiz
+          bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme}
+          onGo={(p) => void goTo(position, p, { keepPanel: true })} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
+        />
+      )}
+
+      {panel === "explain" && (
+        <ExplainBack
           bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme}
           onGo={(p) => void goTo(position, p, { keepPanel: true })} onTalk={() => setPanel("talk")} onClose={() => setPanel(null)}
         />
@@ -317,7 +374,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
         ) : (
           <Book
             paragraphs={paragraphs} styles={styles} marks={here} lang={lang} startAt={openAt} linked={visiting ? startAt : null} spoken={spoken}
-            layoutKey={`${settings.size}/${settings.spacing}/${theme}`} rootRef={text} handle={pages} onPlace={move}
+            layoutKey={`${settings.size}/${settings.spacing}/${theme}`} rootRef={text} handle={pages} onPlace={move} onOpen={showOpen}
             hasPrevious={position > 0} hasNext={!last} onEdge={(direction) => void goTo(position + direction)} chapterLabel={number}
             title={<><Bee outfit={theme} size={104} label />{heading}</>} end={closing}
           />
