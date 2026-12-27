@@ -17,8 +17,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setState("saving");
-    const { display_name, level, language, daily_minutes, favourite_genres, can_be_followed } = form;
-    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, language, daily_minutes, favourite_genres, can_be_followed });
+    const { display_name, level, daily_minutes, favourite_genres, can_be_followed } = form;
+    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, daily_minutes, favourite_genres, can_be_followed });
     setState(error ? "failed" : "saved");
     if (!error) router.refresh();
   }
@@ -34,13 +34,6 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         <select value={form.level} onChange={(e) => change({ level: e.target.value as Profile["level"] })}>
           <option value="beginner">Getting into reading</option>
           <option value="experienced">I read often</option>
-        </select>
-      </label>
-      <label>
-        BookieBee speaks
-        <select value={form.language} onChange={(e) => change({ language: e.target.value as Profile["language"] })}>
-          <option value="en">English</option>
-          <option value="ta" lang="ta">தமிழ்</option>
         </select>
       </label>
       <label>
