@@ -4,9 +4,19 @@ export const MIN_PASSWORD = 8;
 export const NEXT_COOKIE = "readora-next";
 export const nextCookie = (next: string) => `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=1800; samesite=lax`;
 
+/** Where Google sends a reader who connected Google Drive. The value says how it went. */
+export const DRIVE_PAGE = "/library?drive=";
+const DRIVE_NOTICES = ["1", "taken", "other", "cancelled", "expired"] as const;
+export type DriveNotice = (typeof DRIVE_NOTICES)[number];
+export const isDriveNotice = (value: unknown): value is DriveNotice => DRIVE_NOTICES.includes(value as DriveNotice);
+/** Google's pass to the reader's Drive. It lasts under an hour, like the pass itself, and only the Library page gets it. */
+export const DRIVE_COOKIE = "readora-drive";
+export const DRIVE_COOKIE_PATH = "/library";
+export const noDriveCookie = `${DRIVE_COOKIE}=; path=${DRIVE_COOKIE_PATH}; max-age=0; samesite=strict`;
+
 /** Only our own pages, because anyone could set this cookie's value in a link or on a shared computer. */
 export function safeNext(value: string | undefined): string {
-  return value && /^\/(profile|join\/[0-9a-f]{20})$/.test(value) ? value : "/home";
+  return value && /^\/(profile|library\?drive=1|join\/[0-9a-f]{20})$/.test(value) ? value : "/home";
 }
 
 /** What to call a new reader. From Google we keep only the first name, because groups can see it. */

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Results } from "@/components/search/Results";
 import { useSearch } from "@/components/search/useSearch";
+import type { DriveNotice } from "@/lib/account";
 import { MAX_SEARCH } from "@/lib/search/types";
 import { createClient } from "@/lib/supabase/client";
 import { THEMES, THEME_KEYS, type ThemeKey } from "@/lib/themes";
@@ -28,7 +29,7 @@ const SORTS = {
   added: { label: "Newest", compare: (a: LibraryItem, b: LibraryItem) => b.added_at.localeCompare(a.added_at) },
 };
 
-export function Library({ items, ready, readerId }: { items: LibraryItem[]; ready: Book[]; readerId: string }) {
+export function Library({ items, ready, readerId, drive }: { items: LibraryItem[]; ready: Book[]; readerId: string; drive?: DriveNotice }) {
   const router = useRouter();
   const [shelf, setShelf] = useState<Shelf | "all">("all");
   const [genre, setGenre] = useState("all");
@@ -78,7 +79,7 @@ export function Library({ items, ready, readerId }: { items: LibraryItem[]; read
     <>
       <h1>Library</h1>
       <LibraryTabs current="books" />
-      <AddBook />
+      <AddBook drive={drive} />
       {items.length > 0 && (
         <>
           <div className="filter-system">
