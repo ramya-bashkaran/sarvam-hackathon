@@ -8,6 +8,7 @@ type Files = ReturnType<SupabaseClient["storage"]["from"]>;
 /**
  * Removes every recording made for a reader. Files live at <reader>/<episode or narration>/<part>.mp3, and don't go away with the account.
  * It lists what is really there, so files left behind by an older delete go too. Audio the team has shared with everyone stays.
+ * WhatsApp voice replies sit straight under the reader, at <reader>/<message>.mp3.
  */
 export async function removeAudio(admin: SupabaseClient, reader: string) {
   for (const kind of ["podcasts", "narrations"] as const) {
@@ -22,6 +23,9 @@ export async function removeAudio(admin: SupabaseClient, reader: string) {
     }
     for (let i = 0; i < paths.length; i += MOST) must(await files.remove(paths.slice(i, i + MOST)));
   }
+  const voice = admin.storage.from("whatsapp-voice");
+  const replies = (await namesIn(voice, reader)).map((name) => `${reader}/${name}`);
+  for (let i = 0; i < replies.length; i += MOST) must(await voice.remove(replies.slice(i, i + MOST)));
 }
 
 async function namesIn(files: Files, path: string) {

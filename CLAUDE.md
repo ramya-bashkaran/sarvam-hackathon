@@ -125,6 +125,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Job | Sarvam product |
 |---|---|
 | Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. Setup is in `docs/voice-agent.md` |
+| BookieBee on WhatsApp | Twilio carries the messages. Chat, `saaras:v4` and `bulbul:v4-flash` are used through `lib/sarvam/`, from `lib/whatsapp/handle.ts`. Setup is in `docs/whatsapp.md` |
 | Text chat | `sarvam-105b-conversations` |
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
@@ -164,6 +165,7 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `decisions` | 40 requests to Prism | 1,000 requests |
 | `side_by_side` | 5,000 characters | 20,000 characters |
 | `meaning` | 2,000 thousand characters read, where a search counts as one | 10,000 thousand |
+| `whatsapp_voice` | 10 voice replies on WhatsApp | 60 voice replies |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
