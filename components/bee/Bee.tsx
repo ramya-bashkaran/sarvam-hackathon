@@ -1,31 +1,91 @@
+import type { CSSProperties } from "react";
 import { THEMES, type ThemeKey } from "@/lib/themes";
 
-/** One bee, dressed for the book. Decorative unless `label` is set. */
-export function Bee({ outfit = "general", size = 96, label = false }: { outfit?: ThemeKey; size?: number; label?: boolean }) {
+export type BeeAction = "idle" | "flutter" | "dance" | "spin" | "surprise" | "sleep" | "hearts";
+
+interface Props {
+  outfit?: ThemeKey;
+  size?: number;
+  label?: boolean;
+  /** Off for small bees that appear many times on one page. */
+  animated?: boolean;
+  action?: BeeAction;
+}
+
+/** One BookieBee, dressed for the book. Decorative unless `label` is set. */
+export function Bee({ outfit = "general", size = 96, label = false, animated = true, action = "idle" }: Props) {
   const a11y = label ? { role: "img", "aria-label": THEMES[outfit].bee } : { "aria-hidden": true };
+  const style = { "--bee-size": `${size}px`, width: `${size}px`, height: `${size}px` } as CSSProperties;
+
   return (
-    <svg viewBox="0 0 120 120" width={size} height={size} className="bee" {...a11y}>
-      {outfit === "horror" && <path d="M36 62 Q14 92 22 112 L36 104 L48 114 L60 105 L72 114 L84 104 L98 112 Q106 92 84 62Z" fill="#3a1016" />}
-      <g className="bee-wings" fill="#dff1ff" stroke="#24323a" strokeWidth="2.5" opacity="0.92">
-        <ellipse cx="27" cy="62" rx="20" ry="12" transform="rotate(24 27 62)" />
-        <ellipse cx="93" cy="62" rx="20" ry="12" transform="rotate(-24 93 62)" />
-      </g>
-      <g stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" fill="none">
-        <path d="M50 30 Q46 16 38 15" />
-        <path d="M70 30 Q74 16 82 15" />
-      </g>
-      <circle cx="37" cy="15" r="3.5" fill="var(--ink)" />
-      <circle cx="83" cy="15" r="3.5" fill="var(--ink)" />
-      <ellipse cx="60" cy="84" rx="25" ry="27" fill="#ffc93c" stroke="#24323a" strokeWidth="2.5" />
-      <path d="M37 76 Q60 86 83 76 L85 84 Q60 95 35 84Z M38 96 Q60 105 82 96 L77 103 Q60 111 43 103Z" fill="#24323a" />
-      <circle cx="60" cy="47" r="25" fill="#ffd75e" stroke="#24323a" strokeWidth="2.5" />
-      <ellipse cx="51" cy="47" rx="3.2" ry="4.4" fill="#24323a" />
-      <ellipse cx="69" cy="47" rx="3.2" ry="4.4" fill="#24323a" />
-      <path d="M53 57 Q60 63 67 57" stroke="#24323a" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      <circle cx="43" cy="55" r="4" fill="#ff9e80" opacity="0.8" />
-      <circle cx="77" cy="55" r="4" fill="#ff9e80" opacity="0.8" />
-      <Outfit outfit={outfit} />
-    </svg>
+    <span
+      className={`bee bee-root action-${action}${animated ? " is-animated" : ""}`}
+      style={style}
+      {...a11y}
+    >
+      <span className="bee-actor">
+        {action === "sleep" && (
+          <span className="bee-sleep-zzzs">
+            <span className="zzz z1">z</span>
+            <span className="zzz z2">z</span>
+            <span className="zzz z3">Z</span>
+          </span>
+        )}
+        {action === "hearts" && (
+          <span className="bee-hearts-particles">
+            <span className="heart h1">♥</span>
+            <span className="heart h2">♥</span>
+            <span className="heart h3">♥</span>
+          </span>
+        )}
+        {outfit === "horror" && (
+          <svg viewBox="0 0 120 120" className="bee-horror-cape" aria-hidden="true">
+            <path d="M36 62 Q14 92 22 112 L36 104 L48 114 L60 105 L72 114 L84 104 L98 112 Q106 92 84 62Z" fill="#3a1016" />
+          </svg>
+        )}
+        <span className="bee-wings-wrap">
+          <span className="bee-wing left" />
+          <span className="bee-wing right" />
+        </span>
+        <span className="bee-antennae-wrap">
+          <span className="bee-antenna left"><span className="bee-antenna-tip" /></span>
+          <span className="bee-antenna right"><span className="bee-antenna-tip" /></span>
+        </span>
+        <span className="bee-body-wrap">
+          <span className="bee-stinger" />
+          <span className="bee-abdomen">
+            <span className="bee-stripes">
+              <span className="bee-stripe s1" />
+              <span className="bee-stripe s2" />
+            </span>
+          </span>
+          <span className="bee-head">
+            <span className="bee-eyes">
+              <span className="bee-eye left">
+                <span className="bee-pupil" />
+                <span className="bee-glint" />
+              </span>
+              <span className="bee-eye right">
+                <span className="bee-pupil" />
+                <span className="bee-glint" />
+              </span>
+            </span>
+            <span className="bee-cheeks">
+              <span className="bee-cheek left" />
+              <span className="bee-cheek right" />
+            </span>
+            <span className="bee-mouth" />
+          </span>
+        </span>
+        <span className="bee-feet-wrap">
+          <span className="bee-foot left" />
+          <span className="bee-foot right" />
+        </span>
+        <svg viewBox="0 0 120 120" className="bee-costume" aria-hidden="true">
+          <Outfit outfit={outfit} />
+        </svg>
+      </span>
+    </span>
   );
 }
 

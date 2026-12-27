@@ -212,7 +212,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
         <>
           {live && (
             <div className="call" data-state={voice.state}>
-              <Bee outfit={outfit} size={72} />
+              <Bee outfit={outfit} size={72} action={voice.state === "speaking" ? "flutter" : "idle"} />
               <p role="status">{voice.muted && voice.state !== "ending" ? "You're muted" : TURN[voice.state]}</p>
               <p className="call-time" aria-label="Time left">{Math.floor(voice.left / 60)}:{String(voice.left % 60).padStart(2, "0")}</p>
             </div>

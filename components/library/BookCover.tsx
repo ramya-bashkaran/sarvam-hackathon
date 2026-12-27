@@ -8,7 +8,7 @@ export function BookCover({ book, theme }: { book: Pick<Book, "title" | "author"
     <div className="cover atmosphere" data-theme={theme} style={themeStyle(theme)} lang={book.language === "other" ? undefined : book.language}>
       <span className="cover-title book-title">{book.title}</span>
       {book.author && <span className="cover-author">{book.author}</span>}
-      <Bee outfit={theme} size={56} />
+      <Bee outfit={theme} size={56} animated={false} />
     </div>
   );
 }

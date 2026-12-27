@@ -45,13 +45,16 @@ export default async function HomePage() {
       </div>
       {current ? (
         <section className="continue" data-theme={theme} style={themeStyle(theme)}>
-          <div>
+          <div className="continue-body">
+            <span className="continue-label">Current reading</span>
             <h2 className="book-title">{current.books.title}</h2>
-            <p>{current.percent}% read</p>
-            <progress max={100} value={current.percent} aria-label={`${current.percent}% read`} />
+            <div className="continue-progress">
+              <progress max={100} value={current.percent} aria-label={`${current.percent}% read`} />
+              <span>{current.percent}% read</span>
+            </div>
             <Link className="button" href={`/read/${current.book_id}`}>Continue reading</Link>
           </div>
-          <Bee outfit={theme} size={132} />
+          <Bee outfit={theme} size={110} />
         </section>
       ) : (
         <section className="empty">
