@@ -5,6 +5,7 @@ import { KeepLibrary } from "@/components/account/KeepLibrary";
 import { NewPassword } from "@/components/account/NewPassword";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { SignOut } from "@/components/account/SignOut";
+import { WhatsAppLink } from "@/components/account/WhatsAppLink";
 import { AvatarBuilder } from "@/components/avatar/AvatarBuilder";
 import { googleIsOn } from "@/lib/supabase/google";
 import { requireReader } from "@/lib/supabase/server";
@@ -18,6 +19,9 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   const { data, error } = await supabase.from("profiles").select("*").eq("id", reader.id).maybeSingle<Profile>();
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
   const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null, can_be_followed: false };
+  const { data: whatsapp, error: whatsappError } = await supabase.from("whatsapp_links").select("phone").eq("user_id", reader.id).maybeSingle<{ phone: string }>();
+  // An extra, so a problem here never hides the rest of the page.
+  if (whatsappError) console.error("Could not load the WhatsApp link", whatsappError.message);
 
   return (
     <>
@@ -29,6 +33,14 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
         <section className="card">
           <h2>About you</h2>
           <ProfileForm profile={profile} />
+        </section>
+        <section className="card stack" id="whatsapp">
+          <h2>BookieBee on WhatsApp</h2>
+          <WhatsAppLink
+            linkedPhone={whatsapp ? `${whatsapp.phone.slice(0, 3)} •••• ${whatsapp.phone.slice(-4)}` : ""}
+            botNumber={whatsappError ? "" : (process.env.TWILIO_WHATSAPP_NUMBER?.replace(/^whatsapp:/i, "").trim() ?? "")}
+            testerJoin={process.env.TWILIO_SANDBOX_JOIN?.trim() ?? ""}
+          />
         </section>
         <section className="card stack" id="account">
           <h2>{reader.isGuest ? "Keep your library" : "Your account"}</h2>

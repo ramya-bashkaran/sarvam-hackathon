@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { removeAudio } from "@/lib/supabase/audio";
 
 /** A small copy of the two tables and the file storage. */
-function store(files: Record<string, string[]>, shared: string[] = [], broken = false) {
+function store(buckets: Record<string, string[]>, shared: string[] = [], broken = false) {
+  const files: Record<string, string[]> = { "whatsapp-voice": [], ...buckets };
   const batches: number[] = [];
   const rows: string[] = [];
   const admin = {
@@ -33,8 +34,14 @@ describe("removing a reader's audio", () => {
   it("removes theirs and nobody else's", async () => {
     const s = store({ podcasts: ["me/p1/0.mp3", "me/p1/1.mp3", "you/p2/0.mp3"], narrations: ["me/n1/0.mp3", "mean/n2/0.mp3"] });
     await removeAudio(s.admin, "me");
-    expect(s.files).toEqual({ podcasts: ["you/p2/0.mp3"], narrations: ["mean/n2/0.mp3"] });
+    expect(s.files).toEqual({ podcasts: ["you/p2/0.mp3"], narrations: ["mean/n2/0.mp3"], "whatsapp-voice": [] });
     expect(s.rows).toEqual(["podcasts of me", "narrations of me"]);
+  });
+
+  it("removes their WhatsApp voice replies and nobody else's", async () => {
+    const s = store({ podcasts: [], narrations: [], "whatsapp-voice": ["me/SM1.mp3", "me/SM2.mp3", "mean/SM3.mp3"] });
+    await removeAudio(s.admin, "me");
+    expect(s.files["whatsapp-voice"]).toEqual(["mean/SM3.mp3"]);
   });
 
   it("keeps audio the team shared with everyone", async () => {
