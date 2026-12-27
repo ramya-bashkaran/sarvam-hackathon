@@ -1065,6 +1065,12 @@ a.model-card:hover { border-color: var(--accent); }
 .quiz-review li { padding: 0.6rem 0.9rem; border-left: 4px solid light-dark(#a51d2d, #ff9a9a); }
 .quiz-review li[data-correct="true"] { border-color: light-dark(#1c7a46, #7fdca4); }
 .quiz-review .link { padding: 0; }
+.explained { display: grid; gap: 0.9rem; padding: 0; list-style: none; }
+.explained li { padding: 0.6rem 0.9rem; border-left: 4px solid var(--line); }
+.explained li[data-mark="partly"] { border-color: light-dark(#b87a00, #f0c050); }
+.explained li[data-mark="clear"] { border-color: light-dark(#1c7a46, #7fdca4); }
+.explained .link { padding: 0; }
+.plain { white-space: pre-wrap; }
 .panel:has(.quiz) { max-height: 90dvh; }
 @media (min-width: 48rem) { .panel:has(.quiz) { max-height: none; } }
 .notice > .link { padding: 0; color: inherit; font-weight: 600; }
