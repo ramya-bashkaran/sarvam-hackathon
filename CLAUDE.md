@@ -42,11 +42,12 @@ Build the first version of everything, then improve. Ask the team before droppin
 | Phase | Feature | First version |
 |---|---|---|
 | 1 | Accounts and library | Email and password, Google, or guest. Four formats, shelves, search |
+| 1 | Try it in a minute | A button on the first screen. It opens The Selfish Giant as a guest, with three steps: listen, talk, keep a card. Its audio, notes and quiz are made ahead and shared |
 | 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
 | 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each. The paper shifts with the mood of each scene |
-| 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
+| 1 | BookieBee by text | Ask, explain, simplify, summarise, translate. It searches the book again when its first passages don't have the answer. "Go deeper" thinks for longer |
 | 1 | BookieBee on WhatsApp | Questions about the book being read, by text or voice note. It only replies, never writes first |
 | 1 | Quizzes | Five questions per chapter, three question types |
 | 1 | Explain it back | The reader puts the chapter in their own words and sees which ideas came across. No lives |
@@ -60,8 +61,8 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 2 | Leaderboards, badges | Friends and group, weekly and monthly |
 | 2 | More games | Guess the Number, Guess the Equation, Word Builder, Catch the Honey, Bee Reflex |
 | 3 | Voice BookieBee | Live conversation in Tamil and English. It looks things up in the book, never past the reader's chapter |
-| 3 | Mental model cards | Drafted from the conversation, linked across books |
-| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following |
+| 3 | Mental model cards | Drafted from the conversation, linked across books. A card can be shared as a picture, made on the reader's device. Their own example and next step stay out unless they tick a box |
+| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following and each word lighting up |
 | 3 | A voice you love | An adult agrees aloud and reads four new words, live. Books are then read aloud in their voice, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
@@ -132,10 +133,11 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts`. It is told the chapter's names, from `lib/names.ts` |
+| Words that light up as they're read aloud | `saaras:v4` gives the time of each word, and `lib/timing.ts` matches it to the book. This runs after the sound is sent. Without it, the page follows by an estimate |
 | Spoken notes ("Speak it") | Dictate, called from `lib/sarvam/dictate.ts`. It tidies the words, and the reader checks them before saving |
-| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs` |
+| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs`. Hard names are in `lib/sarvam/names.json`. After a change there, run `scripts/say-names.mjs` |
 | A voice you love | Instant voice cloning, in beta, called from `lib/sarvam/voices.ts`. The consent check is in `lib/loved/consent.ts` |
-| Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
+| Scene colours, marking "Explain it back", checking what we save | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words. `lib/check.ts` asks it to check quizzes, chapter notes, cards and summaries. If it can't answer, they are used as they are. `lib/talk/rate.ts` asks it how finished talks went, and saves only numbers. The query is in `docs/voice-agent.md` |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Search by meaning | `embeddinggemma-2`, called from `lib/sarvam/embed.ts`. We keep the first 256 of its 768 numbers |
 | Short translations, "Side by side" | `mayura:v1`. Change the translator in `lib/sarvam/translate.ts` |
@@ -210,6 +212,7 @@ The pictures in `README.md` come from `scripts/readme-pictures.mjs`. Run it agai
 - Ask the model for JSON and validate it. Retry once, then show a useful fallback.
 - Save transcripts as the conversation happens.
 - Keep keys in environment variables. Ignore `.env*` in git, except `.env.example`.
+- How we ask for Tamil is in `lib/tamil.ts`. Compare two ways with `scripts/tamil-samples.mjs`, and let a fluent speaker choose.
 - Test file reading, scoring, lives, streaks, recall dates, puzzle checks and spoiler limits.
 - Support keyboard use and readable contrast in every theme.
 

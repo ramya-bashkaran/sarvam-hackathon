@@ -108,6 +108,7 @@ Readers often have only two or three minutes, so move on after each step. Don't 
 | Eagerness to respond | **Normal**. Patient left long gaps after short answers. If BookieBee cuts in while readers think, go back to Patient |
 | Detect when the caller stops talking (Advanced) | On. It keeps BookieBee from cutting in |
 | Important words (Advanced) | BookieBee, Readora, and the names in the book you will show in the demo |
+| Pronunciation dictionary (Advanced) | Optional. Upload `say-names/agent.json`, which `node scripts/say-names.mjs` makes from `lib/sarvam/names.json` |
 | Background sound | No sound |
 | Nudge quiet callers | After 10 seconds: "Take your time. I'm still here." Generate the Tamil version, and have it checked |
 | Hang up after unanswered nudges | On |
@@ -174,6 +175,27 @@ Add these to `.env.local` and to Vercel. Create the key under **Settings, API Ke
 | `SARVAM_VOICE_AGENT_ID` | Agent ID, called `app_id` in Sarvam's docs |
 | `SARVAM_TOOL_SECRET` | A long random password, made with `openssl rand -hex 32`. Save the same value in Sarvam under **Settings, Secrets**. Set it only after the agent has the new variables. Also needs `SUPABASE_SERVICE_ROLE_KEY` |
 | `SARVAM_VOICE_VERSION` | Optional. Leave it empty to use the latest committed version |
+
+## 9. See how real talks went
+
+When a talk becomes a card, Readora counts how BookieBee did and asks Sarvam Prism a few questions about it (`lib/talk/rate.ts`). It saves numbers only, never what was said, and readers can't see them. Run this in Supabase's SQL editor:
+
+```sql
+select language, voice, count(*) as talks, round(avg(bee_words)) as words_a_turn, sum(two_questions) as double_questions, round(avg(reader_share)) as reader_share,
+  round(avg((scores->>'listens')::int)) as listens, round(avg((scores->>'own_life')::int)) as own_life,
+  round(avg((scores->>'true_to_book')::int)) as true_to_book, round(avg((scores->>'natural')::int)) as natural_tamil
+from public.talk_ratings group by 1, 2;
+```
+
+| If you see | Look at |
+|---|---|
+| `words_a_turn` over 25, or `reader_share` under 50 | "How you speak" in the instructions |
+| `double_questions` above 0 | "Ask only one question" |
+| `listens` or `own_life` under 60 | "How the conversation goes" |
+| `true_to_book` under 60 | The tool, and "Rules" |
+| `natural_tamil` under 60 | The Tamil line in "How you speak", and `lib/tamil.ts` for typed talks |
+
+Prism can be wrong about one talk. Trust it over ten.
 
 ## Limits
 

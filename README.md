@@ -75,7 +75,7 @@ Every AI feature in Readora runs on Sarvam.
 | Paper that follows the mood of a scene, and marking "Explain it back" | `sarvam-prism`, the Decisions API | [`lib/sarvam/decide.ts`](lib/sarvam/decide.ts) |
 | Finding a passage by what it means | `embeddinggemma-2` | [`lib/sarvam/embed.ts`](lib/sarvam/embed.ts) |
 
-We don't trust the model blindly. Code checks every quiz question before a reader sees it, the server leaves out later chapters to avoid spoilers, and BookieBee says so when the book doesn't have the answer.
+We don't trust the model blindly. Code checks every quiz question before a reader sees it, and Sarvam Prism takes the quiz too, so questions it answers differently are left out. If the first passages don't answer a question, BookieBee searches the book again. The server leaves out later chapters to avoid spoilers, and BookieBee says so when the book doesn't have the answer.
 
 ## How it works
 

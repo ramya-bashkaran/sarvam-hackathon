@@ -9,5 +9,7 @@ __pycache__/
 next-env.d.ts
 .bob
 
-# Clips from scripts/voice-samples.mjs
+# Made by the scripts that let you hear or read samples
+/say-names/
 /voice-samples/
+/tamil-samples.html

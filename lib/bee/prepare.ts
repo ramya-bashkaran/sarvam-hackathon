@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { must } from "@/lib/must";
-import type { ChatRequest } from "@/lib/sarvam/client";
+import { MOST_TOKENS, type ChatRequest } from "@/lib/sarvam/client";
 import { nearPassages, readQuestion, type NearPassage } from "@/lib/search/meaning";
 import { aroundFocus, budgetFor, keywords, numberPassages, type Passage } from "./context";
 import { buildMessages } from "./prompts";
@@ -18,6 +18,12 @@ export interface Prepared {
   sources: Source[];
   /** True when the chapter was too long to send whole. */
   partial: boolean;
+  /** The chapter, as far as it was sent. */
+  read: string[];
+  /** Whether BookieBee may search again for this kind of request. */
+  canLook: boolean;
+  /** Searches the book again, up to the same chapter, and leaves out what BookieBee has already seen. */
+  look: (words: string) => Promise<{ sources: Source[]; text: string }>;
 }
 
 export { must };
@@ -57,42 +63,64 @@ export async function prepareChat(
 ): Promise<Prepared> {
   const lastChapter = request.wholeBook ? reading.book.chapter_count - 1 : reading.furthest;
   const summary = request.action === "summarise";
-  const words = summary ? [] : keywords(`${request.question} ${request.quote}`);
+  const asked = `${request.question} ${request.quote}`.trim();
 
-  const [chapterRow, foundRows, historyRows, near] = await Promise.all([
+  /** Passages that match by words or by meaning. The chapter limit is checked here too, not only in the database. */
+  async function search(text: string): Promise<Passage[]> {
+    const words = keywords(text);
+    const [foundRows, near] = await Promise.all([
+      words.length ? supabase.rpc("find_passages", { book: request.bookId, words, last_chapter: lastChapter, max_results: 8 }) : { data: [], error: null },
+      wordsOnly ? [] : related(supabase, text, request.bookId),
+    ]);
+    const found = (must(foundRows) ?? []) as { chapter_position: number; paragraph: number; content: string }[];
+    const alone = found.filter((p) => !near.some((n) => n.chapter_position === p.chapter_position && p.paragraph >= n.paragraph && p.paragraph <= n.last_paragraph));
+    return [...alone, ...near].filter((p) => p.chapter_position <= lastChapter)
+      .map((p) => ({ chapter: p.chapter_position, paragraph: p.paragraph, text: p.content }))
+      .sort((a, b) => a.chapter - b.chapter || a.paragraph - b.paragraph);
+  }
+
+  const [chapterRow, matches, historyRows] = await Promise.all([
     supabase.from("chapters").select("title, paragraphs").eq("book_id", request.bookId).eq("position", request.chapter).maybeSingle(),
-    words.length
-      ? supabase.rpc("find_passages", { book: request.bookId, words, last_chapter: lastChapter, max_results: 8 })
-      : { data: [], error: null },
+    summary ? [] : search(asked),
     request.action === "ask"
       ? supabase.from("bee_messages").select("role, content").eq("user_id", readerId).eq("book_id", request.bookId)
           .eq("chapter_position", request.chapter).order("id", { ascending: false }).limit(6)
       : { data: [], error: null },
-    summary || wordsOnly ? [] : related(supabase, `${request.question} ${request.quote}`.trim(), request.bookId),
   ]);
   const chapter = must(chapterRow) as { title: string; paragraphs: string[] } | null;
   if (!chapter) throw new BeeProblem(404, "We couldn't find that chapter.");
-  const found = (must(foundRows) ?? []) as { chapter_position: number; paragraph: number; content: string }[];
   const history = ((must(historyRows) ?? []) as Pick<BeeMessage, "role" | "content">[]).reverse();
 
   const sample = chapter.paragraphs.slice(0, 20).join(" ").slice(0, 4000);
   const { from, to } = aroundFocus(chapter.paragraphs, summary ? 0 : request.paragraph, budgetFor(sample, summary ? "chapter" : "chat"));
   const current: Passage[] = chapter.paragraphs.slice(from, to).map((text, i) => ({ chapter: request.chapter, paragraph: from + i, text }));
-  const parts = near.map((n) => ({ chapter_position: n.chapter_position, paragraph: n.paragraph, last: n.last_paragraph, content: n.content }));
-  const alone = found.filter((p) => !parts.some((n) => n.chapter_position === p.chapter_position && p.paragraph >= n.paragraph && p.paragraph <= n.last));
-  const others: Passage[] = [...alone, ...parts]
-    .filter((p) => p.chapter_position <= lastChapter && !(p.chapter_position === request.chapter && p.paragraph >= from && p.paragraph < to))
-    .map((p) => ({ chapter: p.chapter_position, paragraph: p.paragraph, text: p.content }))
-    .sort((a, b) => a.chapter - b.chapter || a.paragraph - b.paragraph);
-  const { sources, text } = numberPassages([...others, ...current]);
+  const seen = new Set<string>();
+  /** Leaves out the open chapter, which is sent already, and anything found before. */
+  const fresh = (passages: Passage[]) => passages.filter((p) => {
+    const key = `${p.chapter}:${p.paragraph}`;
+    if (seen.has(key) || (p.chapter === request.chapter && p.paragraph >= from && p.paragraph < to)) return false;
+    seen.add(key);
+    return true;
+  });
+  const { sources, text } = numberPassages([...fresh(matches), ...current]);
+  let numbered = sources.length;
+  const canLook = !wordsOnly && (request.action === "ask" || request.action === "explain");
 
   return {
     sources,
     partial: summary && to < chapter.paragraphs.length,
+    read: current.map((p) => p.text),
+    canLook,
+    look: async (again) => {
+      const more = numberPassages(fresh(await search(again.slice(0, 300))), numbered);
+      numbered += more.sources.length;
+      return more;
+    },
     chat: {
-      model: summary ? "sarvam-105b" : "sarvam-105b-conversations",
-      maxTokens: request.language === "ta" ? 2000 : 1000,
-      messages: buildMessages({ request, book: reading.book, chapterTitle: chapter.title, lastChapter, level, passages: text, history }),
+      model: summary || request.think ? "sarvam-105b" : "sarvam-105b-conversations",
+      think: request.think,
+      maxTokens: request.think ? MOST_TOKENS : request.language === "ta" ? 2000 : 1000,
+      messages: buildMessages({ request, book: reading.book, chapterTitle: chapter.title, lastChapter, level, passages: text, history, canLook }),
     },
   };
 }

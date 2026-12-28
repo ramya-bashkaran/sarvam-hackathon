@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
 import { Panel } from "@/components/reader/Panel";
 import { FRIEND, type Podcast } from "@/lib/podcast/types";
@@ -13,11 +13,13 @@ interface Props {
   chapterTitle: string;
   language: "en" | "ta";
   outfit: ThemeKey;
+  /** Goes straight to the player when the episode has already been made. */
+  openSaved?: boolean;
   onClose: () => void;
 }
 
 /** A short episode to hear before reading: BookieBee and a curious friend. */
-export function Listen({ bookId, chapter, chapterTitle, language: preferred, outfit, onClose }: Props) {
+export function Listen({ bookId, chapter, chapterTitle, language: preferred, outfit, openSaved = false, onClose }: Props) {
   const [language, setLanguage] = useState(preferred);
   const [podcast, setPodcast] = useState<Podcast | null>(null);
   const [saved, setSaved] = useState<("en" | "ta")[]>([]);
@@ -25,17 +27,7 @@ export function Listen({ bookId, chapter, chapterTitle, language: preferred, out
   const [problem, setProblem] = useState("");
   const work = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    let current = true;
-    void createClient().from("podcasts").select("language").eq("book_id", bookId).eq("chapter_position", chapter)
-      .then(({ data }) => current && setSaved((data ?? []).map((row) => row.language as "en" | "ta")));
-    return () => {
-      current = false;
-      work.current?.abort();
-    };
-  }, [bookId, chapter]);
-
-  async function open() {
+  const open = useCallback(async (language: "en" | "ta") => {
     setBusy(true);
     setProblem("");
     work.current = new AbortController();
@@ -51,7 +43,21 @@ export function Listen({ bookId, chapter, chapterTitle, language: preferred, out
       if (!signal.aborted) setProblem("We couldn't reach Readora. Check your connection and try again.");
     }
     if (!signal.aborted) setBusy(false);
-  }
+  }, [bookId, chapter]);
+
+  useEffect(() => {
+    let current = true;
+    void createClient().from("podcasts").select("language").eq("book_id", bookId).eq("chapter_position", chapter).then(({ data }) => {
+      if (!current) return;
+      const made = (data ?? []).map((row) => row.language as "en" | "ta");
+      setSaved(made);
+      if (openSaved && made.includes(preferred)) void open(preferred);
+    });
+    return () => {
+      current = false;
+      work.current?.abort();
+    };
+  }, [bookId, chapter, preferred, openSaved, open]);
 
   return (
     <Panel title="Listen first" onClose={onClose}>
@@ -67,8 +73,8 @@ export function Listen({ bookId, chapter, chapterTitle, language: preferred, out
             </select>
           </label>
           {problem && <p className="error" role="alert">{problem}</p>}
-          <button className="button" disabled={busy} onClick={() => void open()}>{busy ? "Writing the episode…" : saved.includes(language) ? "Open the episode" : "Make the episode"}</button>
-          <p className="muted small" role="status">{busy ? "This takes up to a minute. You can start reading, but keep this panel open." : "The hosts are AI voices from Sarvam."}</p>
+          <button className="button" disabled={busy} onClick={() => void open(language)}>{busy ? (saved.includes(language) ? "Opening…" : "Writing the episode…") : saved.includes(language) ? "Open the episode" : "Make the episode"}</button>
+          <p className="muted small" role="status">{busy && !saved.includes(language) ? "This takes up to a minute. You can start reading, but keep this panel open." : "The hosts are AI voices from Sarvam."}</p>
         </div>
       )}
     </Panel>

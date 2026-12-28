@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   card: null as unknown,
 }));
 
+vi.mock("next/server", () => ({ after: () => {} }));
 /** A stand-in database. Every filter returns the row set for that table. */
 function table(name: string) {
   const result = { data: h.tables[name] ?? null, error: null };

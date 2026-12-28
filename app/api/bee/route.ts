@@ -1,12 +1,15 @@
 import { detectLanguage, splitLongParagraph } from "@/lib/books/text";
 import { BeeProblem, checkReading, prepareChat } from "@/lib/bee/prepare";
 import { beeRequest, readSources, usedSources, type BeeRequest, type Source } from "@/lib/bee/types";
-import { chatStream, sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
+import { answerWithLooks } from "@/lib/bee/look";
+import { fits } from "@/lib/check";
+import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { translate } from "@/lib/sarvam/translate";
 import { streamEvents } from "@/lib/bee/stream";
 import { getReader } from "@/lib/supabase/server";
 
-export const maxDuration = 60;
+/** "Go deeper" can take over a minute. */
+export const maxDuration = 120;
 
 const problem = (status: number, message: string) => Response.json({ message }, { status });
 
@@ -48,15 +51,15 @@ export async function POST(httpRequest: Request) {
       if (prepared) {
         sources = prepared.sources;
         send({ type: "sources", sources });
-        const pieces = chatStream({ ...prepared.chat, signal });
-        for (let next = await pieces.next(); ; next = await pieces.next()) {
-          if (next.done) {
-            cut = next.value;
-            break;
-          }
-          answer += next.value;
-          send({ type: "text", text: next.value });
-        }
+        const mayLook = async () => {
+          const { data, error } = await supabase.rpc("use_ai_allowance");
+          return !error && data >= 0;
+        };
+        ({ answer, cut, sources } = await answerWithLooks(prepared, signal, mayLook, {
+          onText: (text) => send({ type: "text", text }),
+          onLook: () => send({ type: "looking" }),
+          onSources: (more) => send({ type: "sources", sources: more }),
+        }));
       } else {
         const target = detectLanguage(request.quote) === "ta" ? "en-IN" : "ta-IN";
         for (const part of splitLongParagraph(request.quote, 900)) {
@@ -71,20 +74,17 @@ export async function POST(httpRequest: Request) {
       const used = usedSources(answer, sources);
       const row = { user_id: reader.id, book_id: request.bookId, chapter_position: request.chapter };
       const partial = prepared?.partial ?? false;
-      const saves = [
-        // Both rows need the same fields, or the database fills the gaps with nulls.
-        supabase.from("bee_messages").insert([
-          { ...row, role: "reader", action: request.action, content: readerText(request), quote: request.quote, sources: [] },
-          { ...row, role: "bee", action: request.action, content: answer, quote: "", sources: used },
-        ]),
-        ...(request.action === "summarise" && !cut && !partial
-          ? [supabase.from("chapter_summaries").insert({ ...row, language: request.language, level, content: answer, sources: used })]
-          : []),
-      ];
-      for (const saved of await Promise.all(saves)) {
-        if (saved.error) console.error("Could not save BookieBee's answer", saved.error.message);
-      }
+      const kept = ({ error }: { error: { message: string } | null }) => error && console.error("Could not save BookieBee's answer", error.message);
+      // Both rows need the same fields, or the database fills the gaps with nulls.
+      kept(await supabase.from("bee_messages").insert([
+        { ...row, role: "reader", action: request.action, content: readerText(request), quote: request.quote, sources: [] },
+        { ...row, role: "bee", action: request.action, content: answer, quote: "", sources: used },
+      ]));
       send({ type: "done", cut, partial });
+      // Only a summary the chapter supports is kept for next time. The reader already has this one.
+      if (request.action === "summarise" && !cut && !partial && prepared && (await fits(supabase, prepared.read, answer))) {
+        kept(await supabase.from("chapter_summaries").insert({ ...row, language: request.language, level, content: answer, sources: used }));
+      }
     });
   } catch (error) {
     if (error instanceof BeeProblem) return problem(error.status, error.message);

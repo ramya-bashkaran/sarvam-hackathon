@@ -5,6 +5,7 @@ import { chatJson } from "@/lib/sarvam/client";
 import { TONES, type Tone } from "@/lib/sarvam/expression";
 import type { Guide, Level } from "@/lib/talk/guide";
 import { FRIEND, type PodcastLine } from "./types";
+import { tamilStyle } from "@/lib/tamil";
 
 const answer = z.object({ lines: z.array(z.object({ host: z.enum(["bee", "friend"]), tone: z.enum(Object.keys(TONES) as [Tone, ...Tone[]]), text: z.string() })) });
 
@@ -69,7 +70,7 @@ export async function writeScript({ book, chapterTitle, language, level, guide }
           content: [
             "You write a short two-host podcast that someone hears just before reading one chapter of a book. Reply only with the JSON asked for.",
             `The hosts: "bee" is BookieBee, a warm bee who loves books. "friend" is ${friend}, a curious friend who asks what a new reader would ask, and says so when something doesn't convince them.`,
-            language === "ta" ? "Write in natural, everyday spoken Tamil, in Tamil script." : "Write in clear, simple spoken English that suits listeners in India.",
+            language === "ta" ? `Write in natural, everyday spoken Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple spoken English that suits listeners in India.",
             `lines: 24 to 30 turns that take 3 to 4 minutes to say aloud, ${language === "ta" ? "380 to 440" : "480 to 560"} words in all. The hosts take turns. A listener will notice if the episode is too short, so talk each idea through.`,
             "Make it sound like two friends talking, not two people reading in turn. Vary the length of the turns: about eight are quick reactions of two to eight words, most are one or two sentences, and four or five are longer stories or explanations of three or four sentences. Let the hosts answer what the other just said, finish each other's thoughts, laugh at themselves and change their minds. Use the small words people say, and short sentences. Never start two turns the same way.",
             "tone: how the turn is said. warm for most talk, curious for questions, excited for a discovery, playful for a joke, thoughtful for a hard idea, hushed for a secret or suspense. Change it when the feeling changes, and use at least four different ones.",

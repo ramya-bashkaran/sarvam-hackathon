@@ -1,11 +1,14 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { BeeProblem, checkReading, must } from "@/lib/bee/prepare";
 import { draftCard, type OtherCard } from "@/lib/cards/draft";
+import { ask, doubtful } from "@/lib/check";
 import type { CardDraft } from "@/lib/cards/types";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 import { getGuide } from "@/lib/talk/guide";
+import { rateTalk } from "@/lib/talk/rate";
 import type { TalkLine } from "@/lib/talk/types";
 
 export const maxDuration = 120;
@@ -14,6 +17,7 @@ interface Talk {
   book_id: string;
   chapter_position: number;
   language: "en" | "ta";
+  voice_at: string | null;
   talk_lines: TalkLine[];
   card_drafts: { content: CardDraft } | null;
   cards: { id: string } | null;
@@ -28,7 +32,7 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/tal
 
   try {
     const talk = must(await supabase.from("talks")
-      .select("book_id, chapter_position, language, talk_lines(position, role, content), card_drafts(content), cards(id)")
+      .select("book_id, chapter_position, language, voice_at, talk_lines(position, role, content), card_drafts(content), cards(id)")
       .eq("id", talkId).eq("user_id", reader.id).maybeSingle()) as Talk | null;
     if (!talk) throw new BeeProblem(404, "We couldn't find that conversation.");
     if (talk.cards) throw new BeeProblem(409, "You already kept a card from this conversation.");
@@ -54,12 +58,18 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/tal
     const guide = await getGuide(supabase, reader.id, where, reading, level, spend);
     await spend();
     const draft = await draftCard({
-      book: reading.book, chapter, language: talk.language, guide, lines, others: (must(otherRows) ?? []) as OtherCard[],
+      book: reading.book, chapter, language: talk.language, guide, lines, others: (must(otherRows) ?? []) as OtherCard[], spend,
+      holds: async (idea) => {
+        const state = { reader: lines.filter((l) => l.role === "reader").map((l) => l.content).join("\n"), chapter_notes: guide.notes };
+        const chances = await ask(supabase, state, { holds: { type: "noul", instructions: { question: "Does this idea follow from what the reader said, or from the chapter notes? It can be in other words, or in another language.", idea } } });
+        return !doubtful(chances?.holds);
+      },
     });
     const { error } = await supabase.from("card_drafts").insert({ talk_id: talkId, content: draft });
     if (error) console.error("Could not save the card draft", error.message);
     // A conversation left open is over once it becomes a card, so typing starts a new one next time.
     await supabase.from("talks").update({ finished_at: new Date().toISOString() }).eq("id", talkId).is("finished_at", null);
+    after(() => rateTalk(supabase, { id: talkId, voice: talk.voice_at !== null, language: talk.language, lines, paragraphs: chapter.paragraphs }));
     return Response.json(draft satisfies CardDraft);
   } catch (error) {
     return explain(error);

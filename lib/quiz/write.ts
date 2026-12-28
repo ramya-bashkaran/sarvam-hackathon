@@ -1,10 +1,13 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { aroundFocus, budgetFor, numberPassages } from "@/lib/bee/context";
 import type { Reading } from "@/lib/bee/prepare";
 import { chatJson } from "@/lib/sarvam/client";
-import { checkQuiz, type Checked } from "./check";
+import { ask, evidence } from "@/lib/check";
+import { agrees, askWhich, goodQuestions, MIN_QUESTIONS, pickQuiz, type Checked, type Good } from "./check";
 import { GAP, type Difficulty } from "./types";
+import { tamilStyle } from "@/lib/tamil";
 
 const answer = z.object({
   questions: z.array(z.object({
@@ -19,7 +22,7 @@ const HOW_HARD: Record<Difficulty, string> = {
 };
 
 /** Writes a quiz about one chapter. Only this chapter is sent, so nothing later in the book can slip in. */
-export async function writeQuiz({ book, chapter, language, difficulty, before }: {
+export async function writeQuiz(supabase: SupabaseClient, { book, chapter, language, difficulty, before }: {
   book: Reading["book"]; chapter: { title: string; paragraphs: string[] }; language: "en" | "ta"; difficulty: Difficulty;
   /** Questions the reader has already had. */
   before: string[];
@@ -29,7 +32,7 @@ export async function writeQuiz({ book, chapter, language, difficulty, before }:
   const { sources, text } = numberPassages(chapter.paragraphs.slice(from, to).map((p, i) => ({ chapter: 0, paragraph: from + i, text: p })));
   const passages = new Map(sources.map((s) => [s.label, { paragraph: s.paragraph, text: chapter.paragraphs[s.paragraph] }]));
 
-  let checked: Checked | null = null;
+  let good: Good[] = [];
   await chatJson(
     {
       model: "sarvam-105b",
@@ -40,7 +43,7 @@ export async function writeQuiz({ book, chapter, language, difficulty, before }:
           role: "system",
           content: [
             "You write a short quiz for a reader who has just finished one chapter of a book. Reply only with the JSON asked for.",
-            language === "ta" ? "Write every question, option and reason in natural, everyday Tamil, in Tamil script." : "Write in clear, simple English.",
+            language === "ta" ? `Write every question, option and reason in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple English.",
             "questions: exactly 8. Four of type choice, two of type blank and two of type truth. Spread them over the whole chapter.",
             "choice: a question with 4 short options, only one of them right. The options are alike in length and style.",
             `blank: one sentence from the passage with one important word or name replaced by ${GAP}, and 4 options of the same kind. Copy the right word exactly from the passage.`,
@@ -59,8 +62,12 @@ export async function writeQuiz({ book, chapter, language, difficulty, before }:
       ],
     },
     "chapter_quiz",
-    answer.refine((a) => (checked = checkQuiz(a.questions, passages, language)) !== null, "Too few good questions"),
+    answer.refine((a) => pickQuiz(good = goodQuestions(a.questions, passages, language)) !== null, "Too few good questions"),
     60_000,
   );
-  return checked!;
+  // Prism takes the quiz too, without seeing our answers. Questions it answers differently are left out, because a wrong mark costs a life.
+  const proof = evidence(chapter.paragraphs, good.map((q) => q.key.paragraph));
+  const chances = proof && (await ask(supabase, { chapter: proof }, Object.fromEntries(good.map((q, i) => [`question_${i + 1}`, askWhich(q.question)]))));
+  const agreed = chances ? good.filter((q, i) => agrees(q.key, chances[`question_${i + 1}`])) : good;
+  return pickQuiz(agreed.length >= MIN_QUESTIONS ? agreed : good)!;
 }

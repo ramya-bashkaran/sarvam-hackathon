@@ -18,8 +18,9 @@ interface Props {
   language: "en" | "ta";
   isStudy: boolean;
   outfit: ThemeKey;
-  /** `waiting` is true when there is a conversation to come back to. */
-  onClose: (waiting: boolean) => void;
+  onKept?: (cardId: string) => void;
+  /** `waiting` is true when there is a conversation to come back to. `spoken` is true when the reader said something. */
+  onClose: (waiting: boolean, spoken: boolean) => void;
 }
 
 type Phase = "start" | "voice" | "typing" | "done";
@@ -38,7 +39,7 @@ const IDEAS = {
 };
 const QUIET_FOR = 7000;
 
-export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStudy, outfit, onClose }: Props) {
+export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStudy, outfit, onKept, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>("start");
   const [language, setLanguage] = useState(preferred);
   const [talkId, setTalkId] = useState("");
@@ -213,7 +214,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
   const live = phase === "voice" && voice.state !== "off";
   const spoken = lines.some((l) => l.role === "reader");
   const full = lines.length >= MAX_LINES;
-  const close = () => onClose(spoken && phase !== "done");
+  const close = () => onClose(spoken && phase !== "done", spoken);
 
   return (
     <Panel title="Talk it through" onClose={close}>
@@ -249,7 +250,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
               </>
             )}
             {message && <p className="notice" role="alert">{message}</p>}
-            {phase === "done" && (spoken ? <CardMaker talkId={talkId} language={language} /> : <p className="notice" role="status">Come back and talk whenever you like.</p>)}
+            {phase === "done" && (spoken ? <CardMaker talkId={talkId} language={language} onDone={(id) => id && onKept?.(id)} /> : <p className="notice" role="status">Come back and talk whenever you like.</p>)}
             {live && quiet && (
               <div className="talk-ideas" role="note">
                 <p className="muted small">Take your time. You could start with:</p>

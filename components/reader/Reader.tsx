@@ -11,6 +11,7 @@ import { SayIt } from "@/components/voice/SayIt";
 import { createClient } from "@/lib/supabase/client";
 import { moodStyle } from "@/lib/mood";
 import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
+import { nextStep, type TourStep } from "@/lib/tour";
 import type { Annotation, LibraryItem } from "@/lib/types";
 import { BeeChat, type BeeAsk } from "@/components/bee/BeeChat";
 import { Listen } from "@/components/podcast/Listen";
@@ -27,6 +28,7 @@ import { ExplainBack } from "./ExplainBack";
 import { ReadAloud, type Spot } from "./ReadAloud";
 import { ReaderSettings } from "./ReaderSettings";
 import { SideBySide } from "./SideBySide";
+import { Tour } from "./Tour";
 import { useMood } from "./useMood";
 import { useKeepReading } from "./useKeepReading";
 import { useProgress } from "./useProgress";
@@ -46,11 +48,13 @@ interface Props {
   groups: { id: string; name: string; same: boolean }[];
   readerId: string;
   language: "en" | "ta";
+  /** The visitor chose "Try it in a minute". */
+  tour: boolean;
 }
 
 type Panel = "contents" | "settings" | "bee" | "talk" | "listen" | "quiz" | "explain" | "side" | null;
 
-export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, groups, readerId, language }: Props) {
+export function Reader({ item, position, chapters, paragraphs, styles, initialAnnotations, startAt, visiting, groups, readerId, language, tour: touring }: Props) {
   const router = useRouter();
   const book = item.books;
   const text = useRef<HTMLDivElement>(null);
@@ -58,6 +62,8 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const [annotations, setAnnotations] = useState(initialAnnotations);
   const [override, setOverride] = useState<ThemeKey | null>(item.theme_override);
   const [panel, setPanel] = useState<Panel>(null);
+  const [tour, setTour] = useState<TourStep | null>(touring ? "listen" : null);
+  const [keptCard, setKeptCard] = useState("");
   const [picked, setPicked] = useState<PickedText[]>([]);
   const [writing, setWriting] = useState<{ picked: PickedText[]; note: string } | null>(null);
   const [speaking, setSpeaking] = useState(false);
@@ -329,7 +335,12 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       )}
 
       {panel === "listen" && (
-        <Listen bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme} onClose={() => setPanel(null)} />
+        <Listen bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} outfit={theme} openSaved={tour !== null}
+          onClose={() => {
+            setPanel(null);
+            setTour((now) => now && nextStep(now, "closed the episode"));
+          }}
+        />
       )}
 
       {panel === "quiz" && (
@@ -349,14 +360,20 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       {panel === "talk" && (
         <Talk
           bookId={item.book_id} chapter={position} chapterTitle={chapters[position]} language={language} isStudy={analysis.genre === "study"} outfit={theme}
-          onClose={(waiting) => {
+          onKept={(id) => {
+            setKeptCard(id);
+            setTour((now) => now && nextStep(now, "kept a card"));
+          }}
+          onClose={(waiting, spoken) => {
             setPanel(null);
-            if (waiting) setMessage("Conversation saved. You can make a card from it in Library, under Cards.");
+            if (spoken) setTour((now) => now && nextStep(now, "talked"));
+            if (waiting && !tour) setMessage("Conversation saved. You can make a card from it in Library, under Cards.");
           }}
         />
       )}
 
       <main onClick={moveVoice}>
+        {tour && !reading && <Tour step={tour} cardId={keptCard} onListen={() => setPanel("listen")} onTalk={() => setPanel("talk")} onClose={() => setTour(null)} />}
         {analysis.state !== "idle" && (
           <p className="notice analysis" role="status">
             {analysis.state === "working" ? "BookieBee is looking at your book to set the scene…" : (
@@ -411,7 +428,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       )}
       {reading && (
         <ReadAloud
-          bookId={item.book_id} chapter={position} title={chapters[position]} bookTitle={book.title} paragraphs={paragraphs} outfit={theme}
+          bookId={item.book_id} chapter={position} title={chapters[position]} bookTitle={book.title} paragraphs={paragraphs} outfit={theme} page={text}
           from={reading} hold={panel === "listen" || panel === "talk"} onPlace={follow}
           onNext={last ? undefined : () => void goTo(position + 1)} onTalk={extra ? undefined : () => { stopReading(); setPanel("talk"); }} onClose={stopReading}
         />

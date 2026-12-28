@@ -29,7 +29,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Message = Omit<BeeMessage, "id"> & { key: string; note?: string; error?: string };
+type Message = Omit<BeeMessage, "id"> & { key: string; note?: string; error?: string; looking?: boolean; paragraph?: number; deep?: boolean };
 
 const SAY: Record<BeeAction, string> = {
   ask: "", explain: "Explain this", simplify: "Make this simpler", summarise: "Summarise this chapter", translate: "Translate this",
@@ -46,23 +46,24 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
   const end = useRef<HTMLDivElement>(null);
   const started = useRef(false);
 
-  const send = useCallback(async (action: BeeAction, text: string, about: Omit<BeeAsk, "action"> | null) => {
+  const send = useCallback(async (action: BeeAction, text: string, about: Omit<BeeAsk, "action"> | null, think = false) => {
     const controller = new AbortController();
     work.current = controller;
     setBusy(true);
     const key = crypto.randomUUID();
     const change = (part: (m: Message) => Partial<Message>) => setMessages((all) => (all ?? []).map((m) => (m.key === key ? { ...m, ...part(m) } : m)));
+    const paragraph = about?.paragraph ?? place.current;
     setMessages((all) => [
       ...(all ?? []),
-      { key: `${key}-q`, role: "reader", action, content: text || SAY[action], quote: about?.quote ?? "", sources: [] },
-      { key, role: "bee", action, content: "", quote: "", sources: [] },
+      { key: `${key}-q`, role: "reader", action, content: text || SAY[action], quote: about?.quote ?? "", sources: [], paragraph },
+      { key, role: "bee", action, content: "", quote: "", sources: [], deep: think },
     ]);
     try {
       const response = await fetch("/api/bee", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({ bookId, chapter, paragraph: about?.paragraph ?? place.current, action, question: text, quote: about?.quote ?? "", language, wholeBook }),
+        body: JSON.stringify({ bookId, chapter, paragraph, action, question: text, quote: about?.quote ?? "", language, wholeBook, think }),
       });
       if (!response.ok || !response.body) {
         const { message } = await response.json().catch(() => ({ message: "" }));
@@ -72,6 +73,7 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
       const finished = await readEvents(response.body, (event) => {
         if (event.type === "sources") change(() => ({ sources: event.sources }));
         else if (event.type === "text") change((m) => ({ content: m.content + event.text }));
+        else if (event.type === "looking") change(() => ({ content: "", looking: true }));
         else if (event.type === "error") change(() => ({ error: event.message }));
         else if (event.partial) change(() => ({ note: "This chapter is very long, so this covers its first part." }));
         else if (event.cut) change(() => ({ note: "This answer was cut short. Ask BookieBee to go on." }));
@@ -105,6 +107,11 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
     end.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
+  /** Asks the same thing again, with more time to think. */
+  function deeper({ action, content, quote, paragraph }: Message) {
+    void send(action, action === "ask" ? content : "", quote ? { quote, paragraph: paragraph ?? place.current } : null, true);
+  }
+
   async function clear() {
     const { error } = await createClient().from("bee_messages").delete().eq("book_id", bookId).eq("chapter_position", chapter);
     if (!error) setMessages([]);
@@ -137,12 +144,12 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
             <p>Ask me anything about this chapter, or select a passage and I&apos;ll explain it.</p>
           </div>
         )}
-        {messages?.map((m) => (
+        {messages?.map((m, at) => (
           <div key={m.key} className={`message from-${m.role}`}>
             {m.quote && <q>{m.quote.length > 140 ? `${m.quote.slice(0, 140)}…` : m.quote}</q>}
             {m.role === "reader" ? <p>{m.content}</p> : (
               <>
-                {!m.content && !m.error && <p className="muted" role="status">Thinking…</p>}
+                {!m.content && !m.error && <p className="muted" role="status">{m.looking ? "Looking in the book…" : "Thinking…"}</p>}
                 <p>
                   {answerParts(m.content, m.sources).map((part, i) =>
                     "text" in part ? <span key={i}>{part.text}</span> : (
@@ -154,6 +161,9 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
                 </p>
                 {m.note && <p className="muted small">{m.note}</p>}
                 {m.error && <p className="error" role="alert">{m.error}</p>}
+                {!busy && at === messages.length - 1 && !m.error && !m.deep && (m.action === "ask" || m.action === "explain") && messages[at - 1]?.role === "reader" && (
+                  <button className="link small deeper" onClick={() => deeper(messages[at - 1])}>Go deeper</button>
+                )}
               </>
             )}
           </div>

@@ -1,0 +1,111 @@
+// @vitest-environment node
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { draftCard } from "@/lib/cards/draft";
+import { evidence, fits, supported } from "@/lib/check";
+import { agrees, askWhich } from "@/lib/quiz/check";
+import { writeQuiz } from "@/lib/quiz/write";
+
+const fetchMock = vi.fn();
+let allowed = true;
+const supabase = { rpc: async () => ({ data: allowed, error: null }) } as unknown as SupabaseClient;
+const prism = (answers: object) => Response.json({ answers });
+const model = (content: object) => Response.json({ choices: [{ message: { content: JSON.stringify(content) } }] });
+const sent = (n: number) => JSON.parse(fetchMock.mock.calls[n][1].body);
+
+beforeEach(() => {
+  allowed = true;
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("SARVAM_API_KEY", "k");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => { fetchMock.mockReset(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+describe("what Prism reads", () => {
+  it("reads a whole chapter when it fits", () => expect(evidence(["One.", "Two."])).toBe("One.\nTwo."));
+  it("reads only around the paragraphs that matter in a long one", () => {
+    const long = Array.from({ length: 100 }, (_, i) => `P${i} ${"x".repeat(1000)}`);
+    const part = evidence(long, [50])!;
+    expect([part.includes("P47 "), part.includes("P53 "), part.includes("P54 ")]).toEqual([true, true, false]);
+    expect(evidence(long)).toBeNull();
+  });
+});
+
+describe("chapter notes", () => {
+  const ideas = [{ text: "Kindness brings spring.", paragraph: 0 }, { text: "The giant was a doctor.", paragraph: 1 }];
+  it("leaves out an idea the chapter doesn't support", async () => {
+    fetchMock.mockResolvedValueOnce(prism({ idea_1: { type: "noul", noul: 0.93 }, idea_2: { type: "noul", noul: 0.04 } }));
+    expect(await supported(supabase, ["A.", "B."], ideas)).toEqual([ideas[0]]);
+  });
+  it.each([
+    ["Prism doubts them all", () => fetchMock.mockResolvedValueOnce(prism({ idea_1: { noul: 0 }, idea_2: { noul: 0 } }))],
+    ["Prism fails", () => fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }))],
+    ["today's limit is used up", () => { allowed = false; }],
+  ])("keeps every idea when %s", async (_, set) => {
+    set();
+    expect(await supported(supabase, ["A."], ideas)).toEqual(ideas);
+    expect(fetchMock.mock.calls.length).toBeLessThan(2);
+  });
+});
+
+it("keeps a summary only when the chapter supports it", async () => {
+  fetchMock.mockResolvedValueOnce(prism({ fits: { noul: 0.1 } }));
+  expect(await fits(supabase, ["A."], "- B")).toBe(false);
+  fetchMock.mockRejectedValueOnce(new Error("offline"));
+  expect(await fits(supabase, ["A."], "- B")).toBe(true);
+});
+
+describe("quizzes", () => {
+  it("doesn't tell Prism our answer", () => {
+    const asked = askWhich({ type: "choice", question: "Who came?", options: ["Hail", "Rain"] });
+    expect(asked.criteria).toMatchObject({ option_1: "Hail", option_2: "Rain", unsure: expect.any(String) });
+    expect(JSON.stringify(asked)).not.toContain("answer\":");
+  });
+  it("trusts a question only when Prism picks the same option", () => {
+    const key = { answer: 1, why: "", paragraph: 0 };
+    expect(agrees(key, { option_1: 0.1, option_2: 0.8, unsure: 0.1 })).toBe(true);
+    expect(agrees(key, { option_1: 0.7, option_2: 0.2, unsure: 0.1 })).toBe(false);
+    expect(agrees(key, { option_1: 0.1, option_2: 0.4, unsure: 0.5 })).toBe(false);
+    expect(agrees(key, undefined)).toBe(true);
+  });
+
+  const words = ["orchard", "lantern", "harbour", "sparrow", "mountain", "blanket"];
+  const input = {
+    book: { title: "T", author: "", genre: "fantasy", chapter_count: 1 }, language: "en" as const, difficulty: 1 as const, before: [],
+    chapter: { title: "C", paragraphs: words.map((w) => `They walked to the ${w} before the evening came.`) },
+  };
+  const quiz = { questions: words.map((w, i) => ({ type: "choice", question: `Where did they walk to on day ${i + 1}?`, options: [w, "A zoo", "A shop", "A temple"], answer: w, passage: i + 1, why: `They walked to the ${w}.` })) };
+  /** Prism picks the right option for all but the questions named here. */
+  const taking = (wrong: number[]) => prism(Object.fromEntries(Object.entries(sent(1).questions as Record<string, { criteria: Record<string, string> }>).map(([id, q], i) => {
+    const right = Object.keys(q.criteria).find((k) => q.criteria[k] === words[i])!;
+    return [id, { probabilities: wrong.includes(i) ? { unsure: 0.9 } : { [right]: 0.9 } }];
+  })));
+  it("leaves out questions Prism answers differently", async () => {
+    fetchMock.mockResolvedValueOnce(model(quiz)).mockImplementationOnce(async () => taking([0, 2]));
+    const { questions } = await writeQuiz(supabase, input);
+    expect(questions).toHaveLength(4);
+    expect(questions.map((q) => q.question).join()).not.toMatch(/day [13]\?/);
+  });
+  it("still gives a quiz when too few are left", async () => {
+    fetchMock.mockResolvedValueOnce(model(quiz)).mockImplementationOnce(async () => taking([0, 1, 2, 3]));
+    expect((await writeQuiz(supabase, input)).questions).toHaveLength(5);
+  });
+});
+
+describe("cards", () => {
+  const card = (idea: string) => model({ name: "N", idea, use_when: "U", fails_when: "", from_idea: 0, example: { line: 0, words: "" }, next_step: { line: 0, words: "" }, links: [] });
+  const input = { book: { title: "T", genre: "fantasy" }, chapter: { title: "C", paragraphs: ["A."] }, language: "en" as const, guide: { question: "", notes: "", ideas: [] }, lines: [], others: [] };
+  it("writes a card once more when nothing supports its idea", async () => {
+    fetchMock.mockResolvedValueOnce(card("Buy gold.")).mockResolvedValueOnce(card("Share what you have."));
+    const spend = vi.fn(async () => {});
+    const { fields } = await draftCard({ ...input, spend, holds: async (idea) => idea !== "Buy gold." });
+    expect(fields.idea).toBe("Share what you have.");
+    expect(spend).toHaveBeenCalledTimes(1);
+    expect(sent(1).messages[0].content).toContain('"Buy gold."');
+  });
+  it("keeps the first card when a second can't be made", async () => {
+    fetchMock.mockResolvedValueOnce(card("Buy gold."));
+    const draft = await draftCard({ ...input, holds: async () => false, spend: async () => { throw new Error("limit"); } });
+    expect(draft.fields.idea).toBe("Buy gold.");
+  });
+});

@@ -11,7 +11,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/">) {
   return (
     <AuthScreen
       title="Every book opens a new little world." text="Bring a book. Read it in a setting made for its story, talk it over with BookieBee, and keep what you learn."
-      next="/home" google={await googleIsOn()} notice={typeof link === "string" ? NOTICES[link] : undefined}
+      next="/home" google={await googleIsOn()} sample notice={typeof link === "string" ? NOTICES[link] : undefined}
     />
   );
 }
