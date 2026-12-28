@@ -57,9 +57,9 @@ export function tidyScript(raw: PodcastLine[], question: string, language: "en" 
   return [...lines, last];
 }
 
-/** How a story's chapter begins: about the first third, in whole paragraphs. The writer of the episode sees nothing after it, so it can't give the ending away. */
+/** How a story's chapter begins: about the first quarter, in whole paragraphs. The writer of the episode sees nothing after it, so it can't give the ending away. */
 export function splitOpening(paragraphs: string[]): { opening: string[]; rest: string[] } {
-  const wanted = Math.min(6000, Math.max(1000, paragraphs.join("").length * 0.35));
+  const wanted = Math.min(3000, Math.max(800, paragraphs.join("").length * 0.25));
   let length = 0;
   let count = 0;
   while (count < paragraphs.length && length < wanted) length += paragraphs[count++].length;
@@ -75,23 +75,41 @@ interface Episode {
   guide: Guide;
 }
 
-/** Writes a short episode to hear before the chapter. If it still gives a story away, it is written once more. */
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+const RUN = 5;
+/** How much of a script is the book's own words, from 0 to 1: the share of five words in a row that also stand in the book. */
+export function copied(lines: PodcastLine[], paragraphs: string[]): number {
+  const runs = (words: string[]) => words.slice(0, Math.max(0, words.length - RUN + 1)).map((_, i) => words.slice(i, i + RUN).join(" "));
+  const book = new Set(runs(wordsOf(paragraphs.join(" "))));
+  const script = lines.flatMap((l) => runs(wordsOf(l.text)));
+  return script.length ? script.filter((run) => book.has(run)).length / script.length : 0;
+}
+/** More than this, and the hosts are reading the book out instead of talking about it. */
+const MOST_COPIED = 0.12;
+
+/** Writes a short episode to hear before the chapter. If it gives a story away, or only retells it, it is written once more. */
 export async function writeScript(supabase: SupabaseClient, episode: Episode): Promise<PodcastLine[]> {
-  const lines = await write(episode, false);
+  const lines = await write(episode);
   if (!isStory(episode.book.genre)) return lines;
-  const { rest } = splitOpening(episode.paragraphs);
+  const { opening, rest } = splitOpening(episode.paragraphs);
+  const own = lines.slice(0, -1);
   // The last line is the chapter's question, which isn't the writer's.
-  const leaks = rest.length > 0 && await givesAway(supabase, rest, lines.slice(0, -1).map((l) => l.text).join("\n"));
-  return leaks ? write(episode, true) : lines;
+  const leaks = rest.length > 0 && await givesAway(supabase, rest, own.map((l) => l.text).join("\n"));
+  const retold = copied(own, opening) > MOST_COPIED;
+  if (!leaks && !retold) return lines;
+  return write(episode, [
+    ...(leaks ? ["Your last script gave the story away. This time, say nothing about how things change or turn out."] : []),
+    ...(retold ? ["Your last script read the book out. This time, use your own words, and spend most of the episode on what the hosts think, remember and guess."] : []),
+  ].join(" "));
 }
 
 /** Books of ideas have nothing to give away. */
 const isStory = (genre: string) => !["general", "study", "history"].includes(genre);
 
-async function write({ book, chapterTitle, paragraphs, language, level, guide }: Episode, again: boolean): Promise<PodcastLine[]> {
+async function write({ book, chapterTitle, paragraphs, language, level, guide }: Episode, again = ""): Promise<PodcastLine[]> {
   const friend = FRIEND[language];
   const story = isStory(book.genre);
-  const material = story ? `How the chapter begins:\n${splitOpening(paragraphs).opening.join("\n").slice(0, 7000)}` : guide.notes;
+  const material = story ? `How the chapter begins:\n${splitOpening(paragraphs).opening.join("\n").slice(0, 5000)}` : guide.notes;
   const result = await chatJson(
     {
       model: "sarvam-105b",
@@ -113,8 +131,8 @@ async function write({ book, chapterTitle, paragraphs, language, level, guide }:
               ? "The listener hasn't read this chapter. Set the mood, the place and the people, and what is at stake. Don't reveal turning points, secrets, deaths or how the chapter ends. Tease them instead."
               : "The listener hasn't read this chapter. Explain why its main ideas matter, with one everyday example. Leave the details for the chapter.",
             level === "beginner" ? "Use simple words, and explain any hard one." : "The listener reads often. Point out a tension or a choice the writer made that is worth watching for.",
-            ...(story ? ["The notes are only how the chapter begins. You may know this story, but the listener doesn't. Never tell or hint at anything that happens after the notes stop. Wonder aloud about it instead, and let the hosts guess different things."] : []),
-            ...(again ? ["Your last script gave the story away. This time, say nothing about how things change or turn out."] : []),
+            ...(story ? ["The notes are only how the chapter begins. You may know this story, but the listener doesn't. Never tell or hint at anything that happens after the notes stop. Wonder aloud about it instead, and let the hosts guess different things.", "Don't retell the beginning or quote it. The listener will read it in a minute. In your own words, take one picture and one choice from it, in five turns at most. All the other turns are the hosts' own: why someone would make that choice, what each of them would do, a small memory from home, school or the street, one thing they disagree about, and what they each guess comes next."] : []),
+            ...(again ? [again] : []),
             "Use only the notes. Never mention anything that happens after this chapter, even if you know the book. Never invent quotes or facts about the book.",
             "Write only the words to be spoken: no sound effects, stage directions, dots for a pause, Markdown, emoji or host names. Write numbers as words.",
             "Don't end with a question or a goodbye. A closing line is added for you.",

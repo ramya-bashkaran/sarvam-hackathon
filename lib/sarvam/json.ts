@@ -3,13 +3,15 @@
  * such as "text": "She said "go" and left". Those get escaped, and the shape is still checked afterwards.
  */
 export function readJson(raw: string): unknown {
-  const text = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  const text = unfence(raw);
   try {
     return JSON.parse(text);
   } catch {
     return JSON.parse(repair(text));
   }
 }
+
+const unfence = (raw: string) => raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
 
 /** Whether a quotation mark here can end the string, judged by what follows it. */
 function closes(text: string, at: number, isKey: boolean, inObject: boolean): boolean {
@@ -51,4 +53,66 @@ function repair(text: string): string {
     }
   }
   return out;
+}
+
+/** The parts of JSON Schema that our answers use. */
+export interface Shape {
+  type?: string | string[];
+  properties?: Record<string, Shape>;
+  items?: Shape;
+}
+
+/**
+ * The last resort for JSON too broken to repair: finds each field by its name and takes what stands between two names.
+ * It survives missing commas, curly quotation marks and "8-10" in place of a number. The caller checks the result like any other.
+ */
+export function salvage(text: string, shape: Shape): unknown {
+  if (shape.properties) {
+    const found: { name: string; from: number; to: number }[] = [];
+    let at = 0;
+    for (const name of Object.keys(shape.properties)) {
+      const key = nameOf(name, "g");
+      key.lastIndex = at;
+      const match = key.exec(text);
+      if (!match) continue;
+      found.push({ name, from: match.index, to: key.lastIndex });
+      at = key.lastIndex;
+    }
+    return Object.fromEntries(found.map(({ name, to }, i) => [name, salvage(text.slice(to, found[i + 1]?.from), shape.properties![name])]));
+  }
+  if (shape.type === "array") {
+    const first = Object.keys(shape.items?.properties ?? {})[0];
+    if (!first) return readJson(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
+    const starts = [...text.matchAll(nameOf(first, "g"))].map((m) => m.index);
+    return starts.map((start, i) => salvage(text.slice(start, starts[i + 1]), shape.items!));
+  }
+  if (shape.type === "number" || shape.type === "integer") return Number(/-?\d+(\.\d+)?/.exec(text)?.[0] ?? NaN);
+  if (shape.type === "boolean") return /^\W*true/.test(text);
+  return text.replace(/^\s*["“]?/, "").replace(/\s*["”]?[\s,{}[\]]*$/, "").replace(/\\n/g, "\n").replace(/\\(["\\/])/g, "$1");
+}
+
+const nameOf = (name: string, flags: string) => new RegExp(`["“”]${name}["“”]\\s*:`, flags);
+
+/** What is wrong with JSON that a model wrote, or null when it was good JSON from the start. */
+export function faultIn(raw: string): string | null {
+  const text = unfence(raw);
+  try {
+    JSON.parse(text);
+    return null;
+  } catch {
+    const mended = repair(text);
+    try {
+      JSON.parse(mended);
+      return "It could be read, but a field ran into the next one.";
+    } catch (error) {
+      const { message } = error as Error;
+      return `${/position \d+/.exec(message)?.[0] ?? "cut short"}: ${around(mended, message)}`;
+    }
+  }
+}
+
+/** What stands around a fault, with every letter hidden, so a log can show the slip without showing anyone's book. */
+export function around(text: string, message: string): string {
+  const at = Number(/position (\d+)/.exec(message)?.[1] ?? 0);
+  return text.slice(Math.max(0, at - 60), at + 40).replace(/[\p{L}\p{M}]+/gu, "x").replace(/\n/g, "\\n");
 }

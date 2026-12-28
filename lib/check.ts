@@ -52,13 +52,36 @@ export async function givesAway(supabase: SupabaseClient, rest: string[], words:
   return (chances?.gives_away?.yes ?? 0) > 1 - DOUBT;
 }
 
-/** The ideas a chapter supports. When none seem to, Prism is more likely to be wrong than all of them, so all are kept. */
+/** A choice can have 255 options, and one of them is "none". */
+const MOST_PLACES = 250;
+/** Below this, no one paragraph stands out as the place an idea comes from. */
+const FOUND = 0.3;
+
+/** Every paragraph as an option, named by how it starts. Null when the chapter is too long to ask about whole. */
+function places(paragraphs: string[], chapter: string): Record<string, string> | null {
+  if (paragraphs.length > MOST_PLACES || chapter !== paragraphs.join("\n")) return null;
+  const options = Object.fromEntries(paragraphs.map((p, i) => [`p${i}`, `The paragraph that starts: ${p.slice(0, 100)}`]));
+  return evidence([chapter, ...Object.values(options)]) ? { ...options, none: "No paragraph shows this idea more than the others." } : null;
+}
+
+/**
+ * The ideas a chapter supports, each with the paragraph it comes from. When none seem supported, Prism is more likely to be
+ * wrong than all of them, so all are kept. An idea that points at no paragraph gets one, if Prism finds it.
+ */
 export async function supported<T extends { text: string; paragraph: number | null }>(supabase: SupabaseClient, paragraphs: string[], ideas: T[]): Promise<T[]> {
   const chapter = evidence(paragraphs, ideas.flatMap((i) => i.paragraph ?? []));
   if (!chapter) return ideas;
-  const chances = await ask(supabase, { chapter }, Object.fromEntries(ideas.map((idea, i): [string, Question] => [
-    `idea_${i + 1}`, { type: "noul", instructions: { question: "Does the chapter show or say this idea? It can be in other words, or in another language.", idea: idea.text } },
+  const options = places(paragraphs, chapter);
+  const chances = await ask(supabase, { chapter }, Object.fromEntries(ideas.flatMap((idea, i): [string, Question][] => [
+    [`idea_${i + 1}`, { type: "noul", instructions: { question: "Does the chapter show or say this idea? It can be in other words, or in another language.", idea: idea.text } }],
+    ...(idea.paragraph === null && options ? [[`place_${i + 1}`, { type: "choice", instructions: { question: "Which paragraph of the chapter shows this idea best?", idea: idea.text }, criteria: options }] as [string, Question]] : []),
   ])));
-  const good = ideas.filter((_, i) => !doubtful(chances?.[`idea_${i + 1}`]));
-  return good.length ? good : ideas;
+  const placed = ideas.map((idea, i) => ({ ...idea, paragraph: idea.paragraph ?? likeliest(chances?.[`place_${i + 1}`]) }));
+  const good = placed.filter((_, i) => !doubtful(chances?.[`idea_${i + 1}`]));
+  return good.length ? good : placed;
+}
+
+function likeliest(chances: Record<string, number> | undefined): number | null {
+  const [best, chance] = Object.entries(chances ?? {}).sort((a, b) => b[1] - a[1])[0] ?? ["none", 0];
+  return best === "none" || chance < FOUND ? null : Number(best.slice(1));
 }

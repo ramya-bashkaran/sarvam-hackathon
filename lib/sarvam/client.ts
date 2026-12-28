@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { readJson } from "./json";
+import { faultIn, readJson, salvage, type Shape } from "./json";
 
 /** The only place that talks to Sarvam. Documentation: https://docs.sarvam.ai */
 
@@ -144,24 +144,44 @@ export const MOST_TOKENS = 4096;
 
 /** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. */
 export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: string, schema: T, timeoutMs = 25_000): Promise<z.infer<T>> {
+  const shape = z.toJSONSchema(schema);
   const body = {
     ...chatBody(request),
-    response_format: { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema) } },
+    response_format: { type: "json_schema", json_schema: { name, strict: true, schema: shape } },
   };
   let room = request.maxTokens;
   for (let attempt = 1; attempt <= 2; attempt++) {
     // A calmer second try follows the shape more closely.
     const response = await post("/v2/chat/completions", attempt === 1 ? body : { ...body, temperature: 0.1, max_tokens: room }, timeoutMs, request.signal);
+    let written = "";
+    let cut = false;
     try {
       const data = await response.json();
       // An answer that ran out of room is never whole. The same limit would only cut it again.
-      if (data.choices[0].finish_reason === "length") room = Math.max(room, Math.min(MOST_TOKENS, room * 2));
-      return schema.parse(readJson(data.choices[0].message.content));
+      cut = data.choices[0].finish_reason === "length";
+      if (cut) room = Math.max(room, Math.min(MOST_TOKENS, room * 2));
+      written = data.choices[0].message.content;
+      return schema.parse(readJson(written));
     } catch (error) {
-      console.error(`Sarvam gave unusable JSON for ${name}`, (error as Error).message.slice(0, 300));
+      // Only broken JSON is worth saving. Good JSON with a wrong answer in it is asked for again.
+      const fault = written && !cut ? faultIn(written) : null;
+      if (fault) {
+        const saved = schema.safeParse(attemptToSave(written, shape as Shape));
+        console.warn(`Sarvam's JSON for ${name} was broken, and ${saved.success ? "saved" : "lost"}.`, fault);
+        if (saved.success) return saved.data;
+      }
+      console.error(`Sarvam gave unusable JSON for ${name}`, fault ?? (error as Error).message.slice(0, 300));
     }
   }
   throw new SarvamError("invalid");
+}
+
+function attemptToSave(text: string, shape: Shape): unknown {
+  try {
+    return salvage(text, shape);
+  } catch {
+    return null;
+  }
 }
 
 /** Streams an answer piece by piece. Returns true when the answer was cut short by its length limit. */

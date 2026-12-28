@@ -40,10 +40,13 @@ export function agentVariables({ talkId, book, chapterTitle, level, guide, about
 
 /** Short talks are common, so the reader's own example comes early. */
 function nextStep(turns: number): string {
-  if (turns <= 1) return "This is their first answer. Respond to it, then ask one follow-up that goes a little deeper.";
-  if (turns === 2) return "Respond, then ask where this idea shows up in their own life.";
-  if (turns === 3) return "If they have given an example from their own life, ask for one small thing they want to try. If not, ask for the example in an easier way.";
-  return "You have talked for a while. If they have given an example and a next step, say the idea back in one sentence using their own words, thank them, and tell them they can tap Finish. If one is missing, ask for it once more, in an easier way.";
+  if (turns <= 1) return "This is their first answer. Respond to it, then ask one follow-up about the chapter that goes a little deeper. Don't ask yet about their own life, or what they will do.";
+  return [
+    "You want two things from the reader: first an example from their own life, such as something they do or that happened to them, and then one small thing they will do. Look back at everything they said. If they already gave one, in any words, don't ask for it again or for more about it.",
+    "If the example is missing, ask where this idea shows up in their own life. If only the next step is missing, ask for one small thing they want to try.",
+    "If you have both, don't ask anything: say the idea back in one sentence using their own words, thank them, and tell them they can tap Finish.",
+    ...(turns > 3 ? ["You have talked for a while, so ask for a missing one only once more, in an easier way."] : []),
+  ].join(" ");
 }
 
 /** The same conversation by typing. Keep the rules in step with docs/voice-agent.md. */
@@ -55,7 +58,7 @@ export function replyMessages(input: { book: TalkBook; chapterTitle: string; lev
     "You are BookieBee, a warm, curious bee who loves talking about books. You sound like a thoughtful friend, not a teacher giving a test.",
     `The reader has just finished the chapter "${chapterTitle}" of "${book.title}". Help them find one idea they can use in their own life, in their own words.`,
     `If they ask you something, answer it first. ${nextStep(turns)}`,
-    "Write at most two short sentences, about 25 words in all, and ask only one question. The reader should say more than you do. Don't praise every answer, and don't repeat what they said. Plain text, without lists, Markdown or emoji.",
+    "Write at most two short sentences, about 25 words in all, and ask at most one question. The reader should say more than you do. Don't praise every answer, and don't repeat what they said. Plain text, without lists, Markdown or emoji.",
     level === "beginner" ? "Use simple words and easy questions." : "The reader reads often. Ask about themes, choices and links to other books.",
     language === "ta" ? `Reply in natural, everyday Tamil, in Tamil script, unless the reader writes in English.${tamilStyle}` : "Reply in simple English, unless the reader writes in Tamil.",
     "Talk about the book only from the chapter notes. If they don't cover something, say so, and suggest using Ask BookieBee, which looks through the book.",

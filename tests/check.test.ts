@@ -37,6 +37,22 @@ describe("chapter notes", () => {
     fetchMock.mockResolvedValueOnce(prism({ idea_1: { type: "noul", noul: 0.93 }, idea_2: { type: "noul", noul: 0.04 } }));
     expect(await supported(supabase, ["A.", "B."], ideas)).toEqual([ideas[0]]);
   });
+  it("finds the paragraph for an idea that came without one, in the same request", async () => {
+    const lost = [{ text: "Kindness brings spring.", paragraph: null }, { text: "Sharing helps.", paragraph: null }, { text: "Walls keep joy out.", paragraph: 0 }];
+    fetchMock.mockResolvedValueOnce(prism({
+      idea_1: { noul: 0.9 }, idea_2: { noul: 0.9 }, idea_3: { noul: 0.9 },
+      place_1: { probabilities: { p0: 0.1, p1: 0.8, none: 0.1 } }, place_2: { probabilities: { p0: 0.2, p1: 0.2, none: 0.6 } },
+    }));
+    expect((await supported(supabase, ["A wall.", "Spring came."], lost)).map((i) => i.paragraph)).toEqual([1, null, 0]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(Object.keys(sent(0).questions)).toEqual(["idea_1", "place_1", "idea_2", "place_2", "idea_3"]);
+    expect(sent(0).questions.place_1.criteria.p1).toContain("Spring came.");
+  });
+  it("doesn't look for paragraphs in a chapter with too many", async () => {
+    fetchMock.mockResolvedValueOnce(prism({ idea_1: { noul: 0.9 } }));
+    await supported(supabase, Array.from({ length: 251 }, () => "A."), [{ text: "x", paragraph: null }]);
+    expect(Object.keys(sent(0).questions)).toEqual(["idea_1"]);
+  });
   it.each([
     ["Prism doubts them all", () => fetchMock.mockResolvedValueOnce(prism({ idea_1: { noul: 0 }, idea_2: { noul: 0 } }))],
     ["Prism fails", () => fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }))],
