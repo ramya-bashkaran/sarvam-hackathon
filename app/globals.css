@@ -292,10 +292,40 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 }
 
 
-.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 44%), 1fr)); gap: 1.5rem 1.1rem; margin-top: 0.75rem; }
-.shelf li { display: grid; gap: 0.5rem; align-content: start; min-width: 0; }
+/* Library look: shared by the Books and Cards pages. Colours come from the theme variables, so every genre and light or dark mode works. */
+.lib-head { display: grid; gap: 0.35rem; }
+.lib-eyebrow { color: var(--accent); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+.lib-sub { color: var(--muted); font-size: 0.9375rem; }
+.lib-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 0.75rem; }
+.lib-stat { display: grid; gap: 0.1rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.lib-stat strong { font-family: var(--font-display), system-ui, sans-serif; font-size: 1.75rem; line-height: 1.1; }
+.lib-stat span { color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+.lib-hero { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; padding: 1.35rem 1.5rem; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background-color: var(--surface); background-image: linear-gradient(110deg, var(--mark), transparent 75%); color: var(--ink); }
+.lib-hero-body { display: grid; gap: 0.6rem; justify-items: start; min-width: 0; max-width: 32rem; }
+.lib-hero-tag { color: var(--accent); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.lib-hero h2 { font-size: clamp(1.35rem, 1.1rem + 1.2vw, 2rem); overflow-wrap: anywhere; }
+.lib-hero p { color: var(--muted); font-size: 0.9375rem; }
+.lib-hero .bee { flex: none; }
+.lib-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.lib-section-head span { font-size: 0.875rem; font-weight: 600; }
+
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 44%), 1fr)); gap: 1rem; margin-top: 0.75rem; }
+.shelf li { display: grid; gap: 0.5rem; align-content: start; min-width: 0; padding: 0.7rem; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.shelf li:hover, .shelf li:focus-within { border-color: var(--accent); box-shadow: 0 12px 28px -14px rgb(0 0 0 / 0.45); }
+@media (prefers-reduced-motion: no-preference) { .shelf li:hover { transform: translateY(-4px); } }
 .shelf a { text-decoration: none; color: inherit; }
 .shelf select { font-size: 0.875rem; min-height: 38px; padding: 0.25rem 1.8rem 0.25rem 0.5rem; }
+.book-cover { position: relative; }
+.book-status { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 2; padding: 0.2rem 0.55rem; border-radius: 99px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-size: 0.6875rem; font-weight: 700; }
+.book-progress { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.book-genre { justify-self: start; padding: 0.15rem 0.55rem; border-radius: 8px; background: var(--mark); color: var(--ink); font-size: 0.75rem; font-weight: 600; }
+@media (max-width: 30rem) {
+  .lib-hero { padding: 1.1rem 1rem; gap: 0.5rem; }
+  .lib-hero .bee { scale: 0.7; margin: -1rem; }
+  .lib-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shelf { gap: 0.75rem; }
+  .shelf li { padding: 0.5rem; }
+}
 .cover { position: relative; aspect-ratio: 2 / 3; display: flex; flex-direction: column; gap: 0.4rem; padding: 1rem 0.9rem; border-radius: 6px 14px 14px 6px; border-left: 7px solid var(--accent); background-color: var(--surface); color: var(--ink); overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px -8px rgb(0 0 0 / 0.4); }
 .cover-title { font-size: 1.2rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .cover-author { font-size: 0.875rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1021,7 +1051,9 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 .model-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1rem; }
 .model-cards li { display: grid; }
 .model-card { display: grid; gap: 0.5rem; align-content: start; padding: 1.15rem 1.25rem; border: 1px solid var(--line); border-top: 6px solid var(--accent); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
-a.model-card:hover { border-color: var(--accent); }
+a.model-card { transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+a.model-card:hover { border-color: var(--accent); box-shadow: 0 12px 28px -14px rgb(0 0 0 / 0.45); }
+@media (prefers-reduced-motion: no-preference) { a.model-card:hover { transform: translateY(-4px); } }
 .model-name { font-family: var(--font-display); font-size: 1.3rem; line-height: 1.3; }
 .model-idea { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .model-card.full { gap: 1rem; max-width: 42rem; padding: clamp(1.25rem, 4vw, 2rem); }
