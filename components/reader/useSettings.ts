@@ -16,11 +16,11 @@ export interface Settings {
   moods: boolean;
   /** Buttons and links make a soft sound when pressed. */
   sound: boolean;
-  /** Books are read aloud in the voice the reader copied, if they have one. */
-  loved: boolean;
+  /** The id of the copied voice that reads books aloud, or empty for the storyteller. */
+  loved: string;
 }
 
-const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38, view: "pages", jar: false, phone: false, moods: true, sound: true, loved: false };
+const DEFAULTS: Settings = { size: 19, spacing: 1.7, width: 38, view: "pages", jar: false, phone: false, moods: true, sound: true, loved: "" };
 const KEY = "readora-reader";
 const MODE_KEY = "readora-mode";
 const listeners = new Set<() => void>();
@@ -78,7 +78,7 @@ export function useSettings() {
     phone: parsed.phone === true,
     moods: parsed.moods !== false,
     sound: parsed.sound !== false,
-    loved: parsed.loved === true,
+    loved: typeof parsed.loved === "string" ? parsed.loved : "",
   };
   const change = useCallback((part: Partial<Settings>) => write(KEY, JSON.stringify({ ...JSON.parse(read(KEY) ?? "{}"), ...part })), []);
   const changeMode = useCallback((next: Mode) => {
