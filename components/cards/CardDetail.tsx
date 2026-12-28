@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Card, CardFields, CardLink } from "@/lib/cards/types";
 import { themeStyle } from "@/lib/themes";
 import { CardFieldsForm } from "./CardFieldsForm";
+import { CardPicture } from "./CardPicture";
 
 const PARTS: { key: keyof CardFields; label: string; empty: string }[] = [
   { key: "use_when", label: "Use it when", empty: "" },
@@ -16,7 +17,7 @@ const PARTS: { key: keyof CardFields; label: string; empty: string }[] = [
 
 export function CardDetail({ card, links }: { card: Card; links: CardLink[] }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "picture" | "delete">("view");
   const [error, setError] = useState("");
   const theme = card.books?.genre ?? "general";
 
@@ -82,6 +83,7 @@ export function CardDetail({ card, links }: { card: Card; links: CardLink[] }) {
           </ul>
         </section>
       )}
+      {mode === "picture" && <CardPicture card={card} onClose={() => setMode("view")} />}
       {mode === "delete" ? (
         <div className="notice stack" role="alert">
           <p>Delete this card? You can&apos;t undo this.</p>
@@ -93,7 +95,8 @@ export function CardDetail({ card, links }: { card: Card; links: CardLink[] }) {
         </div>
       ) : (
         <div className="row">
-          <button className="button" onClick={() => setMode("edit")}>Edit card</button>
+          {mode !== "picture" && <button className="button" onClick={() => setMode("picture")}>Share as a picture</button>}
+          <button className="button quiet" onClick={() => setMode("edit")}>Edit card</button>
           <button className="link danger" onClick={() => setMode("delete")}>Delete card</button>
         </div>
       )}
