@@ -21,6 +21,8 @@ export interface TutorHears {
 export interface TutorTools {
   /** Leave out to answer without the reader's book. */
   bookPassages?: (query: string) => Promise<string>;
+  /** Leaves out the web search, for a story the reader hasn't finished. */
+  noWeb?: boolean;
   /** Replaces the web search, for tests. */
   searchWeb?: (query: string, signal?: AbortSignal) => Promise<WebResult[]>;
 }
@@ -33,6 +35,7 @@ async function runTool(call: ToolCall, tools: TutorTools, signal: AbortSignal, f
   if (!asked) return UNUSABLE;
   try {
     if (asked.name === "search_web") {
+      if (tools.noWeb) return "There is no web search in this lesson. Use the book.";
       const results = await (tools.searchWeb ?? searchWeb)(asked.args.query, signal);
       for (const { title, url } of results) if (!found.some((s) => s.url === url)) found.push({ title, url });
       return webAnswer(results);
@@ -54,7 +57,7 @@ async function runTool(call: ToolCall, tools: TutorTools, signal: AbortSignal, f
  * `chat` carries the system prompt, so the lesson rules live with the caller.
  */
 export async function runTutor(chat: Omit<ChatRequest, "tools" | "turns" | "onCall" | "mayCall" | "signal">, signal: AbortSignal, tools: TutorTools = {}, { onText, onTool, onSources }: TutorHears = {}): Promise<{ answer: string; cut: boolean; sources: TutorSource[] }> {
-  let offered = [SEARCH_WEB, EVALUATE_ANSWER, ...(tools.bookPassages ? [GET_BOOK_PASSAGE] : [])];
+  let offered = [...(tools.noWeb ? [] : [SEARCH_WEB]), EVALUATE_ANSWER, ...(tools.bookPassages ? [GET_BOOK_PASSAGE] : [])];
   const turns: ToolTurn[] = [];
   const sources: TutorSource[] = [];
   for (;;) {

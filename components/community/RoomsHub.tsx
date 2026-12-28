@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Glyph } from "@/components/Glyph";
 import { EmptyState } from "@/components/community/EmptyState";
-import { CreateRoomModal } from "@/components/community/CreateRoomModal";
+import { CreateRoomModal, type RoomBook } from "@/components/community/CreateRoomModal";
 import { JoinRoomByCode } from "@/components/community/JoinRoomByCode";
 import { formatTime, remainingSeconds, type ReadingRoomSummary } from "@/lib/community/rooms";
 import { THEMES, type ThemeKey } from "@/lib/themes";
@@ -12,7 +12,7 @@ import styles from "@/app/(shell)/community/rooms/rooms.module.css";
 interface Props {
   initialRooms: ReadingRoomSummary[];
   weeklyStreak: number;
-  myBooks: { id: string; title: string; author: string }[];
+  myBooks: RoomBook[];
   myGroups: { id: string; name: string }[];
 }
 

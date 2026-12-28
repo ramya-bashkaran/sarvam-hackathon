@@ -4,10 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   reader: { id: "reader-1", isGuest: false, email: "a@example.com" } as { id: string; isGuest: boolean; email: string } | null,
   rpc: vi.fn(),
+  owner: null as string | null,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  getReader: async () => ({ reader: h.reader, supabase: { rpc: h.rpc } }),
+  getReader: async () => ({ reader: h.reader, supabase: {
+    rpc: h.rpc,
+    from: (table: string) => {
+      const data = { library_entries: { furthest_chapter: 1, books: { title: "T", author: "A", genre: "general", chapter_count: 3 } }, chapters: { title: "One", paragraphs: ["word ".repeat(200)] }, books: { owner_id: h.owner } }[table];
+      const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data, error: null }) };
+      return query;
+    },
+  } }),
   requireReader: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: vi.fn() }) }));
@@ -118,6 +126,14 @@ describe("competition routes", () => {
   it("asks for a book and chapter for a quiz battle", async () => {
     const response = await POST(post({ title: "Duel", type: "quiz_battle", endsAt: soon() }));
     expect(response.status).toBe(400);
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it("keeps an uploaded book out of a battle everyone can join, before paying for questions", async () => {
+    h.owner = "reader-1";
+    const response = await POST(post({ title: "Duel", type: "quiz_battle", endsAt: soon(), visibility: "public", bookId: "10000000-0000-4000-8000-000000000001", chapter: 0 }));
+    expect(response.status).toBe(409);
+    expect(JSON.stringify(await response.json())).toContain("has to be private");
     expect(h.rpc).not.toHaveBeenCalled();
   });
 });
