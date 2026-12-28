@@ -38,12 +38,14 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
   const steps = milestones(numbers, group.startsOn, group.targetDate);
   const needsCopy = group.isMember && !group.myBookId;
   const posts = Object.values(group.posts ?? {}).reduce((sum, n) => sum + n, 0);
-  const [library, profile, ranks, channel] = await Promise.all([
+  const [library, profile, ranks, channel, unread] = await Promise.all([
     needsCopy ? getLibrary(supabase) : [],
     group.isMember ? null : supabase.from("profiles").select("display_name, can_be_followed").eq("id", reader.id).maybeSingle(),
     group.isMember && tab === "ranks" ? supabase.rpc("leaderboard", { this_group: group.id, whole_month: month }) : null,
     group.isMember && tab === "chat" ? supabase.rpc("get_or_create_group_channel", { p_group_id: group.id }) : null,
+    group.isMember && tab !== "chat" ? supabase.rpc("unread_chats") : null,
   ]);
+  const chatUnread = ((unread?.data ?? []) as { groupId: string | null; unread: number }[]).find((c) => c.groupId === group.id)?.unread ?? 0;
   if (ranks?.error) throw new Error(`Could not load the rankings: ${ranks.error.message}`);
   const cards = chapters.map((c) => {
     const count = group.posts?.[c.position] ?? 0;
@@ -81,7 +83,11 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
           <div className={styles.main}>
             <nav className={styles.tabs} aria-label="Group sections">
               {TABS.map((t) => (
-                <Link key={t.key} href={t.key === "chat" ? `/community/${group.id}` : `/community/${group.id}?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined}>{t.icon}{t.label}</Link>
+                <Link key={t.key} href={t.key === "chat" ? `/community/${group.id}` : `/community/${group.id}?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined}>{t.icon}{t.label}
+                  {t.key === "chat" && chatUnread > 0 && (
+                    <span className={styles.badge} role="status">{chatUnread > 98 ? "99+" : chatUnread}<span className="sr-only"> unread messages</span></span>
+                  )}
+                </Link>
               ))}
             </nav>
 

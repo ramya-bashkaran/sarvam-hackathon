@@ -288,6 +288,20 @@ select set_config('request.jwt.claims', '{"is_anonymous": true}', false);
 select pg_temp.expect('a guest has nothing unread', public.unread_chats() = '[]'::jsonb);
 select pg_temp.blocked('a guest marks a chat read', format('select public.mark_chat_read(%L, 1)', :'room_id'));
 select set_config('request.jwt.claims', '', false);
+-- New members: only admins hear about a join, never about themselves, the owner or someone removed.
+select set_config('request.jwt.claim.sub', :cara, false);
+select pg_temp.expect('the owner hears about the member who joined', (select count(*) = 1 from jsonb_array_elements(public.new_members()) x where x ->> 'name' = 'Dev' and x ->> 'groupId' = :'club_id'));
+select pg_temp.expect('but not about a removed member', (select count(*) = 0 from jsonb_array_elements(public.new_members()) x where x ->> 'name' = 'Esha'));
+select set_config('request.jwt.claim.sub', :dev, false);
+select pg_temp.expect('an admin does not hear about themselves or the owner creating the group', (select count(*) = 0 from jsonb_array_elements(public.new_members()) x where x ->> 'name' in ('Dev', 'Cara')));
+select set_config('request.jwt.claim.sub', :esha, false);
+select pg_temp.expect('a removed member hears nothing', public.new_members() = '[]'::jsonb);
+select set_config('request.jwt.claim.sub', :guest, false);
+select set_config('request.jwt.claims', '{"is_anonymous": true}', false);
+select pg_temp.expect('a guest hears nothing', public.new_members() = '[]'::jsonb);
+select set_config('request.jwt.claims', '', false);
+
+
 
 -- Live channels: only people who can open a chat may join its channel.
 select set_config('request.jwt.claim.sub', :dev, false);
