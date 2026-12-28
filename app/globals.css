@@ -1402,3 +1402,8 @@ p.spread { max-width: none; }
 }
 
 .deeper { justify-self: start; align-self: start; margin-inline: 0; padding-inline: 0; }
+
+/* A card as a picture */
+.card-picture { max-width: 42rem; align-items: start; }
+.card-picture canvas { width: min(18rem, 100%); height: auto; border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.18); }
+@media (min-width: 48rem) { .card-picture { display: grid; grid-template-columns: 18rem 1fr; gap: 1.5rem; } }
