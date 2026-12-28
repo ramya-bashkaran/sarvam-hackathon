@@ -63,7 +63,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 3 | Voice BookieBee | Live conversation in Tamil and English. It looks things up in the book, never past the reader's chapter |
 | 3 | Mental model cards | Drafted from the conversation, linked across books. A card can be shared as a picture, made on the reader's device. Their own example and next step stay out unless they tick a box |
 | 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following and each word lighting up |
-| 3 | A voice you love | An adult agrees aloud and reads four new words, live. Books are then read aloud in their voice, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
+| 3 | A voice you love | An adult agrees aloud and reads four new words, live. A reader can keep up to three voices. Books are then read aloud in the one they pick, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
 | 3 | Recommendations | Next book from ready books and the reader's library |
