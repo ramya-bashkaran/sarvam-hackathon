@@ -465,6 +465,7 @@
 
 .beeCard {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.25rem;
   padding: 1.4rem 1.6rem;
@@ -486,8 +487,9 @@
   font-weight: 600;
 }
 
+/* The text takes the spare room; when the card is too narrow the button drops to its own full-width row. */
 .beeCard .beeText {
-  flex: 1;
+  flex: 100 1 12rem;
   min-width: 0;
 }
 
@@ -497,10 +499,12 @@
   gap: 0.4rem;
   margin-top: 0.4rem;
   font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .beeCard .button {
-  flex: none;
+  flex: 1 1 auto;
+  justify-content: center;
   white-space: nowrap;
 }
 
@@ -571,14 +575,6 @@
   .heroMain {
     padding: 1.4rem;
     min-height: 13rem;
-  }
-
-  .beeCard {
-    flex-wrap: wrap;
-  }
-
-  .beeCard .button {
-    width: 100%;
   }
 
   .quickCard {
