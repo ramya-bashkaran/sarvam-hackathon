@@ -99,17 +99,23 @@ function chatBody({ model, messages, maxTokens, temperature = 0.4 }: ChatRequest
   };
 }
 
+/** The most Sarvam writes in one answer on the starter plan. */
+const MOST_TOKENS = 4096;
+
 /** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. */
 export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: string, schema: T, timeoutMs = 25_000): Promise<z.infer<T>> {
   const body = {
     ...chatBody(request),
     response_format: { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema) } },
   };
+  let room = request.maxTokens;
   for (let attempt = 1; attempt <= 2; attempt++) {
     // A calmer second try follows the shape more closely.
-    const response = await post("/v2/chat/completions", attempt === 1 ? body : { ...body, temperature: 0.1 }, timeoutMs, request.signal);
+    const response = await post("/v2/chat/completions", attempt === 1 ? body : { ...body, temperature: 0.1, max_tokens: room }, timeoutMs, request.signal);
     try {
       const data = await response.json();
+      // An answer that ran out of room is never whole. The same limit would only cut it again.
+      if (data.choices[0].finish_reason === "length") room = Math.max(room, Math.min(MOST_TOKENS, room * 2));
       return schema.parse(readJson(data.choices[0].message.content));
     } catch (error) {
       console.error(`Sarvam gave unusable JSON for ${name}`, (error as Error).message.slice(0, 300));

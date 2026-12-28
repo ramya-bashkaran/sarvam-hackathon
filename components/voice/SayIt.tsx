@@ -4,11 +4,23 @@ import { MAX_SECONDS } from "@/lib/voice";
 
 const FORMATS = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
+interface Props {
+  language: "en" | "ta";
+  disabled?: boolean;
+  /** The chapter being talked about, so its names are heard well. */
+  about?: { bookId: string; chapter: number };
+  /** Tidies the words into a note, without "um" and false starts. */
+  note?: boolean;
+  onText: (text: string) => void;
+  onBusy?: (busy: boolean) => void;
+}
+
 /** Records up to half a minute and hands back the words, so the reader can check them before sending. */
-export function SayIt({ language, disabled, onText, onBusy }: { language: "en" | "ta"; disabled?: boolean; onText: (text: string) => void; onBusy?: (busy: boolean) => void }) {
+export function SayIt({ language, disabled, about, note = false, onText, onBusy }: Props) {
   const [state, setState] = useState<"idle" | "asking" | "recording" | "writing">("idle");
   const [left, setLeft] = useState(MAX_SECONDS);
   const [problem, setProblem] = useState("");
+  const [tidied, setTidied] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const gone = useRef<AbortController | null>(null);
 
@@ -40,6 +52,7 @@ export function SayIt({ language, disabled, onText, onBusy }: { language: "en" |
   async function start() {
     const signal = gone.current!.signal;
     setProblem("");
+    setTidied(false);
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return setProblem("This browser can't record. Type instead.");
     setState("asking");
     onBusy?.(true);
@@ -71,11 +84,18 @@ export function SayIt({ language, disabled, onText, onBusy }: { language: "en" |
     const form = new FormData();
     form.set("audio", audio, "recording");
     form.set("language", language);
+    if (note) form.set("note", "1");
+    if (about) {
+      form.set("bookId", about.bookId);
+      form.set("chapter", String(about.chapter));
+    }
     try {
       const response = await fetch("/api/listen", { method: "POST", body: form, signal });
       const body = await response.json().catch(() => null);
-      if (response.ok) onText(body.text);
-      else setProblem(body?.message ?? "We couldn't turn that into text. Try again, or type instead.");
+      if (response.ok) {
+        onText(body.text);
+        setTidied(body.tidied === true);
+      } else setProblem(body?.message ?? "We couldn't turn that into text. Try again, or type instead.");
     } catch {
       if (signal.aborted) return;
       setProblem("We couldn't reach Readora. Check your connection and try again.");
@@ -89,10 +109,11 @@ export function SayIt({ language, disabled, onText, onBusy }: { language: "en" |
         <button type="button" className="button danger" onClick={() => recorder.current?.stop()}>Stop ({left})</button>
       ) : (
         <button type="button" className="button quiet" disabled={disabled || state !== "idle"} title="Your recording goes to Sarvam to be turned into text. Readora doesn't keep it." onClick={() => void start()}>
-          {state === "writing" ? "Writing…" : "Say it"}
+          {state === "writing" ? "Writing…" : note ? "Speak it" : "Say it"}
         </button>
       )}
       <span className="sr-only" role="status">{state === "recording" ? "Recording" : state === "writing" ? "Turning your words into text" : ""}</span>
+      {tidied && <span className="muted small" role="status">Tidied up. Check that it says what you meant.</span>}
       {problem && <span className="error small" role="alert">{problem}</span>}
     </span>
   );

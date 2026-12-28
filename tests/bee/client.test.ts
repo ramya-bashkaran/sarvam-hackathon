@@ -44,6 +44,27 @@ describe("answers that arrive in pieces", () => {
   });
 });
 
+describe("JSON answers", () => {
+  const shape = z.object({ ok: z.boolean() });
+  const cut = () => Response.json({ choices: [{ message: { content: '{"ok": tr' }, finish_reason: "length" }] });
+  const limits = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).max_tokens);
+
+  it("gives an answer that was cut short more room, up to Sarvam's limit", async () => {
+    fetchMock.mockImplementationOnce(async () => cut()).mockImplementationOnce(async () => answer('{"ok": true}'));
+    expect(await chatJson({ ...chat, maxTokens: 700 }, "x", shape)).toEqual({ ok: true });
+    expect(limits()).toEqual([700, 1400]);
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => cut());
+    await expect(chatJson({ ...chat, maxTokens: 4000 }, "x", shape)).rejects.toMatchObject({ code: "invalid" });
+    expect(limits()).toEqual([4000, 4096]);
+  });
+  it("keeps the same room when the answer was only the wrong shape", async () => {
+    fetchMock.mockImplementationOnce(async () => answer("nonsense")).mockImplementationOnce(async () => answer('{"ok": true}'));
+    await chatJson({ ...chat, maxTokens: 700 }, "x", shape);
+    expect(limits()).toEqual([700, 700]);
+  });
+});
+
 describe("problems", () => {
   it.each([[403, "setup", 1], [402, "credits", 1], [400, "failed", 1], [429, "busy", 2], [500, "failed", 2], [503, "busy", 2]])(
     "status %i becomes %s after %i tries", async (status, code, tries) => {

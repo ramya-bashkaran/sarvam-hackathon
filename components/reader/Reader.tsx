@@ -7,6 +7,7 @@ import { BeeJar } from "@/components/bee/BeeJar";
 import { isExtra } from "@/lib/books/extras";
 import type { ParagraphStyle } from "@/lib/books/types";
 import { pickedText, type PickedText } from "@/lib/reader";
+import { SayIt } from "@/components/voice/SayIt";
 import { createClient } from "@/lib/supabase/client";
 import { moodStyle } from "@/lib/mood";
 import { THEMES, themeStyle, type ThemeKey } from "@/lib/themes";
@@ -59,6 +60,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const [panel, setPanel] = useState<Panel>(null);
   const [picked, setPicked] = useState<PickedText[]>([]);
   const [writing, setWriting] = useState<{ picked: PickedText[]; note: string } | null>(null);
+  const [speaking, setSpeaking] = useState(false);
   const [message, setMessage] = useState("");
   const [ask, setAsk] = useState<BeeAsk | null>(null);
   const [lamp, setLamp] = useState({ on: true, turns: 0 });
@@ -400,8 +402,10 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
             <textarea autoFocus required maxLength={5000} rows={3} value={writing.note} onChange={(e) => setWriting({ ...writing, note: e.target.value })} />
           </label>
           <div className="row">
-            <button className="button" disabled={!writing.note.trim()}>Save note</button>
-            <button type="button" className="button quiet" onClick={() => setWriting(null)}>Cancel</button>
+            <button className="button" disabled={!writing.note.trim() || speaking}>Save note</button>
+            <SayIt note language={language} about={{ bookId: item.book_id, chapter: position }} onBusy={setSpeaking}
+              onText={(said) => setWriting((now) => now && { ...now, note: `${now.note} ${said}`.trim().slice(0, 5000) })} />
+            <button type="button" className="button quiet" onClick={() => { setWriting(null); setSpeaking(false); }}>Cancel</button>
           </div>
         </form>
       )}

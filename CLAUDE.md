@@ -130,7 +130,8 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Text chat | `sarvam-105b-conversations` |
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
-| Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
+| Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts`. It is told the chapter's names, from `lib/names.ts` |
+| Spoken notes ("Speak it") | Dictate, called from `lib/sarvam/dictate.ts`. It tidies the words, and the reader checks them before saving |
 | Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs` |
 | Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
@@ -152,7 +153,7 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - Prism takes 32,768 tokens a request and costs Rs 4 per million. The account shares 120 requests a minute between Prism and embeddings.
 - `embeddinggemma-2` takes 8,192 tokens a text and costs Rs 2 per million. Sarvam's page doesn't mention Tamil, so check Tamil searches.
 - Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
-- Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute.
+- Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute. Dictate takes the same and costs Rs 0.50 a minute.
 - Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
 
 Our own daily limits are in the `private.daily_limits` table. Change them in Supabase's SQL editor, with no deploy:
