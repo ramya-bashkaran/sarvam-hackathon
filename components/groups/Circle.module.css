@@ -1,0 +1,206 @@
+/* Shared by the member list, the group leaderboard and the profile popup. */
+.panel {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid var(--c-line);
+  border-radius: 15px;
+  background: var(--c-surface);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.sectionHead h2 {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.hint {
+  color: var(--c-muted);
+  font-size: 0.75rem;
+}
+
+.pill {
+  padding: 0.3rem 0.65rem;
+  border-radius: 20px;
+  background: var(--c-soft);
+  color: var(--c-soft-ink);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.list {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 0.35rem;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.item[data-me] {
+  border-radius: 10px;
+  background: var(--c-soft);
+  border-bottom-color: transparent;
+}
+
+.who {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  color: var(--c-muted);
+  font-size: 0.75rem;
+}
+
+.who progress {
+  width: 100%;
+  max-width: 14rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+}
+
+.rank {
+  flex: none;
+  width: 1.9rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.score {
+  flex: none;
+  color: var(--c-soft-ink);
+  font-weight: 800;
+  text-align: right;
+}
+
+.score small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--c-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+}
+
+.role {
+  padding: 0.3rem 0.65rem;
+  border-radius: 20px;
+  background: var(--c-soft);
+  color: var(--c-soft-ink);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.empty {
+  color: var(--c-muted);
+}
+
+/* The button that opens a profile looks like its content. */
+.profileButton {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profileButton:hover .name {
+  text-decoration: underline;
+}
+
+.dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--c-line);
+  border-radius: 20px;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.25);
+}
+
+.dialog::backdrop {
+  background: rgb(28 27 27 / 0.5);
+}
+
+.profile {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.profile h2 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.bio {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.noBio {
+  color: var(--c-muted);
+  font-size: 0.875rem;
+}
+
+.progress {
+  color: var(--c-muted);
+  font-size: 0.8125rem;
+}
+
+.close {
+  margin-top: 0.4rem;
+  padding: 0.65rem 1.5rem;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

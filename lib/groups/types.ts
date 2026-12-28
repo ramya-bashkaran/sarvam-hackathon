@@ -17,6 +17,7 @@ export interface Group {
   members: number;
   isMember: boolean;
   isOwner: boolean;
+  isAdmin: boolean;
   myBookId: string | null;
   /** The furthest chapter this reader has reached, or -1. */
   reach: number;
@@ -25,9 +26,11 @@ export interface Person {
   id: string;
   name: string;
   avatar: unknown;
+  bio: string;
   reach: number;
   isMe: boolean;
   isOwner: boolean;
+  isAdmin: boolean;
   canFollow: boolean;
   following: boolean;
 }
@@ -53,9 +56,11 @@ export interface Post {
   body: string;
   card: SharedCard | null;
   at: string;
+  editedAt: string | null;
   name: string;
   avatar: unknown;
   isMine: boolean;
+  reactions: { emoji: string; count: number; mine: boolean }[];
 }
 
 export const MAX_POST = 1000;
