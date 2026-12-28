@@ -17,7 +17,7 @@ import { addDays } from "@/lib/groups/types";
 import { getDays, getStrengths, getWeek } from "@/lib/insights/load";
 import { recommend } from "@/lib/insights/recommend";
 import { ENOUGH, fill, longestStreak, monday } from "@/lib/insights/report";
-import { getLibrary, getReadyBooks } from "@/lib/library";
+import { getLibrary, getReadyBooks, notIn } from "@/lib/library";
 import { today } from "@/lib/recall/types";
 import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
 import { requireReader } from "@/lib/supabase/server";
@@ -49,15 +49,20 @@ const Book = () => <Icon><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0
 
 export default async function HomePage() {
   const { supabase, reader } = await requireReader();
-  const [library, { data: profile }, { data: newest }, { data: play }, { count: due }, days] = await Promise.all([
+  // One trip to the database: nothing here waits for anything else.
+  const loadingDays = getDays(supabase, reader.id);
+  const [library, { data: profile }, { data: newest }, { data: play }, { count: due }, days, books, week, quiz] = await Promise.all([
     getLibrary(supabase),
     supabase.from("profiles").select("display_name, avatar, daily_minutes, favourite_genres, level, language").eq("id", reader.id).maybeSingle(),
     supabase.from("cards").select(CARD_COLUMNS).eq("user_id", reader.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.rpc("play_status"),
     supabase.from("reviews").select("id", { count: "exact", head: true }).lte("due", today()),
-    getDays(supabase, reader.id),
+    loadingDays,
+    getReadyBooks(supabase),
+    getWeek(supabase, reader.id, loadingDays),
+    getStrengths(supabase, reader.id),
   ]);
-  const [ready, week, quiz] = await Promise.all([getReadyBooks(supabase, library), getWeek(supabase, reader.id, days), getStrengths(supabase, reader.id)]);
+  const ready = notIn(library, books);
   const card = newest as unknown as Card | null;
   const status = (play as PlayStatus | null) ?? NEW_DAY;
   const goal = profile?.daily_minutes ?? 10;
@@ -76,7 +81,7 @@ export default async function HomePage() {
   const hasBooks = library.length > 0;
   const finished = library.filter((item) => item.shelf === "finished").length;
   const reading = library.filter((item) => item.shelf === "reading" && item.last_opened_at).length;
-  const more = ready.filter((book) => !library.some((item) => item.book_id === book.id)).slice(0, 3);
+  const more = ready.slice(0, 3);
 
   return (
     <div className={styles.home}>

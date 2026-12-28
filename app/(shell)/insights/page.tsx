@@ -9,7 +9,7 @@ import { addDays } from "@/lib/groups/types";
 import { getDays, getStrengths, getWeek } from "@/lib/insights/load";
 import { recommend } from "@/lib/insights/recommend";
 import { ENOUGH, fill, longestStreak, monday } from "@/lib/insights/report";
-import { getLibrary, getReadyBooks } from "@/lib/library";
+import { getLibrary, getReadyBooks, notIn } from "@/lib/library";
 import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
 import { today } from "@/lib/recall/types";
 import { requireReader } from "@/lib/supabase/server";
@@ -18,14 +18,17 @@ export const metadata: Metadata = { title: "Your reading" };
 
 export default async function InsightsPage() {
   const { supabase, reader } = await requireReader();
-  const [days, library, profile, play, { kinds, books }] = await Promise.all([
-    getDays(supabase, reader.id),
+  const loadingDays = getDays(supabase, reader.id);
+  const [days, library, profile, play, { kinds, books }, week, all] = await Promise.all([
+    loadingDays,
     getLibrary(supabase),
     supabase.from("profiles").select("daily_minutes, favourite_genres, level, language").eq("id", reader.id).maybeSingle(),
     supabase.rpc("play_status"),
     getStrengths(supabase, reader.id),
+    getWeek(supabase, reader.id, loadingDays),
+    getReadyBooks(supabase),
   ]);
-  const [week, ready] = await Promise.all([getWeek(supabase, reader.id, days), getReadyBooks(supabase, library)]);
+  const ready = notIn(library, all);
   const now = today();
   const goal = profile.data?.daily_minutes ?? 10;
   const status = (play.data as PlayStatus | null) ?? NEW_DAY;

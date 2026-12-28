@@ -15,6 +15,7 @@ export function ReadyBooks({ books, title = "Ready to read" }: { books: Book[]; 
   async function open(book: Book) {
     setOpening(book.id);
     setProblem("");
+    router.prefetch(`/read/${book.id}`); // The loading screen is then ready before the book is.
     const { error } = await createClient().from("library_entries").insert({ book_id: book.id, shelf: "reading" });
     // 23505: it's already in the library, perhaps from another tab.
     if (error && error.code !== "23505") {

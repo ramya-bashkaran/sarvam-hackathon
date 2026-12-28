@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/groups/types";
 import { today } from "@/lib/recall/types";
-import { strengths, thisWeek, type Day } from "./report";
+import { monday, strengths, thisWeek, type Day } from "./report";
 
 /** The reader's days, newest first. A year is enough for every streak and chart. */
 export async function getDays(supabase: SupabaseClient, readerId: string): Promise<Day[]> {
@@ -10,13 +10,13 @@ export async function getDays(supabase: SupabaseClient, readerId: string): Promi
   return data as Day[];
 }
 
-/** What was done this week, for the report. */
-export async function getWeek(supabase: SupabaseClient, readerId: string, days: Day[]) {
-  const week = thisWeek(days, today());
-  const { data, error } = await supabase.from("xp_events").select("kind").eq("user_id", readerId).gte("day", week.start).in("kind", ["talk", "card", "quiz"]).limit(1000);
+/** What was done this week, for the report. The days can still be on their way. */
+export async function getWeek(supabase: SupabaseClient, readerId: string, loading: Promise<Day[]>) {
+  const now = today();
+  const [days, { data, error }] = await Promise.all([loading, supabase.from("xp_events").select("kind").eq("user_id", readerId).gte("day", monday(now)).in("kind", ["talk", "card", "quiz"]).limit(1000)]);
   if (error) throw new Error(`Could not load the week: ${error.message}`);
   const count = (kind: string) => data.filter((e) => e.kind === kind).length;
-  return { ...week, talks: count("talk"), cards: count("card"), quizzes: count("quiz") };
+  return { ...thisWeek(days, now), talks: count("talk"), cards: count("card"), quizzes: count("quiz") };
 }
 
 interface AnsweredQuiz { quiz_answers: { question: number; correct: boolean }[]; quiz_sets: { questions: { type: string }[]; books: { title: string } | null } | null }

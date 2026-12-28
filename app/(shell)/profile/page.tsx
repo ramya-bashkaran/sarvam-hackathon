@@ -13,10 +13,13 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const { link } = await searchParams;
   const { supabase, reader } = await requireReader();
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", reader.id).maybeSingle<Profile>();
+  const [{ data, error }, { data: whatsapp, error: whatsappError }, google] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", reader.id).maybeSingle<Profile>(),
+    supabase.from("whatsapp_links").select("phone").eq("user_id", reader.id).maybeSingle<{ phone: string }>(),
+    reader.isGuest && googleIsOn(),
+  ]);
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
   const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null, can_be_followed: false };
-  const { data: whatsapp, error: whatsappError } = await supabase.from("whatsapp_links").select("phone").eq("user_id", reader.id).maybeSingle<{ phone: string }>();
   // An extra, so a problem here never hides the rest of the page.
   if (whatsappError) console.error("Could not load the WhatsApp link", whatsappError.message);
 
@@ -45,7 +48,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             <p>You&apos;re reading as a guest, so you can open your library only in this browser. Add an email and password to open it anywhere. Your books stay.</p>
             {link === "taken" && <p className="error" role="alert">That Google account already has its own library. Use a different one, or leave this library and log in.</p>}
             {link === "expired" && <p className="error" role="alert">That didn&apos;t finish. Try again.</p>}
-            <KeepLibrary google={await googleIsOn()} />
+            <KeepLibrary google={google} />
           </section>
         )}
       </div>

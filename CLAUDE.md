@@ -118,7 +118,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 
 ## Stack
 
-- Next.js (App Router) and TypeScript, mobile first, on Vercel.
+- Next.js (App Router) and TypeScript, mobile first, on Vercel. `vercel.json` runs it in Mumbai, next to the database.
 - Supabase for sign-in, Postgres and audio storage.
 - Sarvam AI for all AI features.
 - Books are read in the browser. We save the text, not the original file.
@@ -215,6 +215,7 @@ The pictures in `README.md` come from `scripts/readme-pictures.mjs`. Run it agai
 - How we ask for Tamil is in `lib/tamil.ts`. Compare two ways with `scripts/tamil-samples.mjs`, and let a fluent speaker choose.
 - Test file reading, scoring, lives, streaks, recall dates, puzzle checks and spoiler limits.
 - Support keyboard use and readable contrast in every theme.
+- Every page has a `loading.tsx` that names a scene in `components/shell/BeeLoading.tsx`. Ask the database for everything a page needs at once.
 
 ## Languages
 

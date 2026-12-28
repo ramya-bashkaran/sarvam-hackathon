@@ -1,0 +1,51 @@
+/* The page area keeps its height, so nothing jumps when the page arrives. */
+.loading { display: grid; align-content: center; justify-items: center; gap: 1.1rem; min-height: 68dvh; text-align: center; }
+.loading[data-whole] { min-height: 100dvh; background: var(--bg); }
+.loading p { color: var(--muted); font-size: 1.0625rem; font-weight: 600; }
+
+.stage { position: relative; width: min(17rem, 78vw); padding-top: 4.6rem; }
+.bee { position: absolute; z-index: 1; top: 0; left: calc(50% - 42px); }
+.art { display: block; width: 100%; height: auto; overflow: visible; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.friend { position: absolute; bottom: 0.7rem; left: calc(50% - 26px + (var(--i) * 2 - 1) * 4.2rem); }
+
+.honey, .pour, .light { fill: #ffc93c; }
+.accent { fill: var(--accent); }
+.paper { fill: var(--surface); }
+.dark { fill: #24323a; }
+.line { fill: none; }
+.fill { stroke: none; }
+.pad { fill: none; stroke: var(--on-accent); stroke-width: 5; }
+.ring { fill: none; stroke: var(--accent); stroke-width: 5; stroke-dasharray: 100; }
+
+/* Every drawing is whole at its first moment, so a quick page never shows half of one. */
+.fan { transform-box: view-box; transform-origin: 100px 96px; transform: rotate(calc(var(--side) * 20deg)); }
+.drop, .grow, .flip, .turn, .page { transform-box: fill-box; }
+.grow { transform-origin: bottom; }
+.flip, .turn { transform-origin: center; }
+.page { transform-origin: left; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bee { animation: hover 2.6s ease-in-out infinite; }
+  .drop { animation: drop 2.8s ease-in-out calc(var(--i) * 0.09s) infinite; }
+  .fan { animation: fan 1.8s ease-in-out infinite alternate; }
+  .friend { animation: join 2.4s ease-in-out calc(var(--i) * -1.2s) infinite; }
+  .pour { animation: pour 2.4s ease-in-out infinite alternate; }
+  .flip { animation: flip 1.8s ease-in-out infinite; }
+  .light { animation: light 1.2s linear calc(var(--i) * 0.3s) infinite; }
+  .grow { animation: grow 1.1s ease-in-out calc(var(--i) * 0.14s) infinite alternate; }
+  .ring { animation: ring 1.8s ease-in-out infinite; }
+  .turn { animation: turn 4s linear infinite; }
+  .page { animation: page 1.8s ease-in-out calc(var(--i) * 0.9s) infinite; }
+}
+
+@keyframes hover { 0%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: 2.6rem 0.25rem; rotate: 7deg; } 75% { translate: -2.6rem 0.25rem; rotate: -7deg; } }
+@keyframes drop { 0%, 70%, 100% { transform: none; opacity: 1; } 80% { transform: translateY(-14px); opacity: 0; } 81% { transform: translateY(-26px); opacity: 0; } }
+@keyframes fan { to { transform: rotate(calc(var(--side) * 6deg)); } }
+@keyframes join { 0%, 100% { translate: 0 0; } 50% { translate: 0 -0.9rem; } }
+@keyframes pour { from { transform: translate(0, 0); } to { transform: translate(-12px, 22px); } }
+@keyframes flip { 0%, 40%, 100% { transform: scaleX(1); } 70% { transform: scaleX(0.04); } }
+@keyframes light { 0%, 30% { fill: #ffc93c; } 31%, 100% { fill: var(--surface); } }
+@keyframes grow { to { transform: scaleY(0.45); } }
+@keyframes ring { 0% { stroke-dashoffset: 0; } 50% { stroke-dashoffset: 100; } 100% { stroke-dashoffset: 0; } }
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes page { 0% { transform: scaleX(1); } 100% { transform: scaleX(-1); } }

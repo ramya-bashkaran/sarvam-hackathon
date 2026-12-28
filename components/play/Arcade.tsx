@@ -1,9 +1,10 @@
-import { ArcadeHeader } from "@/components/play/ArcadeHeader";
-import styles from "@/components/play/ArcadeHeader.module.css";
 import { getPlayStatus } from "@/lib/play/status";
 import { LIVES_FROM_GAMES, MAX_LIVES } from "@/lib/play/types";
+import { ArcadeHeader } from "./ArcadeHeader";
+import styles from "./ArcadeHeader.module.css";
 
-export default async function PlayLayout({ children }: { children: React.ReactNode }) {
+/** What every games page has around it. It isn't a layout, because a layout that reads the lives would hold back the loading screen. */
+export async function Arcade({ children }: { children: React.ReactNode }) {
   const status = await getPlayStatus();
   return (
     <>
