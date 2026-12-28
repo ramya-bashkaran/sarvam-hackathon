@@ -58,10 +58,11 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 2 | Group challenges | One shared book, chapter milestones, a target date |
 | 2 | Discussions | One thread per chapter, hidden until the reader gets there |
 | 2 | Leaderboards, badges | Friends and group, weekly and monthly |
-| 2 | More games | Guess the Number, Guess the Equation, Word Builder |
-| 3 | Voice BookieBee | Live conversation in Tamil and English |
+| 2 | More games | Guess the Number, Guess the Equation, Word Builder, Catch the Honey, Bee Reflex |
+| 3 | Voice BookieBee | Live conversation in Tamil and English. It looks things up in the book, never past the reader's chapter |
 | 3 | Mental model cards | Drafted from the conversation, linked across books |
 | 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following |
+| 3 | A voice you love | An adult agrees aloud and reads four new words, live. Books are then read aloud in their voice, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
 | 3 | Recommendations | Next book from ready books and the reader's library |
@@ -125,18 +126,22 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 
 | Job | Sarvam product |
 |---|---|
-| Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. Setup is in `docs/voice-agent.md` |
+| Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. The agent can look in the book during a call, through `app/api/voice/book`. Setup is in `docs/voice-agent.md` |
 | BookieBee on WhatsApp | Twilio carries the messages. Chat, `saaras:v4` and `bulbul:v4-flash` are used through `lib/sarvam/`, from `lib/whatsapp/handle.ts`. Setup is in `docs/whatsapp.md` |
 | Text chat | `sarvam-105b-conversations` |
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
-| Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
-| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
+| Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts`. It is told the chapter's names, from `lib/names.ts` |
+| Spoken notes ("Speak it") | Dictate, called from `lib/sarvam/dictate.ts`. It tidies the words, and the reader checks them before saving |
+| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs` |
+| A voice you love | Instant voice cloning, in beta, called from `lib/sarvam/voices.ts`. The consent check is in `lib/loved/consent.ts` |
 | Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Search by meaning | `embeddinggemma-2`, called from `lib/sarvam/embed.ts`. We keep the first 256 of its 768 numbers |
 | Short translations, "Side by side" | `mayura:v1`. Change the translator in `lib/sarvam/translate.ts` |
 | Tamil in English letters | Transliterate, called from `lib/sarvam/translate.ts` |
+
+Sarvam's own guides to these APIs are in `.claude/skills/`.
 
 Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 
@@ -150,7 +155,8 @@ Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 - Prism takes 32,768 tokens a request and costs Rs 4 per million. The account shares 120 requests a minute between Prism and embeddings.
 - `embeddinggemma-2` takes 8,192 tokens a text and costs Rs 2 per million. Sarvam's page doesn't mention Tamil, so check Tamil searches.
 - Document AI costs Rs 0.50 a page. A job takes up to 10 pictures, and its answer has to be polled.
-- Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute.
+- Speech to text takes up to 30 seconds a clip and costs Rs 0.49 a minute. Dictate takes the same and costs Rs 0.50 a minute.
+- Voice cloning reads up to 1,000 characters a request and costs Rs 2 per 1,000. Sarvam keeps 50 voices on our plan, and we stop at 45.
 - Voice Agents count each started minute, and allow 4 calls at once on pay as you go.
 
 Our own daily limits are in the `private.daily_limits` table. Change them in Supabase's SQL editor, with no deploy:
@@ -166,6 +172,7 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `decisions` | 40 requests to Prism | 1,000 requests |
 | `side_by_side` | 5,000 characters | 20,000 characters |
 | `meaning` | 2,000 thousand characters read, where a search counts as one | 10,000 thousand |
+| `voice_copy` | 4 tries at copying a voice | 30 tries |
 | `whatsapp_voice` | 10 voice replies on WhatsApp | 60 voice replies |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`

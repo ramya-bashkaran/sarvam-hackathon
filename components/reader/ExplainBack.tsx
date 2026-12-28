@@ -110,7 +110,7 @@ export function ExplainBack({ bookId, chapter, chapterTitle, language: preferred
             In your own words
             <textarea rows={7} required minLength={LEAST} maxLength={MOST} lang={language} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
           </label>
-          <SayIt language={language} disabled={busy} onBusy={setRecording} onText={(said) => setText((t) => `${t} ${said}`.trim().slice(0, MOST))} />
+          <SayIt language={language} about={{ bookId, chapter }} disabled={busy} onBusy={setRecording} onText={(said) => setText((t) => `${t} ${said}`.trim().slice(0, MOST))} />
           {problem && <p className="error" role="alert">{problem}</p>}
           <button className="button" disabled={busy || recording || text.trim().length < LEAST}>{busy ? "Listening closely…" : "See what came across"}</button>
           <p className="muted small" role="status">{busy ? "This can take up to half a minute the first time." : "This never costs a life."}</p>

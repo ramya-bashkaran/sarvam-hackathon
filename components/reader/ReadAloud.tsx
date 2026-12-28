@@ -1,10 +1,12 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
 import { SPEEDS } from "@/components/podcast/Listen";
 import { usePlayer } from "@/components/podcast/usePlayer";
+import { createClient } from "@/lib/supabase/client";
 import { clipAt, clipsOf, placeIn } from "@/lib/narrate";
 import type { ThemeKey } from "@/lib/themes";
+import { useSettings } from "./useSettings";
 
 export interface Spot {
   paragraph: number;
@@ -41,13 +43,30 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg viewBox="0 0 24 24
 export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfit, from, hold, onPlace, onNext, onTalk, onClose }: Props) {
   const clips = useMemo(() => clipsOf(paragraphs), [paragraphs]);
   const onTime = useCallback((clip: number, played: number) => clips[clip] && onPlace(placeIn(clips[clip], played), false), [clips, onPlace]);
-  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(`/api/narrate/${bookId}/${chapter}`, clips.length, onTime);
+  const { settings: { loved }, change } = useSettings();
+  /** What the reader calls the voice they copied. Empty when they have none, and then the storyteller reads. */
+  const [lovedName, setLovedName] = useState("");
+  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(`/api/narrate/${bookId}/${chapter}`, clips.length, onTime, 1, loved ? "?voice=loved" : "");
   const started = useRef<Spot | null>(null);
 
   const go = useCallback((clip: number, played = 0) => {
     onPlace(placeIn(clips[clip], played), true);
     void play(clip, played);
   }, [clips, onPlace, play]);
+
+  useEffect(() => {
+    let left = false;
+    void createClient().from("reader_voices").select("name").maybeSingle<{ name: string }>().then(({ data }) => { if (!left && data) setLovedName(data.name); });
+    return () => { left = true; };
+  }, []);
+
+  // A new voice starts the same part again, if one was playing.
+  const heard = useRef(loved);
+  useEffect(() => {
+    if (heard.current === loved) return;
+    heard.current = loved;
+    if (state === "playing" || state === "loading") go(turn);
+  }, [loved, state, turn, go]);
 
   // Starts from the reader's tap. Phones only allow sound that a tap began.
   useEffect(() => {
@@ -94,6 +113,12 @@ export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfi
           <button className="round main" aria-label={busy ? "Pause" : "Play"} onClick={busy ? pause : resume}><Icon name={busy ? "pause" : "play"} /></button>
           <button className="round" aria-label="Skip a part" disabled={turn >= clips.length - 1} onClick={() => go(turn + 1)}><Icon name="skip" /></button>
           <select aria-label="Speed" value={speed} onChange={(e) => changeSpeed(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}</select>
+          {lovedName && (
+            <select className="who" aria-label="Voice" value={loved ? "loved" : ""} onChange={(e) => change({ loved: e.target.value === "loved" })}>
+              <option value="">Storyteller</option>
+              <option value="loved">{lovedName}</option>
+            </select>
+          )}
         </>
       )}
       <button className="round" aria-label="Stop reading to me" onClick={onClose}>×</button>

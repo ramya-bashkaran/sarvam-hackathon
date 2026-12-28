@@ -7,10 +7,10 @@ const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+A
 export type PlayerState = "idle" | "loading" | "playing" | "paused" | "done";
 
 /**
- * Plays an episode or a chapter part by part, from `${base}/0` on. It loads only the next part ahead, so parts nobody hears are never voiced.
- * `onTime` hears how much of a part has played, from 0 to 1.
+ * Plays an episode or a chapter part by part, from `${base}/0` on. It loads `ahead` parts early, and no more, so parts nobody hears are never voiced.
+ * `query` is added to each address. `onTime` hears how much of a part has played, from 0 to 1.
  */
-export function usePlayer(base: string, count: number, onTime?: (turn: number, played: number) => void) {
+export function usePlayer(base: string, count: number, onTime?: (turn: number, played: number) => void, ahead = 1, query = "") {
   const [state, setState] = useState<PlayerState>("idle");
   const [turn, setTurn] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -21,7 +21,7 @@ export function usePlayer(base: string, count: number, onTime?: (turn: number, p
   const request = useRef(0);
 
   const load = useCallback((n: number): Promise<string> => {
-    const key = `${base}/${n}`;
+    const key = `${base}/${n}${query}`;
     const before = loaded.current.get(key);
     if (before) return before;
     const next = fetch(key).then(async (response) => {
@@ -32,7 +32,13 @@ export function usePlayer(base: string, count: number, onTime?: (turn: number, p
     // A failed turn can be tried again.
     next.catch(() => loaded.current.delete(key));
     return next;
-  }, [base]);
+  }, [base, query]);
+
+  /** One after the other, so the next part is never held up by the one after it. */
+  const loadAhead = useCallback(async (n: number) => {
+    const mine = request.current;
+    for (let next = n + 1; next <= n + ahead && next < count && mine === request.current; next++) await load(next);
+  }, [ahead, count, load]);
 
   const play = useCallback(async (n: number, from = 0) => {
     const mine = ++request.current;
@@ -47,7 +53,7 @@ export function usePlayer(base: string, count: number, onTime?: (turn: number, p
     }
     try {
       // Someone skipping ahead passes over turns quickly. Wait a moment, so only the one they stop at is voiced.
-      if (n > 0 && !loaded.current.has(`${base}/${n}`)) await new Promise((done) => setTimeout(done, 400));
+      if (n > 0 && !loaded.current.has(`${base}/${n}${query}`)) await new Promise((done) => setTimeout(done, 400));
       if (mine !== request.current) return;
       const url = await load(n);
       if (mine !== request.current) return;
@@ -65,13 +71,13 @@ export function usePlayer(base: string, count: number, onTime?: (turn: number, p
       await player.play();
       if (mine !== request.current) return;
       setState("playing");
-      if (n + 1 < count) void load(n + 1).catch(() => {});
+      void loadAhead(n).catch(() => {});
     } catch (error) {
       if (mine !== request.current) return;
       setState("paused");
       setProblem(error instanceof DOMException ? "Tap Play to carry on." : error instanceof TypeError ? "We couldn't load the sound. Check your connection and try again." : (error as Error).message);
     }
-  }, [base, count, load]);
+  }, [base, query, load, loadAhead]);
 
   useEffect(() => {
     if (!onTime) return;
@@ -117,7 +123,7 @@ export function usePlayer(base: string, count: number, onTime?: (turn: number, p
     if (state === "paused" && !problem && player && player.dataset.turn === String(turn) && player.currentTime > 0 && !player.ended) {
       setState("playing");
       player.play().catch(() => setState("paused"));
-      if (turn + 1 < count) void load(turn + 1).catch(() => {});
+      void loadAhead(turn).catch(() => {});
     } else {
       void play(state === "done" ? 0 : turn);
     }

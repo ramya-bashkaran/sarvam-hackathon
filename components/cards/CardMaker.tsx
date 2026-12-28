@@ -106,7 +106,7 @@ export function CardMaker({ talkId, language, saved, onDone }: Props) {
         <p className="muted small">{suggested ? "BookieBee wrote this from your conversation. Change anything, then keep it if it's useful." : "Write down the idea you want to keep."}</p>
       </div>
       <CardFieldsForm
-        initial={draft.fields} language={language} saveLabel="Keep this card" onSave={keep}
+        initial={draft.fields} language={language} saveLabel="Keep this card" askExample={suggested} onSave={keep}
         actions={<button type="button" className="link" onClick={() => void discard()}>Discard</button>}
       >
         {draft.source && (

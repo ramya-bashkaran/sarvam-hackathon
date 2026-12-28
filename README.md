@@ -67,9 +67,13 @@ Every AI feature in Readora runs on Sarvam.
 | Chat, and talking by typing | `sarvam-105b-conversations` | [`lib/bee`](lib/bee), [`lib/talk`](lib/talk) |
 | Genre, summaries, cards, quizzes, word games, recall, podcast scripts, avatar suggestions | `sarvam-105b` | [`lib/cards`](lib/cards), [`lib/quiz`](lib/quiz), [`lib/podcast`](lib/podcast) |
 | Reading jumbled PDFs, scans and photos of pages | Document AI | [`lib/sarvam/documents.ts`](lib/sarvam/documents.ts) |
-| The two podcast voices | `bulbul:v4-flash` | [`lib/sarvam/speech.ts`](lib/sarvam/speech.ts) |
+| The two podcast voices, and books read aloud | `bulbul:v4-flash` | [`lib/sarvam/speech.ts`](lib/sarvam/speech.ts) |
 | "Say it": answering by voice | `saaras:v4` | [`lib/sarvam/listen.ts`](lib/sarvam/listen.ts) |
-| Translating a passage | `mayura:v1` | [`lib/sarvam/client.ts`](lib/sarvam/client.ts) |
+| Spoken notes, tidied up | Dictate | [`lib/sarvam/dictate.ts`](lib/sarvam/dictate.ts) |
+| Books read aloud in a voice you love | Instant voice cloning | [`lib/sarvam/voices.ts`](lib/sarvam/voices.ts) |
+| Translating a passage, and reading side by side | `mayura:v1` and Transliterate | [`lib/sarvam/translate.ts`](lib/sarvam/translate.ts) |
+| Paper that follows the mood of a scene, and marking "Explain it back" | `sarvam-prism`, the Decisions API | [`lib/sarvam/decide.ts`](lib/sarvam/decide.ts) |
+| Finding a passage by what it means | `embeddinggemma-2` | [`lib/sarvam/embed.ts`](lib/sarvam/embed.ts) |
 
 We don't trust the model blindly. Code checks every quiz question before a reader sees it, the server leaves out later chapters to avoid spoilers, and BookieBee says so when the book doesn't have the answer.
 

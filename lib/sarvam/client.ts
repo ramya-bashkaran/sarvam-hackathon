@@ -53,12 +53,17 @@ export interface Call {
   /** Sent as a form with files. */
   form?: FormData;
   headers?: Record<string, string>;
+  method?: "DELETE";
+  /** Answers with these statuses come back to the caller, who knows what they mean. */
+  accept?: number[];
+  /** How often to try. Use 1 when a second try could do something twice. */
+  tries?: number;
   timeoutMs: number;
   signal?: AbortSignal;
 }
 
 /** One call to Sarvam. Busy moments and dropped connections get a second try. */
-export async function call(path: string, { json, form, headers, timeoutMs, signal }: Call): Promise<Response> {
+export async function call(path: string, { json, form, headers, method, accept, tries = 2, timeoutMs, signal }: Call): Promise<Response> {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new SarvamError("setup");
   const base = process.env.SARVAM_API_URL || "https://api.sarvam.ai";
@@ -68,13 +73,13 @@ export async function call(path: string, { json, form, headers, timeoutMs, signa
     let code: SarvamErrorCode;
     try {
       const response = await fetch(base + path, {
-        method: json || form ? "POST" : "GET",
+        method: method ?? (json || form ? "POST" : "GET"),
         headers: { ...(json ? { "Content-Type": "application/json" } : {}), "api-subscription-key": key, ...headers },
         body: json ? JSON.stringify(json) : form,
         signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
         cache: "no-store",
       });
-      if (response.ok) return response;
+      if (response.ok || accept?.includes(response.status)) return response;
       code = errorFor(response.status);
       console.error(`Sarvam ${path} answered ${response.status}`, (await response.text().catch(() => "")).slice(0, 300));
       if (response.status < 500 && response.status !== 429) throw new SarvamError(code);
@@ -84,7 +89,7 @@ export async function call(path: string, { json, form, headers, timeoutMs, signa
       console.error(`Could not reach Sarvam ${path}`, (error as Error).message);
       code = "failed";
     }
-    if (attempt === 2) throw new SarvamError(code);
+    if (attempt >= tries) throw new SarvamError(code);
     await new Promise((resolve) => setTimeout(resolve, 800));
   }
 }
@@ -99,17 +104,23 @@ function chatBody({ model, messages, maxTokens, temperature = 0.4 }: ChatRequest
   };
 }
 
+/** The most Sarvam writes in one answer on the starter plan. */
+const MOST_TOKENS = 4096;
+
 /** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. */
 export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: string, schema: T, timeoutMs = 25_000): Promise<z.infer<T>> {
   const body = {
     ...chatBody(request),
     response_format: { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema) } },
   };
+  let room = request.maxTokens;
   for (let attempt = 1; attempt <= 2; attempt++) {
     // A calmer second try follows the shape more closely.
-    const response = await post("/v2/chat/completions", attempt === 1 ? body : { ...body, temperature: 0.1 }, timeoutMs, request.signal);
+    const response = await post("/v2/chat/completions", attempt === 1 ? body : { ...body, temperature: 0.1, max_tokens: room }, timeoutMs, request.signal);
     try {
       const data = await response.json();
+      // An answer that ran out of room is never whole. The same limit would only cut it again.
+      if (data.choices[0].finish_reason === "length") room = Math.max(room, Math.min(MOST_TOKENS, room * 2));
       return schema.parse(readJson(data.choices[0].message.content));
     } catch (error) {
       console.error(`Sarvam gave unusable JSON for ${name}`, (error as Error).message.slice(0, 300));

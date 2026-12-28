@@ -488,6 +488,7 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 .chapter-head .row { justify-content: flex-start; }
 .read-aloud progress { display: block; width: 100%; height: 5px; margin-top: 0.25rem; }
 .read-aloud .button { min-height: 44px; padding: 0 0.9rem; font-size: 0.9375rem; }
+.read-aloud .who { max-width: 7.5rem; text-overflow: ellipsis; }
 .read-aloud select { min-height: 44px; width: auto; padding: 0 0.3rem; border: 0; background: none; font-weight: 600; }
 .round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.5rem; line-height: 1; }
 .round:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
@@ -496,6 +497,8 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 .reader[data-reading] .pick-bar { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 @media (max-width: 80rem) { .reader[data-reading] .bee-spot { display: none; } }
 @media (max-width: 26rem) { .read-aloud .voice { display: none; } }
+/* With a voice to choose, the buttons need a line of their own on a phone. */
+@media (max-width: 30rem) { .read-aloud:has(.who) { justify-content: center; } .read-aloud:has(.who) .now { flex-basis: 100%; padding: 0.25rem 0.5rem 0; } }
 @media (prefers-reduced-motion: no-preference) { .read-aloud [data-speaking] { animation: speaking 0.9s ease-in-out infinite alternate; } }
 
 /* The lamp. Off, the room goes dark, the page stays lit, and only the page buttons are left around it */
@@ -1074,6 +1077,12 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 .call { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.9rem; border-radius: 16px; background: var(--mark); color: var(--ink); font-weight: 600; }
 .call p:first-of-type { flex: 1; }
 .call-time { font-variant-numeric: tabular-nums; }
+.call-bee { scale: calc(1 + var(--voice, 0) * 0.18); transition: scale 0.09s linear; }
+.talk-ideas { display: grid; gap: 0.4rem; padding: 0.75rem 0.9rem; border: 1px dashed var(--line); border-radius: 14px; }
+.talk-ideas ul { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; font-style: italic; }
+@media (prefers-reduced-motion: reduce) { .call-bee { scale: none; } }
+.card-own { display: grid; gap: 0.5rem; justify-items: start; }
+.card-own > label, .card-own > .notice { width: 100%; }
 /* On wide screens the book moves over, so a panel never covers the text being discussed. */
 @media (min-width: 64rem) { .reader:has(.panel) main { margin-right: 23rem; } .reader:has(.talk) main { margin-right: 27rem; } }
 
@@ -1165,6 +1174,7 @@ p.spread { max-width: none; }
 @media (max-width: 30rem) { .chapter-head h1:lang(ta) { font-size: 1.5rem; } .chapter-head h1:lang(ta) + * { margin-top: 0.75rem; } }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.voice-passage { margin: 0; padding: 1rem 1.25rem; border-left: 4px solid var(--accent); border-radius: 12px; background: var(--bg); font-size: 1.25rem; line-height: 1.7; }
 .say-it { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .say-it .button { font-variant-numeric: tabular-nums; }
 .recall-ask { display: flex; align-items: start; gap: 1rem; }
