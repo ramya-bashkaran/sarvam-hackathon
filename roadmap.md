@@ -124,7 +124,37 @@ smart bee with glasses and books.
 -   Let the reader explicitly request a full-book discussion.
 -   Keep each user's books, notes and reading progress private.
 
-## 6. Interactive learning tools
+## 6. Professor Bee --- AI Tutor & Web-Assisted Teaching
+
+Professor Bee is Readora's independent AI tutor agent, distinct from BookieBee. While BookieBee guides readers through their current book, Professor Bee teaches any subject, concept or curiosity from scratch, with or without an uploaded book.
+
+### Character identity
+
+A cute robotic bee professor with a graduation cap, tiny holographic globe, glowing cyber wings and a magical teaching book. Intelligent, friendly, curious and encouraging.
+
+### Key capabilities
+
+-   **Web-assisted research:** Uses Sarvam 105B tool calling with real-time web search to find current discoveries, historical context and authoritative references.
+-   **Multi-stage Socratic pedagogy:** Teaches topics in structured, digestible stages rather than dumping long answers:
+    1. *Concept Intro:* Intuitive, everyday explanation.
+    2. *Real-world Analogy:* Memorable metaphor.
+    3. *Technical Breakdown:* Exact mechanisms and principles.
+    4. *Example / Diagram:* Concrete step-by-step walkthrough.
+    5. *Knowledge Check:* Reflection question testing intuition.
+    6. *Quiz & Challenge:* Interactive multiple-choice or open-ended exercise.
+    7. *Verified Sources:* Clickable external source citations.
+-   **Proficiency adaptation:** Tailors explanations and questions for beginner, intermediate and advanced learners.
+-   **Bilingual teaching:** Full conversational teaching and voice in English and Tamil.
+-   **Citation integrity:** Clearly cites real retrieved sources with domain badges and never hallucinates references.
+
+### The four tutor modes
+
+1.  **Teach me anything:** Explore any subject, science, math, history, programming or general knowledge from zero.
+2.  **Teach from my book:** Combines selected book chapters with live external research while strictly respecting spoiler boundaries.
+3.  **Research a topic:** Deep exploration of recent discoveries, multi-perspective analysis and verifiable references.
+4.  **Voice classroom:** Live hands-free spoken classroom powered by Sarvam Saaras speech recognition and Bulbul natural voice synthesis.
+
+## 7. Interactive learning tools
 
 -   Chapter summaries and key takeaways.
 -   AI-generated chapter quizzes.
@@ -140,7 +170,7 @@ smart bee with glasses and books.
 For medical and other high-stakes educational content, clearly
 distinguish book-based learning from professional advice.
 
-## 7. Gamification: lives, XP, streaks and achievements
+## 8. Gamification: lives, XP, streaks and achievements
 
 -   A configurable starting number of hearts/lives.
 -   XP for reading sessions, chapter completion, quizzes and games.
@@ -154,7 +184,7 @@ distinguish book-based learning from professional advice.
 their book. Lives should affect optional quizzes, challenges or bonus
 activities---not access to reading.
 
-## 8. Mini-games and life recovery
+## 9. Mini-games and life recovery
 
 When a reader runs out of lives, offer short games that let them earn
 lives or bonus XP. Questions and puzzles can be generated from the
@@ -247,7 +277,7 @@ ladder before showing it.
 -   Keep puzzles relevant to the user's book and learning level.
 -   Validate generated answers and puzzles before presenting them.
 
-## 9. Community reading and social features
+## 10. Community reading and social features
 
 -   Create public and private reading groups.
 -   Invite friends using shareable links or usernames.
@@ -268,7 +298,7 @@ ladder before showing it.
 -   Give group organisers controls over reading schedules and discussion
     access.
 
-## 10. Leaderboards and challenges
+## 11. Leaderboards and challenges
 
 -   Friends leaderboard.
 -   Community leaderboard.
@@ -281,7 +311,7 @@ ladder before showing it.
 Use fair scoring that rewards meaningful reading, learning and
 participation. Avoid rewarding page-turning speed alone.
 
-## 11. Audio, voice and podcast mode
+## 12. Audio, voice and podcast mode
 
 -   Listen to chapter text using available text-to-speech voices.
 -   Ask BookieBee questions by voice.
@@ -295,7 +325,7 @@ A multi-speaker downloadable podcast may require generating a
 conversation script, synthesising each speaker separately and combining
 the audio.
 
-## 12. Reading insights and recommendations
+## 13. Reading insights and recommendations
 
 -   Total reading time and reading activity.
 -   Books started, completed and abandoned.
@@ -308,22 +338,24 @@ the audio.
 -   Recommendations based on declared interests and reading history.
 -   Suggested next reading goals.
 
-## 13. Main app navigation
+## 14. Main app navigation
 
-Suggested primary navigation:
+Primary navigation:
 
 1.  **Home:** Continue reading, daily goal, recent activity and
     recommendations.
 2.  **My Library:** Uploaded books, shelves, categories and reading
     status.
-3.  **Community:** Groups, discussions, friends and challenges.
+3.  **Community:** Groups, reading rooms, discussions, friends and challenges.
 4.  **Leaderboard:** Rankings, achievements and competitions.
-5.  **Profile:** Reading stats, preferences and account settings.
+5.  **Tutor:** Professor Bee AI Tutor with web-assisted learning, 4 modes and voice classroom.
+6.  **Practise:** Flashcards, mental model cards and spaced recall.
+7.  **Games:** Arcade mini-games to recover lives and earn bonus XP.
+8.  **Profile & Settings:** Reading stats, avatar customisation and preferences.
 
-BookieBee should also be accessible from the reader screen, with a clear
-entry point for chat and voice interaction.
+BookieBee is accessible directly from the reader screen for in-book questions.
 
-## 14. Suggested end-to-end user journey
+## 15. Suggested end-to-end user journey
 
 1.  User creates an account and selects reading interests.
 2.  User uploads a PDF, EPUB, TXT or DOCX book.
@@ -336,8 +368,9 @@ entry point for chat and voice interaction.
 9.  If lives run out, the user can play a mini-game to recover lives.
 10. User joins a reading group, discusses chapters and joins challenges.
 11. User reviews reading insights and continues to the next book.
+12. User opens Tutor to learn new concepts or research topics with Professor Bee.
 
-## 15. Recommended implementation phases
+## 16. Recommended implementation phases
 
 ### Phase 1 --- Hackathon MVP
 
@@ -366,14 +399,16 @@ entry point for chat and voice interaction.
 ### Phase 3 --- Advanced AI and personalisation
 
 -   Voice-enabled BookieBee.
--   Podcast mode.
--   Multilingual conversations.
--   Flashcards and spaced repetition.
--   Advanced reading insights.
+-   Professor Bee --- AI Tutor with web-assisted tool calling and 4 modes.
+-   Bilingual Voice Classroom with Sarvam Saaras STT and Bulbul TTS.
+-   Podcast mode with dual-host discussions.
+-   Mental model cards and cross-book concept linking.
+-   Flashcards and spaced repetition recall.
+-   Advanced reading insights and quiz strengths.
 -   Personalised recommendations.
--   More sophisticated adaptive quizzes and game generation.
+-   Adaptive quizzes and game generation.
 
-## 16. Product principles
+## 17. Product principles
 
 -   **Reader-first:** Never block access to a user's book because they
     ran out of lives.
