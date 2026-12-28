@@ -411,7 +411,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
       )}
       {reading && (
         <ReadAloud
-          bookId={item.book_id} chapter={position} title={chapters[position]} bookTitle={book.title} paragraphs={paragraphs} outfit={theme}
+          bookId={item.book_id} chapter={position} title={chapters[position]} bookTitle={book.title} paragraphs={paragraphs} outfit={theme} page={text}
           from={reading} hold={panel === "listen" || panel === "talk"} onPlace={follow}
           onNext={last ? undefined : () => void goTo(position + 1)} onTalk={extra ? undefined : () => { stopReading(); setPanel("talk"); }} onClose={stopReading}
         />

@@ -61,7 +61,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 2 | More games | Guess the Number, Guess the Equation, Word Builder, Catch the Honey, Bee Reflex |
 | 3 | Voice BookieBee | Live conversation in Tamil and English. It looks things up in the book, never past the reader's chapter |
 | 3 | Mental model cards | Drafted from the conversation, linked across books |
-| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following |
+| 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following and each word lighting up |
 | 3 | A voice you love | An adult agrees aloud and reads four new words, live. Books are then read aloud in their voice, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
@@ -132,6 +132,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts`. It is told the chapter's names, from `lib/names.ts` |
+| Words that light up as they're read aloud | `saaras:v4` gives the time of each word, and `lib/timing.ts` matches it to the book. This runs after the sound is sent. Without it, the page follows by an estimate |
 | Spoken notes ("Speak it") | Dictate, called from `lib/sarvam/dictate.ts`. It tidies the words, and the reader checks them before saving |
 | Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs` |
 | A voice you love | Instant voice cloning, in beta, called from `lib/sarvam/voices.ts`. The consent check is in `lib/loved/consent.ts` |

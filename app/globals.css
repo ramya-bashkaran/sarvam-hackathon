@@ -479,6 +479,7 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 
 /* Read to me: the paragraph being read, and a small player below the book */
 .book-text [data-spoken] { background: color-mix(in srgb, var(--mark) 60%, transparent); box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--mark) 60%, transparent); border-radius: 2px; }
+::highlight(spoken-word) { background-color: var(--accent); color: var(--on-accent); }
 .reader[data-reading] .book-text [data-p] { cursor: pointer; }
 .reader[data-reading] .analysis { display: none; } /* Leaves room for the page buttons above the player */
 .read-aloud { position: fixed; z-index: 6; left: 50%; bottom: calc(0.75rem + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; width: min(34rem, calc(100vw - 1rem)); min-height: 60px; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 30px rgb(0 0 0 / 0.22); }

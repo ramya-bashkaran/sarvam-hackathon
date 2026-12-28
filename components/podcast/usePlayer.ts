@@ -8,15 +8,17 @@ export type PlayerState = "idle" | "loading" | "playing" | "paused" | "done";
 
 /**
  * Plays an episode or a chapter part by part, from `${base}/0` on. It loads `ahead` parts early, and no more, so parts nobody hears are never voiced.
- * `query` is added to each address. `onTime` hears how much of a part has played, from 0 to 1.
+ * `query` is added to each address. `onTime` hears how much of a part has played, from 0 to 1, and how many seconds that is. `onLoad` hears each part's answer from the server.
  */
-export function usePlayer(base: string, count: number, onTime?: (turn: number, played: number) => void, ahead = 1, query = "") {
+export function usePlayer(base: string, count: number, onTime?: (turn: number, played: number, seconds: number) => void, ahead = 1, query = "", onLoad?: (turn: number, response: Response) => void) {
   const [state, setState] = useState<PlayerState>("idle");
   const [turn, setTurn] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [problem, setProblem] = useState("");
   const audio = useRef<HTMLAudioElement | null>(null);
   const loaded = useRef(new Map<string, Promise<string>>());
+  /** Parts that failed to load early. The server allows three tries at a part, so the other two are kept for when it is needed. */
+  const failedEarly = useRef(new Set<string>());
   /** Goes up with every change of turn, so a slow one can't start late. */
   const request = useRef(0);
 
@@ -26,19 +28,27 @@ export function usePlayer(base: string, count: number, onTime?: (turn: number, p
     if (before) return before;
     const next = fetch(key).then(async (response) => {
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.message ?? "This part couldn't be played. Try again.");
+      onLoad?.(n, response);
       return URL.createObjectURL(await response.blob());
     });
     loaded.current.set(key, next);
     // A failed turn can be tried again.
     next.catch(() => loaded.current.delete(key));
     return next;
-  }, [base, query]);
+  }, [base, query, onLoad]);
 
   /** One after the other, so the next part is never held up by the one after it. */
   const loadAhead = useCallback(async (n: number) => {
     const mine = request.current;
-    for (let next = n + 1; next <= n + ahead && next < count && mine === request.current; next++) await load(next);
-  }, [ahead, count, load]);
+    for (let next = n + 1; next <= n + ahead && next < count && mine === request.current; next++) {
+      const key = `${base}/${next}${query}`;
+      if (failedEarly.current.has(key)) return;
+      await load(next).catch((error) => {
+        failedEarly.current.add(key);
+        throw error;
+      });
+    }
+  }, [ahead, base, count, load, query]);
 
   const play = useCallback(async (n: number, from = 0) => {
     const mine = ++request.current;
@@ -83,10 +93,11 @@ export function usePlayer(base: string, count: number, onTime?: (turn: number, p
     if (!onTime) return;
     const player = (audio.current ??= new Audio());
     const tell = () => {
-      if (!player.paused && player.src !== SILENCE && Number.isFinite(player.duration)) onTime(Number(player.dataset.turn), player.currentTime / player.duration);
+      if (!player.paused && player.src !== SILENCE && Number.isFinite(player.duration)) onTime(Number(player.dataset.turn), player.currentTime / player.duration, player.currentTime);
     };
-    player.addEventListener("timeupdate", tell);
-    return () => player.removeEventListener("timeupdate", tell);
+    // The browser's own "timeupdate" comes about four times a second, which is too slow to follow words.
+    const clock = setInterval(tell, 90);
+    return () => clearInterval(clock);
   }, [onTime]);
 
   useEffect(() => {

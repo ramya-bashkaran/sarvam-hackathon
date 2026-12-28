@@ -4,8 +4,10 @@ import { Bee } from "@/components/bee/Bee";
 import { SPEEDS } from "@/components/podcast/Listen";
 import { usePlayer } from "@/components/podcast/usePlayer";
 import { createClient } from "@/lib/supabase/client";
-import { clipAt, clipsOf, placeIn } from "@/lib/narrate";
+import { clipAt, clipsOf, placeAt, placeIn } from "@/lib/narrate";
+import { wordAt, type Times } from "@/lib/timing";
 import type { ThemeKey } from "@/lib/themes";
+import { clearWord, lightWord } from "./spokenWord";
 import { useSettings } from "./useSettings";
 
 export interface Spot {
@@ -20,6 +22,8 @@ interface Props {
   bookTitle: string;
   paragraphs: string[];
   outfit: ThemeKey;
+  /** The book on the page, where the word being read lights up. */
+  page: React.RefObject<HTMLElement | null>;
   /** Where to start. A new spot moves the voice there. */
   from: Spot;
   /** Something else needs the sound, such as a talk with BookieBee. */
@@ -40,16 +44,53 @@ const ICONS = {
 const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
 /** Reads the chapter aloud from a small bar at the bottom. The page follows along. */
-export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfit, from, hold, onPlace, onNext, onTalk, onClose }: Props) {
+export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfit, page, from, hold, onPlace, onNext, onTalk, onClose }: Props) {
   const clips = useMemo(() => clipsOf(paragraphs), [paragraphs]);
-  const onTime = useCallback((clip: number, played: number) => clips[clip] && onPlace(placeIn(clips[clip], played), false), [clips, onPlace]);
   const { settings: { loved }, change } = useSettings();
+  /** When each word is said, for the parts where that is known. */
+  const times = useRef(new Map<number, Times>());
+  const last = useRef("");
+  const onTime = useCallback((number: number, played: number, seconds: number) => {
+    const clip = clips[number];
+    if (!clip) return;
+    const words = times.current.get(number);
+    // Nothing to do until the next word, or for a quarter of a second when the times aren't known.
+    const now = words ? `${number} word ${wordAt(words, seconds)}` : `${number} ${Math.floor(seconds * 4)}`;
+    if (now === last.current) return;
+    last.current = now;
+    if (!words) return onPlace(placeIn(clip, played), false);
+    const [, start, end] = words[wordAt(words, seconds)];
+    const place = placeAt(clip, start);
+    onPlace(place, false);
+    lightWord(page.current, place.paragraph, place.offset, place.offset + end - start);
+  }, [clips, onPlace, page]);
+
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      clearWord();
+    };
+  }, []);
+  /** The times are worked out just after a part is first voiced, so they may need a moment. */
+  const onLoad = useCallback((number: number, response: Response) => {
+    const narration = response.headers.get("X-Narration");
+    if (!narration) return;
+    const find = async (tries: number) => {
+      const { data } = await createClient().from("narration_words").select("places").match({ narration_id: narration, clip: number }).maybeSingle<{ places: Times }>();
+      if (data) times.current.set(number, data.places);
+      else if (tries > 0 && !gone.current) setTimeout(() => void find(tries - 1), 1200);
+    };
+    void find(8);
+  }, []);
   /** What the reader calls the voice they copied. Empty when they have none, and then the storyteller reads. */
   const [lovedName, setLovedName] = useState("");
-  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(`/api/narrate/${bookId}/${chapter}`, clips.length, onTime, 1, loved ? "?voice=loved" : "");
+  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(`/api/narrate/${bookId}/${chapter}`, clips.length, onTime, 2, loved ? "?voice=loved" : "", onLoad);
   const started = useRef<Spot | null>(null);
 
   const go = useCallback((clip: number, played = 0) => {
+    clearWord();
     onPlace(placeIn(clips[clip], played), true);
     void play(clip, played);
   }, [clips, onPlace, play]);
@@ -65,6 +106,7 @@ export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfi
   useEffect(() => {
     if (heard.current === loved) return;
     heard.current = loved;
+    times.current.clear(); // Another voice says each word at another time.
     if (state === "playing" || state === "loading") go(turn);
   }, [loved, state, turn, go]);
 
