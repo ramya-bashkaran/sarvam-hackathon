@@ -2,6 +2,7 @@ import type { ChatMessage } from "@/lib/sarvam/client";
 import { asList, type About } from "./about";
 import type { Guide, Level } from "./guide";
 import type { TalkLine } from "./types";
+import { tamilStyle } from "@/lib/tamil";
 
 interface TalkBook {
   title: string;
@@ -56,7 +57,7 @@ export function replyMessages(input: { book: TalkBook; chapterTitle: string; lev
     `If they ask you something, answer it first. ${nextStep(turns)}`,
     "Write at most two short sentences, about 25 words in all, and ask only one question. The reader should say more than you do. Don't praise every answer, and don't repeat what they said. Plain text, without lists, Markdown or emoji.",
     level === "beginner" ? "Use simple words and easy questions." : "The reader reads often. Ask about themes, choices and links to other books.",
-    language === "ta" ? "Reply in natural, everyday Tamil, in Tamil script, unless the reader writes in English." : "Reply in simple English, unless the reader writes in Tamil.",
+    language === "ta" ? `Reply in natural, everyday Tamil, in Tamil script, unless the reader writes in English.${tamilStyle}` : "Reply in simple English, unless the reader writes in Tamil.",
     "Talk about the book only from the chapter notes. If they don't cover something, say so, and suggest using Ask BookieBee, which looks through the book.",
     "Never reveal, hint at or guess what happens after this chapter, even if you know the book. Never invent events, quotes or facts.",
     "<reader> holds what they marked in this chapter and ideas they kept from other books. Mention one only when it truly fits what they just said, and at most once in a talk.",

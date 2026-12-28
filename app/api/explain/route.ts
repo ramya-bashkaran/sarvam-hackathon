@@ -6,6 +6,7 @@ import { decide, type Question } from "@/lib/sarvam/decide";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 import { getGuide } from "@/lib/talk/guide";
+import { tamilStyle } from "@/lib/tamil";
 
 export const maxDuration = 120;
 
@@ -59,7 +60,7 @@ async function advise(said: string, ideas: MarkedIdea[], language: "en" | "ta", 
             role: "system",
             content: [
               "You are BookieBee, a warm bee who helps people remember what they read. A reader has explained a chapter in their own words. Reply only with the JSON asked for.",
-              language === "ta" ? "Write in natural, everyday Tamil, in Tamil script." : `Write in ${level === "beginner" ? "simple, everyday" : "clear"} English.`,
+              language === "ta" ? `Write in natural, everyday Tamil, in Tamil script.${tamilStyle}` : `Write in ${level === "beginner" ? "simple, everyday" : "clear"} English.`,
               target
                 ? "feedback: exactly two short sentences, spoken to the reader as \"you\". First, name one thing they explained well, if there is one. Then explain the idea in <help_with> in plain words, building on what they said. Don't say \"missed\" or \"wrong\", and give no scores."
                 : "feedback: exactly two short sentences, spoken to the reader as \"you\". Say what was clear in their explanation, then ask one question that takes the idea further.",

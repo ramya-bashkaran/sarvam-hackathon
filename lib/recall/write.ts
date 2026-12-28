@@ -3,8 +3,9 @@ import { z } from "zod";
 import { chatJson } from "@/lib/sarvam/client";
 import { CHOICES, checkSituation } from "./check";
 import type { RecallCard } from "./types";
+import { tamilStyle } from "@/lib/tamil";
 
-const script = (language: "en" | "ta") => (language === "ta" ? "Write in natural, everyday Tamil, in Tamil script." : "Write in clear, simple English.");
+const script = (language: "en" | "ta") => (language === "ta" ? `Write in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple English.");
 const about = (c: RecallCard) => `${c.name}: ${c.idea}${c.use_when ? ` Use it when: ${c.use_when}` : ""}${c.fails_when ? ` It fails when: ${c.fails_when}` : ""}`;
 
 const made = z.object({ situation: z.string(), why: z.string(), other_names: z.array(z.string()) });

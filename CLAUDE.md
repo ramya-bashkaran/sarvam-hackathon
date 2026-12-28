@@ -46,7 +46,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
 | 1 | Genre themes and bee | Eight looks plus a default, one bee outfit each. The paper shifts with the mood of each scene |
-| 1 | BookieBee by text | Ask, explain, simplify, summarise, translate |
+| 1 | BookieBee by text | Ask, explain, simplify, summarise, translate. It searches the book again when its first passages don't have the answer. "Go deeper" thinks for longer |
 | 1 | BookieBee on WhatsApp | Questions about the book being read, by text or voice note. It only replies, never writes first |
 | 1 | Quizzes | Five questions per chapter, three question types |
 | 1 | Explain it back | The reader puts the chapter in their own words and sees which ideas came across. No lives |
@@ -135,7 +135,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Spoken notes ("Speak it") | Dictate, called from `lib/sarvam/dictate.ts`. It tidies the words, and the reader checks them before saving |
 | Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs` |
 | A voice you love | Instant voice cloning, in beta, called from `lib/sarvam/voices.ts`. The consent check is in `lib/loved/consent.ts` |
-| Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
+| Scene colours, marking "Explain it back", checking what we save | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words. `lib/check.ts` asks it to check quizzes, chapter notes, cards and summaries. If it can't answer, they are used as they are |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Search by meaning | `embeddinggemma-2`, called from `lib/sarvam/embed.ts`. We keep the first 256 of its 768 numbers |
 | Short translations, "Side by side" | `mayura:v1`. Change the translator in `lib/sarvam/translate.ts` |
@@ -210,6 +210,7 @@ The pictures in `README.md` come from `scripts/readme-pictures.mjs`. Run it agai
 - Ask the model for JSON and validate it. Retry once, then show a useful fallback.
 - Save transcripts as the conversation happens.
 - Keep keys in environment variables. Ignore `.env*` in git, except `.env.example`.
+- How we ask for Tamil is in `lib/tamil.ts`. Compare two ways with `scripts/tamil-samples.mjs`, and let a fluent speaker choose.
 - Test file reading, scoring, lives, streaks, recall dates, puzzle checks and spoiler limits.
 - Support keyboard use and readable contrast in every theme.
 

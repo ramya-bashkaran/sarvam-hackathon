@@ -41,9 +41,9 @@ export function aroundFocus(paragraphs: string[], focus: number, budget: number)
   }
 }
 
-/** Numbers each passage, so answers can only link to passages that exist. */
-export function numberPassages(passages: Passage[]): { sources: Source[]; text: string } {
-  const sources = passages.map((p, i) => ({ label: i + 1, chapter: p.chapter, paragraph: p.paragraph }));
-  const text = passages.map((p, i) => `[${i + 1}] (chapter ${p.chapter + 1}) ${p.text}`).join("\n");
+/** Numbers each passage, so answers can only link to passages that exist. `after` carries on from earlier numbers. */
+export function numberPassages(passages: Passage[], after = 0): { sources: Source[]; text: string } {
+  const sources = passages.map((p, i) => ({ label: after + i + 1, chapter: p.chapter, paragraph: p.paragraph }));
+  const text = passages.map((p, i) => `[${after + i + 1}] (chapter ${p.chapter + 1}) ${p.text}`).join("\n");
   return { sources, text };
 }

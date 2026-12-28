@@ -56,7 +56,7 @@ export async function POST(httpRequest: Request) {
     const difficulty = nextDifficulty(profile.data?.level === "experienced" ? "experienced" : "beginner", recent);
 
     if ((must(await supabase.rpc("use_ai_allowance")) as number) < 0) throw new BeeProblem(429, "BookieBee has done all it can today. Come back tomorrow.");
-    const { questions, keys } = await writeQuiz({ book: reading.book, chapter: about, language, difficulty, before: sets.flatMap((s) => s.questions.map((q) => q.question)) });
+    const { questions, keys } = await writeQuiz(supabase, { book: reading.book, chapter: about, language, difficulty, before: sets.flatMap((s) => s.questions.map((q) => q.question)) });
     const id = must(await supabase.rpc("create_quiz_set", { book: bookId, chapter, lang: language, level: difficulty, questions, keys })) as string | null;
     if (!id) throw new BeeProblem(409, "You've taken every quiz for this chapter. The next chapter has new ones.");
     return await open({ id, difficulty, questions });

@@ -1387,3 +1387,5 @@ p.spread { max-width: none; }
   select option:checked { color: var(--accent); font-weight: 700; }
   select option::checkmark { color: var(--accent); }
 }
+
+.deeper { justify-self: start; align-self: start; margin-inline: 0; padding-inline: 0; }

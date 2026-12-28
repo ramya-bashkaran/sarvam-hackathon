@@ -4,6 +4,7 @@ import { chatJson } from "@/lib/sarvam/client";
 import type { Guide } from "@/lib/talk/guide";
 import type { TalkLine } from "@/lib/talk/types";
 import { MAX_FIELD, MAX_NAME, MAX_SOURCE, type CardDraft } from "./types";
+import { tamilStyle } from "@/lib/tamil";
 
 export interface OtherCard {
   id: string;
@@ -18,6 +19,10 @@ interface Input {
   guide: Guide;
   lines: TalkLine[];
   others: OtherCard[];
+  /** Checks an idea against what was said and read. False when nothing supports it. */
+  holds?: (idea: string) => Promise<boolean>;
+  /** Counts one more request to Sarvam. */
+  spend?: () => Promise<void>;
 }
 
 const said = z.object({ line: z.number(), words: z.string() });
@@ -35,8 +40,20 @@ type Answer = z.infer<typeof answer>;
 
 const MAX_LINKS = 3;
 
-/** Turns a conversation into a suggested card, using only what was said and this chapter's guide. */
+/** Turns a conversation into a suggested card, using only what was said and this chapter's guide. A card that drifts from both is written once more. */
 export async function draftCard(input: Input): Promise<CardDraft> {
+  const first = await writeCard(input);
+  if (!input.holds || (await input.holds(first.fields.idea))) return first;
+  try {
+    await input.spend?.();
+    return await writeCard(input, first.fields.idea);
+  } catch {
+    // The reader edits every card before it is kept, so the first one still helps.
+    return first;
+  }
+}
+
+async function writeCard(input: Input, drifted = ""): Promise<CardDraft> {
   const { book, chapter, language, guide, lines, others } = input;
   const story = !["general", "study", "history"].includes(book.genre);
   const result = await chatJson(
@@ -49,9 +66,10 @@ export async function draftCard(input: Input): Promise<CardDraft> {
           role: "system",
           content: [
             "A reader has just talked about a chapter with BookieBee, a friendly bee. Turn what the reader took from it into one small card they can use later. Reply only with the JSON asked for.",
-            language === "ta" ? "Write in natural, everyday Tamil, in Tamil script." : "Write in clear, simple English.",
+            language === "ta" ? `Write in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple English.",
             "name: a short, memorable name for the idea, at most 6 words.",
             `idea: the idea in one or two sentences, as close as possible to how the reader put it. Write it as a lesson they could use anywhere. Never say "the reader", and leave their example for the example field. ${story ? "For stories and poetry, this is what a choice, event or verse taught them." : ""}`,
+            ...(drifted ? [`An earlier try gave this idea, which nobody said and the chapter doesn't show: "${drifted}". Stay closer to the reader's own words and the numbered ideas.`] : []),
             "use_when: one sentence on the kind of situation where this idea helps.",
             `fails_when: one sentence on when the idea does not hold.${story ? " Leave it empty if nothing sensible fits." : ""}`,
             "from_idea: the number of the chapter idea this card is closest to, or 0 if none fits.",

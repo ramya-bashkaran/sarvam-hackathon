@@ -9,12 +9,39 @@ export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
 }
+/** Something the model may ask us to do. */
+export interface Tool {
+  name: string;
+  description: string;
+  /** The shape of what it sends, as JSON Schema. */
+  parameters: Record<string, unknown>;
+}
+export interface ToolCall {
+  id: string;
+  name: string;
+  /** JSON the model wrote, so check it before use. */
+  arguments: string;
+}
+/** What the model asked for, and our answer to it. */
+export interface ToolTurn {
+  call: ToolCall;
+  answer: string;
+}
 export interface ChatRequest {
   model: ChatModel;
   messages: ChatMessage[];
   maxTokens: number;
   temperature?: number;
   signal?: AbortSignal;
+  /** Thinks before it answers. Slower, and the thinking uses up maxTokens too. Only sarvam-105b can. */
+  think?: boolean;
+  /** Tools the model may ask for while it streams. `onCall` hears what it asked for. */
+  tools?: Tool[];
+  /** False when the model must answer now, with what its tools have given it. */
+  mayCall?: boolean;
+  onCall?: (call: ToolCall) => void;
+  /** What was asked for earlier in this answer, after `messages`. */
+  turns?: ToolTurn[];
 }
 
 export type SarvamErrorCode = "setup" | "credits" | "busy" | "timeout" | "failed" | "invalid";
@@ -96,16 +123,24 @@ export async function call(path: string, { json, form, headers, method, accept, 
 
 const post = (path: string, json: unknown, timeoutMs: number, signal?: AbortSignal) => call(path, { json, timeoutMs, signal });
 
-function chatBody({ model, messages, maxTokens, temperature = 0.4 }: ChatRequest) {
+function chatBody({ model, messages, maxTokens, temperature = 0.4, think = false, tools = [], mayCall = true, turns = [] }: ChatRequest) {
   return {
-    model, messages, temperature, max_tokens: maxTokens,
+    model, temperature, max_tokens: maxTokens,
+    messages: [
+      ...messages,
+      ...turns.flatMap(({ call: { id, name, arguments: args }, answer }) => [
+        { role: "assistant", content: "", tool_calls: [{ id, type: "function", function: { name, arguments: args } }] },
+        { role: "tool", tool_call_id: id, content: answer },
+      ]),
+    ],
     // sarvam-105b thinks by default, which is slower and uses up max_tokens.
-    ...(model === "sarvam-105b" && { reasoning_effort: "none" }),
+    ...(model === "sarvam-105b" && { reasoning_effort: think ? "medium" : "none" }),
+    ...(tools.length > 0 && { tools: tools.map((tool) => ({ type: "function", function: tool })), tool_choice: mayCall ? "auto" : "none", parallel_tool_calls: false }),
   };
 }
 
 /** The most Sarvam writes in one answer on the starter plan. */
-const MOST_TOKENS = 4096;
+export const MOST_TOKENS = 4096;
 
 /** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. */
 export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: string, schema: T, timeoutMs = 25_000): Promise<z.infer<T>> {
@@ -136,6 +171,12 @@ export async function* chatStream(request: ChatRequest, timeoutMs = 50_000): Asy
   const decoder = new TextDecoder();
   let buffer = "";
   let cut = false;
+  // A call arrives in pieces: its name first, then what it sends.
+  let asked: ToolCall | null = null;
+  const end = () => {
+    if (asked?.name) request.onCall?.(asked);
+    return cut;
+  };
   try {
     for await (const bytes of response.body as unknown as AsyncIterable<Uint8Array>) {
       buffer += decoder.decode(bytes, { stream: true });
@@ -144,13 +185,20 @@ export async function* chatStream(request: ChatRequest, timeoutMs = 50_000): Asy
       for (const line of lines) {
         if (!line.startsWith("data:")) continue;
         const data = line.slice(5).trim();
-        if (data === "[DONE]") return cut;
+        if (data === "[DONE]") return end();
         const event = JSON.parse(data);
         if (event.error) throw new SarvamError("failed");
         // The last event reports token use and has no choices.
         const choice = event.choices?.[0];
         if (choice?.finish_reason === "length") cut = true;
         if (choice?.delta?.content) yield choice.delta.content;
+        const piece = choice?.delta?.tool_calls?.[0];
+        if (piece && (piece.index ?? 0) === 0) {
+          asked ??= { id: "", name: "", arguments: "" };
+          asked.id ||= piece.id ?? "";
+          asked.name ||= piece.function?.name ?? "";
+          asked.arguments += piece.function?.arguments ?? "";
+        }
       }
     }
   } catch (error) {
@@ -158,5 +206,5 @@ export async function* chatStream(request: ChatRequest, timeoutMs = 50_000): Asy
     console.error("Sarvam stream stopped", (error as Error).message);
     throw new SarvamError((error as Error).name === "TimeoutError" ? "timeout" : "failed");
   }
-  return cut;
+  return end();
 }
