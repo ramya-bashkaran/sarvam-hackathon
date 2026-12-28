@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Bee } from "@/components/bee/Bee";
 import { authProblem, nextCookie } from "@/lib/account";
 import { createClient } from "@/lib/supabase/client";
+import { SAMPLE } from "@/lib/tour";
 import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
 
@@ -13,12 +14,14 @@ interface Props {
   /** Where the reader goes next, such as the group that invited them. */
   next: string;
   google: boolean;
+  /** Offers the sample chapter. Not for someone who came for something else, such as a group. */
+  sample?: boolean;
   /** Something that went wrong on the way here, such as an old email link. */
   notice?: string;
 }
 
 /** The first screen: log in, sign up, or start as a guest. */
-export function AuthScreen({ title, text, next, google, notice = "" }: Props) {
+export function AuthScreen({ title, text, next, google, sample = false, notice = "" }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
@@ -36,7 +39,7 @@ export function AuthScreen({ title, text, next, google, notice = "" }: Props) {
   }
 
   /** Runs one way of signing in. Only one can run at a time. */
-  async function run(job: () => Promise<string | "sent" | null>) {
+  async function run(job: () => Promise<string | "sent" | "leaving" | null>) {
     setBusy(true);
     setProblem("");
     setSent(false);
@@ -46,6 +49,7 @@ export function AuthScreen({ title, text, next, google, notice = "" }: Props) {
       router.refresh();
       return;
     }
+    if (result === "leaving") return;
     if (result === "sent") setSent(true);
     else setProblem(result);
     setBusy(false);
@@ -77,10 +81,23 @@ export function AuthScreen({ title, text, next, google, notice = "" }: Props) {
     return error ? authProblem(error) : "sent";
   });
 
-  const guest = () => run(async () => {
+  async function beGuest() {
     const { error } = await createClient().auth.signInAnonymously();
     if (!error) return null;
     return error.status === 429 ? "Too many new readers from this network right now. Try again in a while, or sign up." : authProblem(error);
+  }
+  const guest = () => run(beGuest);
+
+  /** Straight to one chapter of a ready book, with three steps to follow. */
+  const trySample = () => run(async () => {
+    const problem = await beGuest();
+    if (problem) return problem;
+    const { bookId: book_id, chapter } = SAMPLE;
+    const { error } = await createClient().from("library_entries").insert({ book_id, shelf: "reading", chapter_position: chapter, furthest_chapter: chapter });
+    // They are signed in by now, so without the sample they still get a home with the ready books.
+    router.replace(error ? next : `/read/${book_id}?chapter=${chapter}&try=1`);
+    router.refresh();
+    return "leaving";
   });
 
   return (
@@ -96,6 +113,12 @@ export function AuthScreen({ title, text, next, google, notice = "" }: Props) {
           <h1>{title}</h1>
           <p>{text}</p>
         </div>
+        {sample && (
+          <div className="auth-try">
+            <button type="button" className="button big" disabled={busy} onClick={() => void trySample()}>Try it in a minute</button>
+            <p className="small">Hear {SAMPLE.title}, talk about it, and keep one idea. No account needed.</p>
+          </div>
+        )}
       </section>
 
       <section className="auth-panel" aria-label="Log in or sign up">

@@ -12,7 +12,8 @@ interface Props {
   language: "en" | "ta";
   /** A draft that is already saved. Without one, BookieBee writes it now. */
   saved?: CardDraft;
-  onDone?: (kept: boolean) => void;
+  /** Hears the new card's id, or null when the reader chose not to keep one. */
+  onDone?: (cardId: string | null) => void;
 }
 
 /** Shows BookieBee's draft. It becomes a card only when the reader keeps it. */
@@ -64,7 +65,7 @@ export function CardMaker({ talkId, language, saved, onDone }: Props) {
     const { data, error } = await createClient().rpc("keep_card", { talk: talkId, card: fields, source: draft?.source?.paragraph ?? null, links });
     if (error) return error.code === "23505" ? "You already kept a card from this conversation." : "We couldn't save your card. Try again.";
     setEnded({ id: data as string });
-    onDone?.(true);
+    onDone?.(data as string);
     return null;
   }
 
@@ -76,7 +77,7 @@ export function CardMaker({ talkId, language, saved, onDone }: Props) {
     ]);
     if (draftGone.error || settled.error) return setProblem("We couldn't discard that. Try again.");
     setEnded("discarded");
-    onDone?.(false);
+    onDone?.(null);
   }
 
   if (ended === "discarded") return <p className="notice" role="status">No card this time. Your conversation is still saved.</p>;

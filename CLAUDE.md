@@ -42,6 +42,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | Phase | Feature | First version |
 |---|---|---|
 | 1 | Accounts and library | Email and password, Google, or guest. Four formats, shelves, search |
+| 1 | Try it in a minute | A button on the first screen. It opens The Selfish Giant as a guest, with three steps: listen, talk, keep a card. Its audio, notes and quiz are made ahead and shared |
 | 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
 | 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
