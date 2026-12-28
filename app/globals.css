@@ -1053,6 +1053,18 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 
 .analysis { max-width: none; border-radius: 0; text-align: center; }
 .analysis .link { color: inherit; font-weight: 600; min-height: 0; }
+/* "Try it in a minute": three steps above the page */
+.tour { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.35rem 0.75rem; padding: 0.6rem 1rem; border-width: 0 0 1px; background: var(--surface); color: var(--ink); }
+.tour ol { grid-column: 1 / -1; display: flex; justify-content: center; gap: 0.4rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.tour li > * { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0 0.75rem; border: 2px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.9375rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.tour li > *::before { counter-increment: step; content: counter(step); }
+.tour li[data-done] > *::before { content: "✓"; }
+.tour li[aria-current] > * { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.tour li > span:not([aria-current]) { opacity: 0.75; }
+.tour p { margin: 0; text-align: start; font-size: 0.9375rem; }
+.reader:has(.tour) .book-stage[data-single] .book-frame { --page-h: max(20rem, 100dvh - 21rem); }
+@media (min-width: 64rem) { .tour { grid-template-columns: auto auto auto; justify-content: center; } .tour ol { grid-column: auto; } }
+.auth-try { display: grid; justify-items: center; gap: 0.4rem; }
 .panel:has(.talk) { grid-template-rows: auto auto auto 1fr auto; align-content: stretch; height: 85dvh; max-height: 85dvh; padding-bottom: calc(0.75rem + env(safe-area-inset-bottom)); overflow: hidden; }
 .panel:has(.talk) > .talk { grid-row: 4; }
 .panel:has(.talk) > .ask { grid-row: 5; }

@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export default async function ReadPage({ params, searchParams }: PageProps<"/read/[bookId]">) {
   const { bookId } = await params;
-  const { chapter: asked, p } = await searchParams;
+  const { chapter: asked, p, try: tour } = await searchParams;
   if (!UUID.test(bookId)) notFound();
   const { supabase, reader } = await requireReader();
 
@@ -49,6 +49,7 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
       language={profile.data?.language === "ta" || (!profile.data && entry.data.books.language === "ta") ? "ta" : "en"}
       startAt={passage ?? (position === entry.data.chapter_position ? entry.data.paragraph : 0)}
       visiting={passage !== null}
+      tour={tour === "1" && passage === null}
       groups={((memberships.data ?? []) as unknown as { groups: { id: string; name: string; chapter_count: number } | null }[]).flatMap((m) => m.groups ? [{ id: m.groups.id, name: m.groups.name, same: m.groups.chapter_count === contents.data.length }] : [])}
     />
   );
