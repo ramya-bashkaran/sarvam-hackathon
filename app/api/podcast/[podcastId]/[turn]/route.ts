@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { must } from "@/lib/bee/prepare";
 import type { Podcast } from "@/lib/podcast/types";
+import { TONES } from "@/lib/sarvam/expression";
 import { speak, VOICES } from "@/lib/sarvam/speech";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
@@ -31,7 +32,7 @@ export async function GET(_: Request, { params }: RouteContext<"/api/podcast/[po
     if (!must(await supabase.rpc("claim_podcast_turn", { podcast: podcast.id, turn_number: turn }))) {
       return problem(503, "This part of the episode couldn't be voiced. You can read it instead.");
     }
-    const sound = await speak(line.text, podcast.language, VOICES[podcast.language][line.host]);
+    const sound = await speak(line.text, podcast.language, VOICES[podcast.language][line.host], line.tone && TONES[line.tone]);
     const { error } = await files.upload(path, sound, { contentType: "audio/mpeg" });
     if (error) console.error("Could not save podcast audio", error.message);
     return audio(sound);
