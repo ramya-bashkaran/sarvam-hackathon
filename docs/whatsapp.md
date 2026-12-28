@@ -34,7 +34,7 @@ Guests can link too. A fresh code moves a number from an older library to the ne
 | `SUPABASE_SERVICE_ROLE_KEY` | Already needed for "Delete account". The bot uses it to read and save as the linked reader |
 
 4. In Twilio, choose **Inbound**, then **Custom** in **Auto-Reply settings**, and enter exactly the same address as `TWILIO_WEBHOOK_URL`. Twilio signs each request with it, so a different spelling makes every message fail with 403.
-5. In Readora, open Profile, tap **Link WhatsApp**, and send the code.
+5. In Readora, open Settings, choose **WhatsApp**, tap **Link WhatsApp**, and send the code.
 
 ## Two ways to reply
 

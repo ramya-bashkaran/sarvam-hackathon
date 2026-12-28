@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KeepLibrary } from "@/components/account/KeepLibrary";
-import { ProfileForm } from "@/components/account/ProfileForm";
-import { WhatsAppLink } from "@/components/account/WhatsAppLink";
-import { AvatarBuilder } from "@/components/avatar/AvatarBuilder";
+import { ProfileHero } from "@/components/account/ProfileHero";
 import { googleIsOn } from "@/lib/supabase/google";
 import { requireReader } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
@@ -13,35 +11,18 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const { link } = await searchParams;
   const { supabase, reader } = await requireReader();
-  const [{ data, error }, { data: whatsapp, error: whatsappError }, google] = await Promise.all([
+  const [{ data, error }, google] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", reader.id).maybeSingle<Profile>(),
-    supabase.from("whatsapp_links").select("phone").eq("user_id", reader.id).maybeSingle<{ phone: string }>(),
     reader.isGuest && googleIsOn(),
   ]);
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
-  const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null, can_be_followed: false };
-  // An extra, so a problem here never hides the rest of the page.
-  if (whatsappError) console.error("Could not load the WhatsApp link", whatsappError.message);
+  const profile: Profile = data ?? { id: reader.id, display_name: "Reader", level: "beginner", language: "en", daily_minutes: 10, favourite_genres: [], avatar: null, can_be_followed: false, bio: "" };
 
   return (
     <>
       <div className="row spread"><h1>Profile</h1><Link className="button quiet" href="/insights">Your reading</Link></div>
       <div className="columns">
-        <section className="avatar-section">
-          <AvatarBuilder readerId={reader.id} saved={profile.avatar} />
-        </section>
-        <section className="card">
-          <h2>About you</h2>
-          <ProfileForm profile={profile} />
-        </section>
-        <section className="card stack" id="whatsapp">
-          <h2>BookieBee on WhatsApp</h2>
-          <WhatsAppLink
-            linkedPhone={whatsapp ? `${whatsapp.phone.slice(0, 3)} •••• ${whatsapp.phone.slice(-4)}` : ""}
-            botNumber={whatsappError ? "" : (process.env.TWILIO_WHATSAPP_NUMBER?.replace(/^whatsapp:/i, "").trim() ?? "")}
-            testerJoin={process.env.TWILIO_SANDBOX_JOIN?.trim() ?? ""}
-          />
-        </section>
+        <ProfileHero profile={profile} />
         {reader.isGuest && (
           <section className="card stack" id="account">
             <h2>Keep your library</h2>
