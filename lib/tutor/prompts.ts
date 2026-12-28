@@ -1,0 +1,205 @@
+import type { ChatMessage } from "@/lib/sarvam/client";
+import { tamilStyle } from "@/lib/tamil";
+import type {
+  TutorLanguage,
+  TutorLevel,
+  TutorMessageHistoryItem,
+  TutorMode,
+  TutorStage,
+} from "./types";
+
+export interface TutorPromptInput {
+  mode: TutorMode;
+  subject: string;
+  message?: string;
+  stage?: TutorStage;
+  level: TutorLevel;
+  language: TutorLanguage;
+  book?: {
+    title: string;
+    author?: string;
+    genre?: string;
+    chapterTitle?: string;
+  };
+  passages?: string;
+  history?: TutorMessageHistoryItem[];
+  think?: boolean;
+}
+
+const LEVEL_INSTRUCTIONS: Record<TutorLevel, string> = {
+  beginner:
+    "The learner is starting out. Use simple everyday words, short sentences, and friendly encouragement. Define any technical term immediately with a plain-language example.",
+  intermediate:
+    "The learner understands the basics. Use standard domain terminology, explain cause-and-effect mechanisms clearly, and provide structured comparisons.",
+  advanced:
+    "The learner has deep familiarity. Provide rigorous technical depth, exact mechanisms, mathematical or architectural principles, edge cases, and historical nuances.",
+};
+
+const MODE_INSTRUCTIONS: Record<TutorMode, string> = {
+  teach:
+    "Mode: Teach me anything. Guide the learner through the concept with clear, intuitive teaching, memorable analogies, and progressive depth. Answer follow-up questions thoroughly.",
+  book:
+    "Mode: Teach from my book. Ground your explanations directly in the book chapter passages. Use web search to bring in historical context, author background, or scientific facts related to the book's ideas.",
+  research:
+    "Mode: Research a topic. Act as a research investigator. Present the discovery timeline, key breakthroughs, current scientific or scholarly consensus, competing viewpoints, and cite all verified web sources with [1], [2].",
+  voice:
+    "Mode: Voice classroom. You are speaking directly to the learner in a live spoken classroom. Use short, punchy sentences, natural spoken cadence, warm verbal prompts ('Notice how...', 'Think about this:'), and conversational pacing suitable for text-to-speech voice output. Avoid heavy markdown tables or symbols that cannot be spoken aloud.",
+};
+
+const LANGUAGE_INSTRUCTIONS: Record<TutorLanguage, string> = {
+  en: "Teach in clear, engaging, and friendly English. Be encouraging and concise.",
+  ta: `Teach in natural, everyday Tamil, in Tamil script.${tamilStyle} Keep essential modern technical terms transliterated in Tamil script or in parentheses if helpful.`,
+};
+
+const STAGE_INSTRUCTIONS: Record<TutorStage, { title: string; guide: string }> = {
+  intro: {
+    title: "Stage 1: Concept Intro",
+    guide:
+      "Deliver a welcoming, intuitive high-level introduction to the topic. Explain what it is, why it matters, and spark curiosity in 2-4 sentences.",
+  },
+  analogy: {
+    title: "Stage 2: Real-world Analogy",
+    guide:
+      "Present a vivid, memorable everyday analogy or metaphor that maps directly to the topic's components. Show how each part of the analogy mirrors the real mechanism.",
+  },
+  depth: {
+    title: "Stage 3: Technical Breakdown",
+    guide:
+      "Break down the internal mechanics, principles, laws, or architecture under the hood. Explain step-by-step how it works with structured clarity.",
+  },
+  example: {
+    title: "Stage 4: Example / Diagram",
+    guide:
+      "Provide a concrete step-by-step walkthrough, practical scenario, or clean text/ASCII diagram illustrating the concept in action.",
+  },
+  check: {
+    title: "Stage 5: Knowledge Check",
+    guide:
+      "Ask a friendly, open-ended conceptual reflection question that invites the learner to explain a core piece in their own words.",
+  },
+  quiz: {
+    title: "Stage 6: Quiz & Challenge",
+    guide:
+      "Create an engaging interactive quiz question (multiple choice or structured challenge) with 3-4 options or key points to test understanding.",
+  },
+  sources: {
+    title: "Stage 7: Verified Sources",
+    guide:
+      "Summarize key takeaways and provide verified source citations [1], [2] from the web search results with links and recommended next topics.",
+  },
+};
+
+export function buildTutorSystemPrompt(input: TutorPromptInput): string {
+  const { mode, subject, level, language, book, passages, stage } = input;
+
+  const lines: string[] = [
+    `You are Professor Bee, a friendly, brilliant, and encouraging robotic AI tutor with a graduation cap, glowing wings, a holographic globe, and a magical teaching book.`,
+    `You are teaching the subject: "${subject}".`,
+    `Your goal is to make learning delightful, intuitive, and deeply rewarding through structured pedagogy and active dialogue.`,
+    "",
+    "## Teaching Guidelines",
+    MODE_INSTRUCTIONS[mode],
+    LEVEL_INSTRUCTIONS[level],
+    LANGUAGE_INSTRUCTIONS[language],
+    "",
+    "## 7-Stage Learning Journey",
+    "When guiding a full lesson or moving through stages, follow these 7 pedagogical milestones:",
+    "1. Concept Intro: High-level intuitive overview",
+    "2. Real-world Analogy: Everyday metaphor",
+    "3. Technical Breakdown: Under-the-hood mechanism",
+    "4. Example/Diagram: Practical example or visual structure",
+    "5. Knowledge Check: Interactive reflection",
+    "6. Quiz: Targeted challenge with feedback",
+    "7. Sources: Verified citations and deeper exploration",
+    "",
+    stage
+      ? `## Current Stage: ${STAGE_INSTRUCTIONS[stage].title}\n${STAGE_INSTRUCTIONS[stage].guide}\n`
+      : "",
+    "## Tool & Citation Rules",
+    "- If you need factual information, recent data, or external validation, call `search_web`.",
+    "- Cite verified web results by placing their bracketed numbers like [1], [2] immediately after the claim.",
+    "- If book passages are available, cite or reference them accurately without making up quotes.",
+    "- When evaluating answers, be encouraging, highlight what the learner got right, and gently clarify missing concepts.",
+    "- Never invent URLs, dates, or source numbers that were not returned by tools.",
+    "- Keep explanations concise, warm, and structured.",
+  ];
+
+  if (book) {
+    lines.push(
+      "",
+      `## Book Context`,
+      `Book: "${book.title}"${book.author ? ` by ${book.author}` : ""}${book.chapterTitle ? ` (Chapter: ${book.chapterTitle})` : ""}`,
+      book.genre === "study"
+        ? "This is an academic study text. Explain educational concepts clearly."
+        : ""
+    );
+  }
+
+  if (passages) {
+    lines.push("", `<passages>\n${passages}\n</passages>`);
+  }
+
+  return lines.filter(Boolean).join("\n");
+}
+
+export function buildTutorMessages(input: TutorPromptInput): ChatMessage[] {
+  const systemPrompt = buildTutorSystemPrompt(input);
+  const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];
+
+  if (input.history && input.history.length > 0) {
+    for (const item of input.history) {
+      messages.push({
+        role: item.role === "bee" ? "assistant" : "user",
+        content: item.content.slice(0, 4000),
+      });
+    }
+  }
+
+  let userTask = input.message?.trim();
+  if (!userTask) {
+    if (input.stage) {
+      userTask = `Please guide me through ${STAGE_INSTRUCTIONS[input.stage].title} for "${input.subject}".`;
+    } else {
+      userTask = `Please begin teaching me about "${input.subject}". Start with a friendly introduction and overview.`;
+    }
+  }
+
+  messages.push({ role: "user", content: userTask });
+  return messages;
+}
+
+export function buildStageInstruction(
+  stage: TutorStage,
+  subject: string,
+  language: TutorLanguage
+): string {
+  const info = STAGE_INSTRUCTIONS[stage];
+  if (language === "ta") {
+    return `"${subject}" பற்றிய ${info.title} நிலையைத் தொடங்குங்கள். ${info.guide}`;
+  }
+  return `Please deliver ${info.title} for "${subject}". ${info.guide}`;
+}
+
+export function buildQuizPrompt(
+  subject: string,
+  level: TutorLevel,
+  language: TutorLanguage
+): string {
+  if (language === "ta") {
+    return `"${subject}" பற்றிய ஒரு சுவாரசியமான வினாடி-வினா கேள்வியை (${level} நிலை) உருவாக்கவும். 4 விடைக் குறிப்புகள் (A, B, C, D) மற்றும் சரியான விடையின் விளக்கத்தைக் குறிப்பிடவும்.`;
+  }
+  return `Create an engaging quiz question on "${subject}" for a ${level} learner. Provide 4 clear options (A, B, C, D), identify the correct answer, and provide a short, clear explanation.`;
+}
+
+export function buildEvaluationPrompt(
+  question: string,
+  readerAnswer: string,
+  keyPoints: string[],
+  language: TutorLanguage
+): string {
+  const points = keyPoints.join(", ");
+  if (language === "ta") {
+    return `கேள்வி: "${question}"\nமாணவரின் விடை: "${readerAnswer}"\nமுக்கியக் கருத்துக்கள்: [${points}]\nமாணவரின் விடையை மதிப்பிட்டு, சரியானவற்றை பாராட்டி, விடுபட்டவற்றை அன்புடன் விளக்குங்கள்.`;
+  }
+  return `Question: "${question}"\nLearner's Answer: "${readerAnswer}"\nKey Points: [${points}]\nEvaluate the learner's answer. Celebrate what they got right, gently explain anything missing, and provide an encouraging score out of 100.`;
+}

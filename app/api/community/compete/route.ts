@@ -54,7 +54,7 @@ export async function POST(httpRequest: Request) {
     if (!sarvamIsReady()) throw new SarvamError("setup");
     if ((must(await supabase.rpc("use_ai_allowance")) as number) < 0) throw new BeeProblem(429, "BookieBee has done all it can today. Come back tomorrow.");
 
-    const { questions, keys } = await writeQuiz({ book: reading.book, chapter: about, language: input.language, difficulty: 2, before: [] });
+    const { questions, keys } = await writeQuiz(supabase, { book: reading.book, chapter: about, language: input.language, difficulty: 2, before: [] });
     if (questions.length < 3) throw new BeeProblem(409, "BookieBee couldn't write enough good questions for that chapter. Try another one.");
     const { data, error } = await createAdminClient().rpc("competition_create_battle", {
       p_owner: reader.id, p_title: input.title, p_about: input.about, p_visibility: input.visibility, p_genre: input.genre,
