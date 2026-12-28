@@ -108,6 +108,7 @@ Readers often have only two or three minutes, so move on after each step. Don't 
 | Eagerness to respond | **Normal**. Patient left long gaps after short answers. If BookieBee cuts in while readers think, go back to Patient |
 | Detect when the caller stops talking (Advanced) | On. It keeps BookieBee from cutting in |
 | Important words (Advanced) | BookieBee, Readora, and the names in the book you will show in the demo |
+| Pronunciation dictionary (Advanced) | Optional. Upload `say-names/agent.json`, which `node scripts/say-names.mjs` makes from `lib/sarvam/names.json` |
 | Background sound | No sound |
 | Nudge quiet callers | After 10 seconds: "Take your time. I'm still here." Generate the Tamil version, and have it checked |
 | Hang up after unanswered nudges | On |

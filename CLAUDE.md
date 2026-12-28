@@ -135,7 +135,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts`. It is told the chapter's names, from `lib/names.ts` |
 | Words that light up as they're read aloud | `saaras:v4` gives the time of each word, and `lib/timing.ts` matches it to the book. This runs after the sound is sent. Without it, the page follows by an estimate |
 | Spoken notes ("Speak it") | Dictate, called from `lib/sarvam/dictate.ts`. It tidies the words, and the reader checks them before saving |
-| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs` |
+| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs`. Hard names are in `lib/sarvam/names.json`. After a change there, run `scripts/say-names.mjs` |
 | A voice you love | Instant voice cloning, in beta, called from `lib/sarvam/voices.ts`. The consent check is in `lib/loved/consent.ts` |
 | Scene colours, marking "Explain it back", checking what we save | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words. `lib/check.ts` asks it to check quizzes, chapter notes, cards and summaries. If it can't answer, they are used as they are. `lib/talk/rate.ts` asks it how finished talks went, and saves only numbers. The query is in `docs/voice-agent.md` |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
