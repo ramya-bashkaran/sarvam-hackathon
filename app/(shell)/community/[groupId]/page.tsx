@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bee } from "@/components/bee/Bee";
 import { ChatRoom } from "@/components/community/ChatRoom";
 import { ChapterCards } from "@/components/groups/ChapterCards";
+import { BookIcon, ChatIcon, TrophyIcon, UsersIcon } from "@/components/groups/GroupIcons";
 import { GroupLeaderboard } from "@/components/groups/GroupLeaderboard";
 import { GroupShelf } from "@/components/groups/GroupShelf";
 import { Invite, Leave, LinkCopy, People, ReportedPosts } from "@/components/groups/GroupTools";
@@ -19,10 +20,10 @@ import styles from "./group.module.css";
 export const metadata: Metadata = { title: "Reading group" };
 
 const TABS = [
-  { key: "chat", label: "💬 Chat" },
-  { key: "chapters", label: "📖 Chapters" },
-  { key: "ranks", label: "🏆 Leaderboard" },
-  { key: "people", label: "👥 Members" },
+  { key: "chat", label: "Chat", icon: <ChatIcon /> },
+  { key: "chapters", label: "Chapters", icon: <BookIcon /> },
+  { key: "ranks", label: "Leaderboard", icon: <TrophyIcon /> },
+  { key: "people", label: "Members", icon: <UsersIcon /> },
 ] as const;
 
 export default async function GroupPage({ params, searchParams }: { params: Promise<{ groupId: string }>; searchParams: Promise<{ tab?: string | string[]; by?: string | string[] }> }) {
@@ -80,7 +81,7 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
           <div className={styles.main}>
             <nav className={styles.tabs} aria-label="Group sections">
               {TABS.map((t) => (
-                <Link key={t.key} href={t.key === "chat" ? `/community/${group.id}` : `/community/${group.id}?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined}>{t.label}</Link>
+                <Link key={t.key} href={t.key === "chat" ? `/community/${group.id}` : `/community/${group.id}?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined}>{t.icon}{t.label}</Link>
               ))}
             </nav>
 

@@ -4,6 +4,7 @@ import { toTraits } from "@/lib/avatar/traits";
 import type { Person } from "@/lib/groups/types";
 import type { Ranked } from "@/lib/play/badges";
 import styles from "./Circle.module.css";
+import { TrophyIcon } from "./GroupIcons";
 import { MemberProfile } from "./MemberProfile";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -15,7 +16,7 @@ export function GroupLeaderboard({ groupId, ranked, people, numbers, month }: { 
   return (
     <section className={styles.panel}>
       <div className={styles.sectionHead}>
-        <h2>🏆 Group champions</h2>
+        <h2><TrophyIcon /> Group champions</h2>
         <Link className={styles.pill} href={other}>{month ? "This month · show week" : "This week · show month"}</Link>
       </div>
       <p className={styles.hint}>Rankings use only what this group&apos;s readers earned. XP comes from quizzes, conversations, cards, recall and games. Reading faster doesn&apos;t earn more.</p>

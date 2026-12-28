@@ -7,6 +7,7 @@ import { toTraits } from "@/lib/avatar/traits";
 import type { Person, Reported } from "@/lib/groups/types";
 import { createClient } from "@/lib/supabase/client";
 import styles from "./Circle.module.css";
+import { UsersIcon } from "./GroupIcons";
 import { MemberProfile } from "./MemberProfile";
 
 /** Runs one database function, then shows the page as it now is. */
@@ -64,7 +65,7 @@ export function People({ groupId, people, numbers, canManage }: { groupId: strin
   return (
     <section className={styles.panel}>
       <div className={styles.sectionHead}>
-        <h2>👥 Reading circle members</h2>
+        <h2><UsersIcon /> Reading circle members</h2>
         <span className={styles.hint}>{people.length === 1 ? "1 member" : `${people.length} members`}</span>
       </div>
       {problem && <p className="error" role="alert">{problem}</p>}

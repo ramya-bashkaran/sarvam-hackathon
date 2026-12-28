@@ -291,6 +291,8 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
   padding: 0.2rem 0.4rem;
 }
 
+.gicon { flex: none; vertical-align: -0.2em; margin-inline-end: 0.25em; }
+
 
 /* Library look: shared by the Books and Cards pages. Colours come from the theme variables, so every genre and light or dark mode works. */
 .lib-head { display: grid; gap: 0.35rem; }
