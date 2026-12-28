@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
-import { tidyScript } from "@/lib/podcast/script";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { splitOpening, tidyScript, writeScript } from "@/lib/podcast/script";
 import type { PodcastLine } from "@/lib/podcast/types";
 
 vi.mock("server-only", () => ({}));
@@ -41,5 +42,49 @@ describe("podcast scripts", () => {
     const tamil = turns(14, "அந்த நிலையம் மெதுவாகச் சுழல்கிறது. மணி ஏன் ஒலிக்கிறது என்று யாருக்கும் நினைவில்லை.");
     expect(tidyScript(tamil, "Why?", "en")).toBeNull();
     expect(tidyScript(tamil, "ஏன்?", "ta")?.at(-1)?.text).toMatch(/ஏன்\?$/);
+  });
+});
+
+describe("keeping a story's ending", () => {
+  const paragraphs = ["The giant built a wall. ".repeat(20), "It was always winter. ".repeat(20), "Then a boy cried. ".repeat(30), "ENDING. ".repeat(100)];
+  const fetchMock = vi.fn();
+  const supabase = { rpc: async () => ({ data: true, error: null }) } as unknown as SupabaseClient;
+  const script = () => Response.json({ choices: [{ message: { content: JSON.stringify({ lines: turns(14).map((l) => ({ ...l, tone: "warm" })) }) } }] });
+  const prism = (yes: number) => Response.json({ answers: { gives_away: { type: "noul", noul: yes } } });
+  const sent = (n: number) => JSON.parse(fetchMock.mock.calls[n][1].body);
+  const episode = (genre: string) => ({ book: { title: "Tales", author: null, genre } as never, chapterTitle: "One", paragraphs, language: "en" as const, level: "beginner" as const, guide: { question: "Why a wall?", notes: "The giant dies.", ideas: [] } });
+  beforeEach(() => { vi.stubGlobal("fetch", fetchMock); vi.stubEnv("SARVAM_API_KEY", "k"); });
+  afterEach(() => { fetchMock.mockReset(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+  it("splits a chapter after about a third, in whole paragraphs", () => {
+    const { opening, rest } = splitOpening(paragraphs);
+    expect(opening).toEqual(paragraphs.slice(0, 3));
+    expect(rest).toEqual(paragraphs.slice(3));
+    expect(splitOpening(["Short."])).toEqual({ opening: ["Short."], rest: [] });
+  });
+  it("shows the writer only how the story begins", async () => {
+    fetchMock.mockResolvedValueOnce(script()).mockResolvedValueOnce(prism(0.1));
+    await writeScript(supabase, episode("fantasy"));
+    const words = JSON.stringify(sent(0).messages);
+    expect(words).toContain("The giant built a wall.");
+    expect(words).not.toMatch(/ENDING|The giant dies/);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it("writes the episode again, once, if it still gives the story away", async () => {
+    fetchMock.mockResolvedValueOnce(script()).mockResolvedValueOnce(prism(0.95)).mockResolvedValueOnce(script());
+    expect(await writeScript(supabase, episode("fantasy"))).not.toHaveLength(0);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(sent(2).messages[0].content).toContain("gave the story away");
+  });
+  it("keeps the script when Prism can't answer", async () => {
+    fetchMock.mockResolvedValueOnce(script()).mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await writeScript(supabase, episode("fantasy"))).not.toHaveLength(0);
+  });
+  it("still explains the ideas of a book that isn't a story", async () => {
+    fetchMock.mockResolvedValueOnce(script());
+    await writeScript(supabase, episode("general"));
+    expect(JSON.stringify(sent(0).messages)).toContain("The giant dies.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -42,6 +42,16 @@ export async function fits(supabase: SupabaseClient, paragraphs: string[], summa
   return !doubtful(chances?.fits);
 }
 
+/** Whether words meant to be heard before reading give away what happens in the rest of the chapter. Prism has to be fairly sure. */
+export async function givesAway(supabase: SupabaseClient, rest: string[], words: string): Promise<boolean> {
+  const later = evidence(rest, [rest.length - 1]);
+  if (!later) return false;
+  const chances = await ask(supabase, { rest_of_chapter: later, words }, {
+    gives_away: { type: "noul", instructions: "Do the words tell someone who hasn't read the chapter about an event that happens in the rest of it? Teasing that something will happen, without saying what, doesn't count." },
+  });
+  return (chances?.gives_away?.yes ?? 0) > 1 - DOUBT;
+}
+
 /** The ideas a chapter supports. When none seem to, Prism is more likely to be wrong than all of them, so all are kept. */
 export async function supported<T extends { text: string; paragraph: number | null }>(supabase: SupabaseClient, paragraphs: string[], ideas: T[]): Promise<T[]> {
   const chapter = evidence(paragraphs, ideas.flatMap((i) => i.paragraph ?? []));
