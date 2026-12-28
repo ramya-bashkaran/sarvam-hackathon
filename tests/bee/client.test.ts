@@ -110,6 +110,11 @@ describe("checked JSON", () => {
     expect(await chatJson({ ...chat, model: "sarvam-105b" }, "book", schema)).toEqual({ genre: "fantasy" });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ reasoning_effort: "none", response_format: { type: "json_schema", json_schema: { strict: true } } });
   });
+  it("uses a broken answer that still holds every field, and doesn't pay for another", async () => {
+    fetchMock.mockResolvedValueOnce(answer('{"genre": "fantasy" "why": "A "giant", and winter.”}'));
+    expect(await chatJson(chat, "book", schema.extend({ why: z.string() }))).toEqual({ genre: "fantasy", why: 'A "giant", and winter.' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it("gives up after two bad answers", async () => {
     fetchMock.mockImplementation(async () => answer("not json"));
     await expect(chatJson(chat, "book", schema)).rejects.toMatchObject({ code: "invalid" });

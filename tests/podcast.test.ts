@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { splitOpening, tidyScript, writeScript } from "@/lib/podcast/script";
+import { copied, splitOpening, tidyScript, writeScript } from "@/lib/podcast/script";
 import type { PodcastLine } from "@/lib/podcast/types";
 
 vi.mock("server-only", () => ({}));
@@ -56,10 +56,10 @@ describe("keeping a story's ending", () => {
   beforeEach(() => { vi.stubGlobal("fetch", fetchMock); vi.stubEnv("SARVAM_API_KEY", "k"); });
   afterEach(() => { fetchMock.mockReset(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-  it("splits a chapter after about a third, in whole paragraphs", () => {
+  it("splits a chapter after about a quarter, in whole paragraphs", () => {
     const { opening, rest } = splitOpening(paragraphs);
-    expect(opening).toEqual(paragraphs.slice(0, 3));
-    expect(rest).toEqual(paragraphs.slice(3));
+    expect(opening).toEqual(paragraphs.slice(0, 2));
+    expect(rest).toEqual(paragraphs.slice(2));
     expect(splitOpening(["Short."])).toEqual({ opening: ["Short."], rest: [] });
   });
   it("shows the writer only how the story begins", async () => {
@@ -75,6 +75,16 @@ describe("keeping a story's ending", () => {
     expect(await writeScript(supabase, episode("fantasy"))).not.toHaveLength(0);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(sent(2).messages[0].content).toContain("gave the story away");
+  });
+  it("notices when the hosts only read the book out", async () => {
+    const line = (text: string): PodcastLine => ({ host: "bee", text });
+    expect(copied([line("The giant built a wall. The giant built a wall.")], paragraphs)).toBe(1);
+    expect(copied([line("Why would anyone shut children out of a garden they never use?")], paragraphs)).toBe(0);
+    fetchMock.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: JSON.stringify({ lines: turns(14, "The giant built a wall. The giant built a wall. The giant built a wall. It was always winter.").map((l) => ({ ...l, tone: "warm" })) }) } }] }))
+      .mockResolvedValueOnce(prism(0.1)).mockResolvedValueOnce(script());
+    await writeScript(supabase, episode("fantasy"));
+    expect(sent(2).messages[0].content).toContain("read the book out");
+    expect(sent(2).messages[0].content).not.toContain("gave the story away");
   });
   it("keeps the script when Prism can't answer", async () => {
     fetchMock.mockResolvedValueOnce(script()).mockRejectedValue(new Error("down"));

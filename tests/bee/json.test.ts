@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readJson } from "@/lib/sarvam/json";
+import { around, faultIn, readJson, salvage, type Shape } from "@/lib/sarvam/json";
 
 describe("Reading a model's JSON", () => {
   it("leaves good JSON alone", () => {
@@ -22,4 +22,25 @@ describe("Reading a model's JSON", () => {
     expect(() => readJson("Sorry, I can't do that.")).toThrow();
     expect(() => readJson('{"a": "cut off in the mid')).toThrow();
   });
+});
+
+describe("Saving JSON that can't be repaired", () => {
+  const shape: Shape = { type: "object", properties: { question: { type: "string" }, summary: { type: "string" }, ideas: { type: "array", items: { type: "object", properties: { idea: { type: "string" }, passage: { type: "number" } } } } } };
+  const whole = { question: "ஏன் சுவர்?", summary: "A wall, and winter.", ideas: [{ idea: "Share.", passage: 8 }, { idea: "Be kind.", passage: 14 }] };
+  it.each([
+    ["missing commas", '{"question": "ஏன் சுவர்?"\n "summary": "A wall, and winter."\n "ideas": [{"idea": "Share." "passage": 8} {"idea": "Be kind.", "passage": 14}]}'],
+    ["a curly closing mark", '{"question": "ஏன் சுவர்?”, "summary": "A wall, and winter.", "ideas": [{"idea": "Share.”, "passage": 8}, {"idea": "Be kind.", "passage": 14}]}'],
+    ["a range in place of a number", '{"question": "ஏன் சுவர்?", "summary": "A wall, and winter.", "ideas": [{"idea": "Share.", "passage": 8-10}, {"idea": "Be kind.", "passage": 14, 15}]}'],
+    ["a list closed too early", '{"question": "ஏன் சுவர்?"], "summary": "A wall, and winter.", "ideas": [{"idea": "Share.", "passage": 8}, {"idea": "Be kind.", "passage": 14}]'],
+  ])("reads past %s", (_, text) => {
+    expect(faultIn(text)).not.toBeNull();
+    expect(salvage(text, shape)).toEqual(whole);
+  });
+  it("knows good JSON, and never shows the words of bad JSON", () => {
+    expect(faultIn(JSON.stringify(whole))).toBeNull();
+    expect(faultIn("```json\n{\"a\": 1}\n```")).toBeNull();
+    expect(faultIn('{"question": "secret" "summary": "அவன்"}')).not.toMatch(/secret|அவன்/);
+  });
+  it("leaves out what isn't there", () => expect(salvage("Sorry, I can't do that.", shape)).toEqual({}));
+  it("shows a fault without the words", () => expect(around('{"a": "அவன் secret" 5}', "at position 12")).toBe('{"x": "x x" 5}'));
 });
