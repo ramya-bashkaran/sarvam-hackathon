@@ -4,6 +4,7 @@ import { streamEvents } from "@/lib/bee/stream";
 import { chatStream, sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
+import { aboutReader } from "@/lib/talk/about";
 import { getGuide } from "@/lib/talk/guide";
 import { replyMessages } from "@/lib/talk/prompts";
 import { MAX_LINE, MAX_LINES, talkReply, type TalkLine } from "@/lib/talk/types";
@@ -36,10 +37,11 @@ export async function POST(httpRequest: Request, { params }: RouteContext<"/api/
     if (!sarvamIsReady()) throw new SarvamError("setup");
 
     const where = { bookId: talk.book_id, chapter: talk.chapter_position, language: talk.language };
-    const [reading, profile, chapter] = await Promise.all([
+    const [reading, profile, chapter, about] = await Promise.all([
       checkReading(supabase, reader.id, { ...where, wholeBook: false }),
       supabase.from("profiles").select("level").eq("id", reader.id).maybeSingle(),
       supabase.from("chapters").select("title").eq("book_id", talk.book_id).eq("position", talk.chapter_position).maybeSingle(),
+      aboutReader(supabase, reader.id, talk.book_id, talk.chapter_position),
     ]);
     const level = profile.data?.level === "experienced" ? "experienced" : "beginner";
     const spend = async () => {
@@ -49,7 +51,7 @@ export async function POST(httpRequest: Request, { params }: RouteContext<"/api/
     const guide = await getGuide(supabase, reader.id, where, reading, level, spend);
     await spend();
 
-    const messages = replyMessages({ book: reading.book, chapterTitle: chapter.data?.title ?? "", level, language: talk.language, guide, lines, text: parsed.data.text });
+    const messages = replyMessages({ book: reading.book, chapterTitle: chapter.data?.title ?? "", level, language: talk.language, guide, about, lines, text: parsed.data.text });
     const next = (lines.at(-1)?.position ?? -1) + 1;
     return streamEvents(httpRequest.signal, async (send, signal) => {
       let answer = "";

@@ -8,6 +8,7 @@ import { SayIt } from "@/components/voice/SayIt";
 import { createClient } from "@/lib/supabase/client";
 import { hear, MAX_LINES, MAX_REPLY, type TalkLine, type TalkStart } from "@/lib/talk/types";
 import type { ThemeKey } from "@/lib/themes";
+import { untilReady } from "./ready";
 import { checkMicrophone, useVoice, type VoiceEnd } from "./useVoice";
 
 interface Props {
@@ -30,6 +31,12 @@ const ENDED: Record<VoiceEnd, string> = {
   dropped: "The call dropped. Everything so far is saved, and you can carry on by typing.",
 };
 const TURN = { off: "", connecting: "Connecting…", listening: "Your turn. I'm listening.", speaking: "BookieBee is talking", ending: "Saying goodbye…" };
+/** For a reader who has gone quiet. Any of these keeps the talk going. */
+const IDEAS = {
+  en: ["I was surprised when…", "It reminds me of…", "Ask me something easier"],
+  ta: ["எனக்கு ஆச்சரியமாக இருந்தது…", "இது எனக்கு நினைவுபடுத்துவது…", "எளிதாக ஒரு கேள்வி கேளுங்கள்"],
+};
+const QUIET_FOR = 7000;
 
 export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStudy, outfit, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>("start");
@@ -44,6 +51,8 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
   const saves = useRef(new Map<number, Promise<void>>());
   const work = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const callBar = useRef<HTMLDivElement>(null);
+  const [quiet, setQuiet] = useState(false);
 
   const show = useCallback((next: TalkLine[]) => {
     now.current.lines = next;
@@ -88,12 +97,24 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
       setMessage(ENDED[why]);
       setPhase("typing");
     },
+    // Straight to the page, because this changes many times a second.
+    useCallback((level) => callBar.current?.style.setProperty("--voice", level.toFixed(2)), []),
   );
+
+  const waiting = voice.state === "listening" && !voice.muted;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setQuiet(true), QUIET_FOR);
+    return () => {
+      clearTimeout(timer);
+      setQuiet(false);
+    };
+  }, [waiting, lines]);
 
   useEffect(() => () => work.current?.abort(), []);
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [lines, answer, message, phase]);
+  }, [lines, answer, message, phase, quiet]);
 
   async function begin(mode: "voice" | "type") {
     setBusy(mode);
@@ -106,6 +127,8 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
     const controller = new AbortController();
     work.current = controller;
     try {
+      await untilReady(bookId, chapter, language);
+      if (controller.signal.aborted) return;
       const response = await fetch("/api/talk", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
         body: JSON.stringify({ bookId, chapter, language, mode }),
@@ -205,14 +228,14 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
           <button className="button big" disabled={busy !== null} onClick={() => void begin("voice")}>{busy === "voice" ? "Getting ready…" : "Talk out loud"}</button>
           <button className="button quiet" disabled={busy !== null} onClick={() => void begin("type")}>{busy === "type" ? "Getting ready…" : "Talk by typing"}</button>
           {message && <p className="error" role="alert">{message}</p>}
-          <p className="muted small">When you talk out loud, your voice goes to Sarvam AI, which may keep a recording. A call lasts up to 5 minutes. Only you can see the conversation in Readora, and you can delete it here.</p>
+          <p className="muted small">When you talk out loud, your voice goes to Sarvam AI, which may keep a recording. BookieBee also sees your highlights and notes in this chapter, and the names of your latest cards. A call lasts up to 5 minutes. Only you can see the conversation in Readora, and you can delete it here.</p>
           {isStudy && <p className="muted small">BookieBee explains this book. It doesn&apos;t give medical advice.</p>}
         </div>
       ) : (
         <>
           {live && (
-            <div className="call" data-state={voice.state}>
-              <Bee outfit={outfit} size={72} action={voice.state === "speaking" ? "flutter" : "idle"} />
+            <div className="call" data-state={voice.state} ref={callBar}>
+              <span className="call-bee"><Bee outfit={outfit} size={72} action={voice.state === "speaking" ? "flutter" : "idle"} /></span>
               <p role="status">{voice.muted && voice.state !== "ending" ? "You're muted" : TURN[voice.state]}</p>
               <p className="call-time" aria-label="Time left">{Math.floor(voice.left / 60)}:{String(voice.left % 60).padStart(2, "0")}</p>
             </div>
@@ -227,6 +250,12 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
             )}
             {message && <p className="notice" role="alert">{message}</p>}
             {phase === "done" && (spoken ? <CardMaker talkId={talkId} language={language} /> : <p className="notice" role="status">Come back and talk whenever you like.</p>)}
+            {live && quiet && (
+              <div className="talk-ideas" role="note">
+                <p className="muted small">Take your time. You could start with:</p>
+                <ul lang={language}>{IDEAS[language].map((idea) => <li key={idea}>“{idea}”</li>)}</ul>
+              </div>
+            )}
             <div ref={bottom} />
           </div>
           <div className="ask">

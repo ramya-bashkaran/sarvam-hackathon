@@ -14,6 +14,7 @@ import type { Annotation, LibraryItem } from "@/lib/types";
 import { BeeChat, type BeeAsk } from "@/components/bee/BeeChat";
 import { Listen } from "@/components/podcast/Listen";
 import { Quiz } from "@/components/quiz/Quiz";
+import { useReadyAtEnd } from "@/components/talk/ready";
 import { Talk } from "@/components/talk/Talk";
 import { useAnalysis } from "@/components/bee/useAnalysis";
 import { MAX_QUOTE } from "@/lib/bee/types";
@@ -77,6 +78,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
   const lang = book.language === "other" ? undefined : book.language;
   const last = position === chapters.length - 1;
   const extra = isExtra(chapters[position]);
+  useReadyAtEnd(item.book_id, position, language, !visiting && !extra && at >= paragraphs.length - 1);
   const mood = useMood(item.book_id, position, at, settings.moods && !extra && lang !== undefined && analysis.state !== "working" && analysis.genre !== "study");
 
   useEffect(() => {

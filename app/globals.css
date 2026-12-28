@@ -1074,6 +1074,12 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 .call { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.9rem; border-radius: 16px; background: var(--mark); color: var(--ink); font-weight: 600; }
 .call p:first-of-type { flex: 1; }
 .call-time { font-variant-numeric: tabular-nums; }
+.call-bee { scale: calc(1 + var(--voice, 0) * 0.18); transition: scale 0.09s linear; }
+.talk-ideas { display: grid; gap: 0.4rem; padding: 0.75rem 0.9rem; border: 1px dashed var(--line); border-radius: 14px; }
+.talk-ideas ul { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; font-style: italic; }
+@media (prefers-reduced-motion: reduce) { .call-bee { scale: none; } }
+.card-own { display: grid; gap: 0.5rem; justify-items: start; }
+.card-own > label, .card-own > .notice { width: 100%; }
 /* On wide screens the book moves over, so a panel never covers the text being discussed. */
 @media (min-width: 64rem) { .reader:has(.panel) main { margin-right: 23rem; } .reader:has(.talk) main { margin-right: 27rem; } }
 

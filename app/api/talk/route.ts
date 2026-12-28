@@ -3,6 +3,7 @@ import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { voiceIsReady } from "@/lib/sarvam/voice";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
+import { aboutReader } from "@/lib/talk/about";
 import { getGuide } from "@/lib/talk/guide";
 import { agentVariables, greeting } from "@/lib/talk/prompts";
 import { talkRequest, type TalkLine, type TalkStart } from "@/lib/talk/types";
@@ -32,9 +33,10 @@ export async function POST(httpRequest: Request) {
       }
     }
 
-    const [profile, chapter] = await Promise.all([
+    const [profile, chapter, about] = await Promise.all([
       supabase.from("profiles").select("level").eq("id", reader.id).maybeSingle(),
-      supabase.from("chapters").select("title").eq("book_id", request.bookId).eq("position", request.chapter).maybeSingle(),
+      supabase.from("chapters").select("title, books(language)").eq("book_id", request.bookId).eq("position", request.chapter).maybeSingle<{ title: string; books: { language: string } | null }>(),
+      voice ? aboutReader(supabase, reader.id, request.bookId, request.chapter) : null,
     ]);
     const level = profile.data?.level === "experienced" ? "experienced" : "beginner";
     const guide = await getGuide(supabase, reader.id, request, reading, level, async () => {
@@ -47,7 +49,7 @@ export async function POST(httpRequest: Request) {
       .insert({ book_id: request.bookId, chapter_position: request.chapter, language: request.language }).select("id").single()) as { id: string };
     const first: TalkLine = { position: 0, role: "bee", content: greeting(request.language, guide.question) };
     must(await supabase.from("talk_lines").insert({ talk_id: talk.id, ...first }));
-    const variables = voice ? agentVariables(reading.book, chapter.data?.title ?? "", level, guide) : null;
+    const variables = about && agentVariables({ talkId: talk.id, book: { ...reading.book, language: chapter.data?.books?.language }, chapterTitle: chapter.data?.title ?? "", level, guide, about });
     return Response.json({ talkId: talk.id, language: request.language, lines: [first], variables } satisfies TalkStart);
   } catch (error) {
     return explain(error);

@@ -127,6 +127,24 @@ select set_config('request.jwt.claim.sub', :asha, false);
 select pg_temp.expect('the talk survived', (select content = 'Hello there' from public.talk_lines));
 select pg_temp.expect('voice starts once', public.claim_voice_call(:'talk') = 'ok');
 select pg_temp.expect('the same talk can''t call twice', public.claim_voice_call(:'talk') = 'used');
+select pg_temp.blocked('a reader resets the book look-ups', 'update public.talks set lookups = 0');
+select pg_temp.blocked('a reader looks in the book for a call', format('select * from public.claim_book_lookup(%L)', :'talk'));
+reset role;
+select pg_temp.expect('the server looks in this reader''s book', (select reader = :asha and book = :'private_book' and chapter = 0 from public.claim_book_lookup(:'talk')));
+create function pg_temp.looks(talk uuid, times integer) returns integer language plpgsql as $$
+declare found_book integer := 0;
+begin
+  for i in 1..times loop
+    if exists (select 1 from public.claim_book_lookup(talk)) then found_book := found_book + 1; end if;
+  end loop;
+  return found_book;
+end $$;
+select pg_temp.expect('six looks in one call', pg_temp.looks(:'talk', 9) = 5);
+update public.talks set lookups = 0, finished_at = now() where id = :'talk';
+select pg_temp.expect('no look after the call has ended', (select count(*) = 0 from public.claim_book_lookup(:'talk')));
+update public.talks set finished_at = null, voice_at = now() - interval '7 minutes' where id = :'talk';
+select pg_temp.expect('no look long after the call', (select count(*) = 0 from public.claim_book_lookup(:'talk')));
+set role authenticated;
 delete from public.talks;
 select pg_temp.expect('deleting a talk deletes its lines', (select count(*) = 0 from public.talk_lines));
 insert into public.talks (book_id, chapter_position, language) select :'private_book', 0, 'en' from generate_series(1, 4);
