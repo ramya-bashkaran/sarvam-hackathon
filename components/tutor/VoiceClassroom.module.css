@@ -1,0 +1,206 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem 1.5rem;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  margin: 1rem 0;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.stageArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 200px;
+}
+
+.avatarRings {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pulseRing {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pulseRing.active {
+  animation: ripple 2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.pulseRing.listening {
+  border-color: #06b6d4;
+  animation: ripple 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.pulseRing.speaking {
+  border-color: #f59e0b;
+  animation: ripple 1.2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, var(--accent) 20%);
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-top: 1rem;
+}
+
+/* Audio Controls & Mic */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.micButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+  font-size: 1.75rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.micButton:hover:not(:disabled) {
+  transform: scale(1.06);
+  filter: brightness(1.1);
+}
+
+.micButton.recording {
+  background: #ef4444;
+  animation: pulseRecording 1s ease-in-out infinite alternate;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+}
+
+.listenButton {
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border-radius: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.waveVisualizer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 0.5rem;
+}
+
+.waveBar {
+  width: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: height 0.1s ease;
+}
+
+.waveBar.active {
+  animation: waveMotion 0.8s ease-in-out infinite alternate;
+}
+
+.waveBar:nth-child(1) { animation-delay: 0.1s; }
+.waveBar:nth-child(2) { animation-delay: 0.25s; }
+.waveBar:nth-child(3) { animation-delay: 0.4s; }
+.waveBar:nth-child(4) { animation-delay: 0.15s; }
+.waveBar:nth-child(5) { animation-delay: 0.3s; }
+
+/* Transcripts */
+.transcriptArea {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.transcriptLine {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.transcriptSpeaker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.transcriptLine.reader .transcriptSpeaker {
+  color: var(--accent);
+}
+
+.transcriptLine.bee .transcriptSpeaker {
+  color: #f59e0b;
+}
+
+.transcriptText {
+  color: var(--ink);
+  margin: 0;
+}
+
+.errorBanner {
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, #ef4444 12%, var(--surface));
+  color: light-dark(#991b1b, #f87171);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@keyframes ripple {
+  0% { transform: scale(0.8); opacity: 0.8; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+
+@keyframes pulseRecording {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+
+@keyframes waveMotion {
+  from { height: 6px; }
+  to { height: 26px; }
+}

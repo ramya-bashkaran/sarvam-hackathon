@@ -109,6 +109,16 @@ const SCENES = {
       </>
     ),
   },
+  tutor: {
+    words: "Professor Bee is preparing your classroom…",
+    art: (
+      <>
+        <rect className={styles.accent} x="50" y="32" width="100" height="56" rx="4" />
+        <rect className={styles.paper} x="54" y="36" width="92" height="48" rx="2" />
+        <path className={styles.line} d="M62 48h40M62 58h76M62 68h60M46 92l14-60M154 92l-14-60M40 92h120" />
+      </>
+    ),
+  },
 } satisfies Record<string, { words: string; art: ReactNode; friends?: boolean }>;
 
 export type Scene = keyof typeof SCENES;

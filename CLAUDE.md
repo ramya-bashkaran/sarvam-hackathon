@@ -176,6 +176,7 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `meaning` | 2,000 thousand characters read, where a search counts as one | 10,000 thousand |
 | `voice_copy` | 4 tries at copying a voice | 30 tries |
 | `whatsapp_voice` | 10 voice replies on WhatsApp | 60 voice replies |
+| `tutor` | 50 Professor Bee turns | 1,500 turns |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 
