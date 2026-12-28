@@ -32,12 +32,12 @@ export async function POST(httpRequest: Request) {
     };
     const [profile, about] = await Promise.all([
       supabase.from("profiles").select("level").eq("id", reader.id).maybeSingle(),
-      supabase.from("chapters").select("title").eq("book_id", bookId).eq("position", chapter).maybeSingle(),
+      supabase.from("chapters").select("title, paragraphs").eq("book_id", bookId).eq("position", chapter).maybeSingle(),
     ]);
     const level = profile.data?.level === "experienced" ? "experienced" : "beginner";
     const guide = await getGuide(supabase, reader.id, { bookId, chapter, language }, reading, level, spend);
     await spend();
-    const lines = await writeScript({ book: reading.book, chapterTitle: about.data?.title ?? "", language, level, guide });
+    const lines = await writeScript(supabase, { book: reading.book, chapterTitle: about.data?.title ?? "", paragraphs: about.data?.paragraphs ?? [], language, level, guide });
     const id = must(await supabase.rpc("create_podcast", { book: bookId, chapter, lang: language, script: lines })) as string | null;
     if (!id) throw new BeeProblem(429, FULL);
     // Two requests at once share one episode, so return the script that was saved.
