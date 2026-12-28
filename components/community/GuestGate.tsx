@@ -10,14 +10,14 @@ export function GuestGate({ title = "Join the Readora Community" }: { title?: st
         <Bee outfit="fantasy" size={100} action="surprise" />
         <h2>{title}</h2>
         <p>
-          Community rooms, reading quests, mystery challenges, competitions, and discussions are open to full Readora readers. Create your free account or sign in to start reading together and earning BookieBee costumes!
+          Community rooms, reading quests, mystery challenges, competitions, and discussions are open to full Readora readers. Add an email and password to your library, and everything you have stays. If you already have an account, type its email there to open it.
         </p>
         <div className={styles.actions}>
-          <Link href="/auth" className="button big">
+          <Link href="/profile#account" className="button big">
             <Glyph name="sparkle" size={20} /> Create an Account
           </Link>
-          <Link href="/auth" className="button quiet">
-            Sign In
+          <Link href="/profile#account" className="button quiet">
+            I already have one
           </Link>
         </div>
       </div>

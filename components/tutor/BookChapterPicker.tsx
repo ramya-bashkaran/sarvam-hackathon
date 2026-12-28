@@ -82,7 +82,7 @@ export function BookChapterPicker({
             value={selectedChapter ?? ""}
             onChange={(e) => onSelectChapter(e.target.value === "" ? null : Number(e.target.value))}
           >
-            <option value="">All read chapters (0 – {maxChapter + 1})</option>
+            <option value="">Everything I&apos;ve reached (chapters 1 – {maxChapter + 1})</option>
             {Array.from({ length: maxChapter + 1 }, (_, i) => (
               <option key={i} value={i}>
                 Chapter {i + 1}

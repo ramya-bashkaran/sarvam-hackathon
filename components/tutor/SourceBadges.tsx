@@ -30,10 +30,10 @@ export function SourceBadges({ sources, className, showSnippets = false }: Sourc
   };
 
   return (
-    <div className={`${styles.container} ${className ?? ""}`.trim()} aria-label="Verified sources">
+    <div className={`${styles.container} ${className ?? ""}`.trim()} aria-label="Sources">
       <div className={styles.heading}>
         <GlobeIcon size={16} />
-        <span>Verified Sources ({sources.length})</span>
+        <span>Sources from the web ({sources.length})</span>
       </div>
       <ul className={styles.badgesList}>
         {sources.map((source, index) => {

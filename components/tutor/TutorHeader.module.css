@@ -141,6 +141,8 @@
 }
 
 .levelSelect {
+  width: auto;
+  min-width: 0;
   min-height: 36px;
   padding: 0.25rem 2rem 0.25rem 0.6rem;
   border-radius: 8px;
@@ -149,6 +151,7 @@
 }
 
 .langToggle {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   border: 1.5px solid var(--line);

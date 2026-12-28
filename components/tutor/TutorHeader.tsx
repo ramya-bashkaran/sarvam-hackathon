@@ -65,7 +65,7 @@ export function TutorHeader({
               <span className={styles.aiBadge}>AI Tutor</span>
             </h1>
             <p className={styles.subtitle}>
-              Socratic, web-assisted learning powered by Sarvam AI
+              Learn anything by talking it through, powered by Sarvam AI
             </p>
           </div>
         </div>

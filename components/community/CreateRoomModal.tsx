@@ -1,11 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { roomMessage } from "@/lib/community/rooms";
 import { createClient } from "@/lib/supabase/client";
 import styles from "./CreateRoomModal.module.css";
 
+/** `ready` books are the ones in every library. Only those can be named in a public room. */
+export interface RoomBook { id: string; title: string; author: string; ready: boolean }
+
 interface Props {
-  books: { id: string; title: string; author: string }[];
+  books: RoomBook[];
   groups: { id: string; name: string }[];
   onClose: () => void;
 }
@@ -22,6 +26,11 @@ export function CreateRoomModal({ books, groups, onClose }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // A club's room is for the club, so it is never in the public list.
+  const open = isPublic && !groupId;
+  const choices = open ? books.filter((b) => b.ready) : books;
+  const chosen = choices.some((b) => b.id === bookId) ? bookId : "";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -35,9 +44,9 @@ export function CreateRoomModal({ books, groups, onClose }: Props) {
       const { data, error: rpcError } = await supabase.rpc("create_reading_room", {
         p_name: name.trim(),
         p_about: about.trim(),
-        p_is_public: isPublic,
+        p_is_public: open,
         p_capacity: capacity,
-        p_book_id: bookId ? bookId : null,
+        p_book_id: chosen || null,
         p_group_id: groupId ? groupId : null,
         p_target_seconds: targetSeconds,
       });
@@ -51,7 +60,7 @@ export function CreateRoomModal({ books, groups, onClose }: Props) {
       }
     } catch (err) {
       console.error("Failed to create reading room:", err);
-      setError((err as { message?: string })?.message || "Failed to create reading room.");
+      setError(roomMessage(err));
       setSaving(false);
     }
   };
@@ -159,16 +168,17 @@ export function CreateRoomModal({ books, groups, onClose }: Props) {
               <select
                 id="room-book"
                 className={styles.select}
-                value={bookId}
+                value={chosen}
                 onChange={(e) => setBookId(e.target.value)}
               >
                 <option value="">No specific book</option>
-                {books.map((b) => (
+                {choices.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.title} by {b.author || "Unknown"}
                   </option>
                 ))}
               </select>
+              {open && books.some((b) => !b.ready) && <p className="muted small">Your own books can be picked in a private room.</p>}
             </div>
           )}
 
@@ -181,13 +191,14 @@ export function CreateRoomModal({ books, groups, onClose }: Props) {
                 value={groupId}
                 onChange={(e) => setGroupId(e.target.value)}
               >
-                <option value="">No club (Open to all)</option>
+                <option value="">No club</option>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                   </option>
                 ))}
               </select>
+              {groupId && <p className="muted small">Only this club&apos;s members can see and join the room.</p>}
             </div>
           )}
 

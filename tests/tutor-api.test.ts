@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   rpc: {} as Record<string, unknown>,
   ops: [] as Op[],
   rpcCalls: [] as [string, Record<string, unknown>][],
-  sent: [] as { messages: { content: string }[]; model: string }[],
+  sent: [] as { messages: { content: string }[]; model: string; tools: { name: string }[] }[],
   rounds: [] as Round[],
   fail: null as Error | null,
 }));
@@ -42,7 +42,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/sarvam/client", async (original) => ({
   ...(await original<object>()),
   sarvamIsReady: () => true,
-  chatStream: async function* (request: { messages: { content: string }[]; model: string; onCall?: (call: ToolCall) => void }) {
+  chatStream: async function* (request: { messages: { content: string }[]; model: string; tools: { name: string }[]; onCall?: (call: ToolCall) => void }) {
     h.sent.push(request);
     if (h.fail) throw h.fail;
     const round = h.rounds.shift() ?? {};
@@ -143,6 +143,23 @@ describe("a lesson from a book", () => {
     expect(prompt()).not.toContain("SPOILER");
     expect(h.rpcCalls.find(([name]) => name === "find_passages")![1].last_chapter).toBe(1);
     expect(saved("tutor_sessions")[0].payload).toMatchObject({ mode: "book", book_id: BOOK, chapter_position: 1 });
+  });
+  it("has no web search for a story that isn't finished, and is told where to stop", async () => {
+    h.rounds = [{ call: { name: "search_web", arguments: '{"query":"how does it end"}' } }, { text: "Read on and see." }];
+    const { events } = await teach({ mode: "book", bookId: BOOK, chapterPosition: 1, message: "How does it end?" });
+    expect(h.sent[0].tools.map((t) => t.name)).toEqual(["evaluate_answer", "get_book_passage"]);
+    expect(prompt()).toContain("happens after chapter 2");
+    expect(JSON.stringify(events)).not.toContain("example.com");
+  });
+  it("may search the web once the story is finished, or for a study book", async () => {
+    for (const [furthest_chapter, genre] of [[2, "mystery"], [0, "study"]] as const) {
+      h.sent = [];
+      h.rounds = [{ text: "Yes." }];
+      h.tables.library_entries = { furthest_chapter, books: { title: "T", author: "A", genre, chapter_count: 3 } };
+      await teach({ mode: "book", bookId: BOOK, chapterPosition: 0, message: "Who wrote it?" });
+      expect(h.sent[0].tools.map((t) => t.name)).toContain("search_web");
+      expect(prompt()).not.toContain("still reading this story");
+    }
   });
   it("refuses a chapter not reached yet, before any cost", async () => {
     expect((await teach({ mode: "book", bookId: BOOK, chapterPosition: 2 })).status).toBe(409);

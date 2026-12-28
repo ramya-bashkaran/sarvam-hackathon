@@ -177,6 +177,11 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `voice_copy` | 4 tries at copying a voice | 30 tries |
 | `whatsapp_voice` | 10 voice replies on WhatsApp | 60 voice replies |
 | `tutor` | 50 Professor Bee turns | 1,500 turns |
+| `tutor_voice` | 20 spoken questions or answers with Professor Bee | 150 |
+| `community_ai_moderate` | 60 checked messages | 2,000 |
+| `community_ai_helper` | 30 summaries, starters, translations or spoken messages | 1,000 |
+| `community_ai_mystery` | 15 mystery helps | 500 |
+| `community_ai_search` | 30 searches | 1,000 |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 

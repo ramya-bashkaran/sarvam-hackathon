@@ -7,7 +7,7 @@ import type { TutorLanguage, TutorLevel } from "@/lib/tutor/types";
 
 export const metadata: Metadata = {
   title: "Professor Bee | AI Tutor",
-  description: "Socratic, web-assisted learning powered by Sarvam AI.",
+  description: "Learn anything by talking it through, powered by Sarvam AI.",
 };
 
 export default async function TutorPage() {

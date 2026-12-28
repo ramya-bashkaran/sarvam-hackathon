@@ -2,6 +2,9 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { TutorLanguage } from "@/lib/tutor/types";
+import { useRecorder } from "@/components/voice/useRecorder";
+import { hearQuestion } from "@/lib/tutor/hear";
+import { MAX_SECONDS } from "@/lib/voice";
 import { ProfessorBee, type ProfessorBeeAction } from "./ProfessorBee";
 import { MicrophoneIcon, PauseIcon, SpeakerIcon, StopIcon } from "./TutorIcons";
 import styles from "./VoiceClassroom.module.css";
@@ -21,14 +24,10 @@ export function VoiceClassroom({
   isBusy = false,
   className,
 }: VoiceClassroomProps) {
-  const [recording, setRecording] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [statusText, setStatusText] = useState("Tap microphone to ask aloud");
   const [errorText, setErrorText] = useState<string | null>(null);
   const [spokenQuestions, setSpokenQuestions] = useState<string[]>([]);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const stopAudioPlayback = useCallback(() => {
@@ -44,7 +43,6 @@ export function VoiceClassroom({
       if (!textToSpeak.trim()) return;
       stopAudioPlayback();
       setSpeaking(true);
-      setStatusText("Professor Bee is speaking...");
       setErrorText(null);
 
       try {
@@ -56,7 +54,7 @@ export function VoiceClassroom({
 
         if (!response.ok) {
           const body = await response.json().catch(() => ({ message: "" }));
-          throw new Error(body.message || "Failed to generate voice speech");
+          throw new Error(body.message || "Professor Bee couldn't say that aloud. You can still read it.");
         }
 
         const audioBlob = await response.blob();
@@ -66,114 +64,52 @@ export function VoiceClassroom({
 
         audio.onended = () => {
           setSpeaking(false);
-          setStatusText("Tap microphone to ask aloud");
           URL.revokeObjectURL(audioUrl);
         };
 
         audio.onerror = () => {
           setSpeaking(false);
-          setStatusText("Tap microphone to ask aloud");
-          setErrorText("Audio playback error");
+          setErrorText("The sound didn't play. Try again.");
           URL.revokeObjectURL(audioUrl);
         };
 
         await audio.play();
       } catch (err) {
         setSpeaking(false);
-        setStatusText("Tap microphone to ask aloud");
         setErrorText((err as Error).message || "Could not play voice response");
       }
     },
     [language, stopAudioPlayback],
   );
 
-  const startRecording = async () => {
-    stopAudioPlayback();
-    setErrorText(null);
-    audioChunksRef.current = [];
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setErrorText("Microphone not supported in this browser.");
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm")
-          ? "audio/webm"
-          : "audio/mp4";
-
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
-      mediaRecorderRef.current = mediaRecorder;
-
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-
-      mediaRecorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        setRecording(false);
-        setStatusText("Transcribing your question with Sarvam Saaras...");
-
-        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
-        if (audioBlob.size < 1000) {
-          setStatusText("Tap microphone to ask aloud");
-          return;
-        }
-
-        try {
-          const form = new FormData();
-          form.append("audio", audioBlob, "recording.webm");
-          form.append("language", language);
-
-          const res = await fetch("/api/tutor/voice", {
-            method: "POST",
-            body: form,
-          });
-
-          if (!res.ok) {
-            const body = await res.json().catch(() => ({ message: "" }));
-            throw new Error(body.message || "Failed to transcribe audio");
-          }
-
-          const { text } = await res.json();
-          if (text && text.trim()) {
-            setSpokenQuestions((prev) => [...prev, text.trim()]);
-            setStatusText("Professor Bee is answering...");
-            onSpokenQuestion(text.trim());
-          } else {
-            setStatusText("No speech recognized. Try again.");
-          }
-        } catch (err) {
-          setErrorText((err as Error).message || "Transcription failed");
-          setStatusText("Tap microphone to ask aloud");
-        }
-      };
-
-      mediaRecorder.start();
-      setRecording(true);
-      setStatusText("Listening... (Tap mic again when done)");
-    } catch {
-      setErrorText("Microphone access denied or unavailable.");
-      setRecording(false);
-    }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && recording) {
-      mediaRecorderRef.current.stop();
-    }
-  };
+  const recorder = useRecorder({
+    seconds: MAX_SECONDS,
+    otherwise: ", or type instead",
+    onRecorded: async (audio, signal) => {
+      const heard = await hearQuestion(audio, language, signal);
+      setSpokenQuestions((prev) => [...prev, heard]);
+      onSpokenQuestion(heard);
+    },
+  });
+  const recording = recorder.state === "recording";
 
   const toggleMic = () => {
-    if (recording) {
-      stopRecording();
-    } else {
-      void startRecording();
-    }
+    if (recording) return recorder.stop();
+    stopAudioPlayback();
+    setErrorText(null);
+    void recorder.start();
   };
+
+  const problem = errorText || recorder.problem;
+  const statusText = recording
+    ? `Listening… tap again when you're done (${recorder.left} seconds left)`
+    : recorder.state === "working"
+      ? "Writing down what you said…"
+      : isBusy
+        ? "Professor Bee is answering…"
+        : speaking
+          ? "Professor Bee is speaking…"
+          : "Tap the microphone to ask aloud";
 
   const currentAction: ProfessorBeeAction = isBusy
     ? "thinking"
@@ -204,19 +140,19 @@ export function VoiceClassroom({
           />
         </div>
 
-        <div className={styles.statusPill}>
+        <div className={styles.statusPill} role="status">
           <span>{statusText}</span>
         </div>
       </div>
 
-      {errorText && <div className={styles.errorBanner}>{errorText}</div>}
+      {problem && <div className={styles.errorBanner} role="alert">{problem}</div>}
 
       <div className={styles.controls}>
         <button
           type="button"
           className={`${styles.micButton} ${recording ? styles.recording : ""}`}
           onClick={toggleMic}
-          disabled={isBusy}
+          disabled={isBusy || recorder.state === "asking" || recorder.state === "working"}
           aria-label={recording ? "Stop speaking" : "Start speaking"}
           title={recording ? "Click to stop recording" : "Click to speak with microphone"}
         >

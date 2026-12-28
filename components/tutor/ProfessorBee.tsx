@@ -26,7 +26,7 @@ export interface ProfessorBeeProps {
 
 const DEFAULT_BUBBLES: Partial<Record<ProfessorBeeAction, string>> = {
   thinking: "Pondering the concept...",
-  searching_web: "Searching live sources...",
+  searching_web: "Looking it up...",
   explaining: "Let's break this down!",
   quizzing: "Quick knowledge check!",
   celebrating: "Brilliant answer!",
