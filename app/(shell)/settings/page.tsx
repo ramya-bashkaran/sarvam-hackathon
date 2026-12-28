@@ -18,7 +18,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const { supabase, reader } = await requireReader();
   const [{ data, error }, voice, { data: whatsapp, error: whatsappError }] = await Promise.all([
     supabase.from("profiles").select("language").eq("id", reader.id).maybeSingle<Pick<Profile, "language">>(),
-    supabase.from("reader_voices").select("name").maybeSingle<{ name: string }>(),
+    supabase.from("reader_voices").select("id, name").order("created_at").returns<{ id: string; name: string }[]>(),
     supabase.from("whatsapp_links").select("phone").eq("user_id", reader.id).maybeSingle<{ phone: string }>(),
   ]);
   if (error) throw new Error(`Could not load the settings: ${error.message}`);
@@ -52,7 +52,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         },
         {
           id: "voice", label: "A voice you love", icon: ICONS.voice,
-          content: <SettingsSection id="voice" icon={ICONS.voice} title="A voice you love" subtitle="Hear your books in the voice of someone close to you."><LovedVoice voice={voice.data} isGuest={reader.isGuest} language={language} /></SettingsSection>,
+          content: <section id="voice"><LovedVoice voices={voice.data ?? []} isGuest={reader.isGuest} language={language} /></section>,
         },
         {
           id: "whatsapp", label: "WhatsApp", icon: ICONS.whatsapp,

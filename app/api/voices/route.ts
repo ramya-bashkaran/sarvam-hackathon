@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { heardConsent } from "@/lib/loved/consent";
 import { removeLovedVoice } from "@/lib/loved/remove";
 import { must } from "@/lib/must";
@@ -13,7 +14,7 @@ import { MAX_RECORDING } from "@/lib/voice";
 export const maxDuration = 120;
 
 const REFUSED = {
-  have: [409, "You already have a voice. Delete it first to record another."],
+  have: [409, "You already have three voices. Delete one first to record another."],
   limit: [429, "That's all the tries for today. Try again tomorrow."],
   full: [503, "There's no room for more voices right now. Try again another day."],
 } as const;
@@ -63,12 +64,14 @@ export async function POST(httpRequest: Request) {
   }
 }
 
-/** Deletes the reader's copied voice, here and at Sarvam. */
-export async function DELETE() {
+/** Deletes one of the reader's copied voices, here and at Sarvam. */
+export async function DELETE(httpRequest: Request) {
   const { reader } = await getReader();
   if (!reader) return problem(401, "Sign in first.");
+  const voice = new URL(httpRequest.url).searchParams.get("id");
+  if (!z.uuid().safeParse(voice).success) return problem(400, "Choose which voice to delete.");
   try {
-    await removeLovedVoice(createAdminClient(), reader.id);
+    await removeLovedVoice(createAdminClient(), reader.id, voice!);
     return Response.json({ deleted: true });
   } catch (error) {
     console.error("Deleting a voice failed", (error as Error).message);
