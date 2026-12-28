@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Glyph } from "@/components/Glyph";
@@ -12,6 +12,7 @@ import {
   remainingSeconds,
   timerProgress,
   isAttendanceCounted,
+  roomMessage,
   type ReadingRoomDetail,
   type RoomParticipant,
   type RoomSessionStatus,
@@ -29,6 +30,8 @@ export function ReadingRoomView({ initialDetail }: Props) {
   const [elapsed, setElapsed] = useState<number>(initialDetail.session?.elapsedSeconds ?? 0);
   const [status, setStatus] = useState<RoomSessionStatus>(initialDetail.session?.status ?? "idle");
   const [actionLoading, setActionLoading] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [closed, setClosed] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [presenceList, setPresenceList] = useState<Set<string>>(new Set());
@@ -39,27 +42,20 @@ export function ReadingRoomView({ initialDetail }: Props) {
   const targetSeconds = session?.targetSeconds ?? 1500;
   const isHost = room.isHost;
 
+  // Kept in a ref, so a change of status doesn't rebuild refetchRoom and, with it, the live connection.
+  const lastStatus = useRef(status);
   const refetchRoom = useCallback(async () => {
-    try {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("reading_room_home", { p_room_id: room.id });
-      if (error) throw error;
-      if (data) {
-        const d = data as ReadingRoomDetail;
-        setDetail(d);
-        if (d.session) {
-          setElapsed(d.session.elapsedSeconds);
-          setStatus(d.session.status);
-          if (d.session.status === "completed" && status !== "completed") {
-            setShowCelebration(true);
-          }
-        }
-        setAttendanceSecs(d.attendance.secondsPresent);
-      }
-    } catch (err) {
-      console.error("Failed to refetch room:", err);
-    }
-  }, [room.id, status]);
+    const { data, error } = await createClient().rpc("reading_room_home", { p_room_id: room.id });
+    if (error || !data) return console.error("Failed to refetch room:", error?.message);
+    const d = data as ReadingRoomDetail;
+    setDetail(d);
+    setAttendanceSecs(d.attendance.secondsPresent);
+    if (!d.session) return;
+    if (d.session.status === "completed" && lastStatus.current !== "completed" && lastStatus.current !== "idle") setShowCelebration(true);
+    lastStatus.current = d.session.status;
+    setElapsed(d.session.elapsedSeconds);
+    setStatus(d.session.status);
+  }, [room.id]);
 
   // Timer tick for running sessions
   useEffect(() => {
@@ -83,28 +79,26 @@ export function ReadingRoomView({ initialDetail }: Props) {
   useEffect(() => {
     const supabase = createClient();
 
+    let beats = 0;
     const doHeartbeat = async () => {
-      try {
-        const { data } = await supabase.rpc("room_heartbeat", {
-          p_room_id: room.id,
-          p_session_id: session?.id ?? null,
-        });
-        if (data && typeof (data as { secondsPresent?: number }).secondsPresent === "number") {
-          setAttendanceSecs((data as { secondsPresent: number }).secondsPresent);
-        }
-      } catch (err) {
-        console.error("Heartbeat error:", err);
-      }
+      const { data, error } = await supabase.rpc("room_heartbeat", { p_room_id: room.id, p_session_id: session?.id ?? null });
+      if (error) return console.error("Heartbeat error:", error.message);
+      const beat = data as { ok: boolean; secondsPresent?: number; closed?: boolean };
+      if (beat.closed) return setClosed(true);
+      if (beat.ok && typeof beat.secondsPresent === "number") setAttendanceSecs(beat.secondsPresent);
+      // Once a minute, catch up on anything the live connection missed.
+      if (++beats % 4 === 0) void refetchRoom();
     };
 
     doHeartbeat();
     const timer = setInterval(doHeartbeat, 15000);
     return () => clearInterval(timer);
-  }, [room.id, session?.id]);
+  }, [room.id, session?.id, refetchRoom]);
 
   // Realtime channel subscription for Room presence and postgres updates
   useEffect(() => {
     const supabase = createClient();
+    let here = "";
     const chan = supabase.channel(channelForRoom(room.id), {
       config: { presence: { key: room.id } },
     });
@@ -120,6 +114,10 @@ export function ReadingRoomView({ initialDetail }: Props) {
           }
         }
         setPresenceList(userIds);
+        // Someone came in or left.
+        const now = [...userIds].sort().join();
+        if (now !== here) refetchRoom();
+        here = now;
       })
       .on(
         "postgres_changes",
@@ -127,18 +125,6 @@ export function ReadingRoomView({ initialDetail }: Props) {
           event: "*",
           schema: "public",
           table: "room_sessions",
-          filter: `room_id=eq.${room.id}`,
-        },
-        () => {
-          refetchRoom();
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "room_members",
           filter: `room_id=eq.${room.id}`,
         },
         () => {
@@ -163,80 +149,22 @@ export function ReadingRoomView({ initialDetail }: Props) {
     };
   }, [room.id, refetchRoom]);
 
-  // Host Controls
-  const handleStart = async () => {
+  /** One step of the host's timer. The database checks that it is the host, and that the step makes sense. */
+  const timer = async (step: "start" | "pause" | "resume" | "complete") => {
+    if (step === "complete" && !confirm("Finish this sprint for everyone?")) return;
     setActionLoading(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("room_timer_start", { p_room_id: room.id });
-      if (error) throw error;
-      setStatus("running");
-      await refetchRoom();
-    } catch (err) {
-      alert((err as { message?: string })?.message || "Failed to start sprint.");
-    } finally {
-      setActionLoading(false);
-    }
+    setProblem("");
+    const { error } = await createClient().rpc(`room_timer_${step}`, { p_room_id: room.id, ...(step !== "start" && { p_session_id: session?.id }) });
+    if (error) setProblem(roomMessage(error));
+    await refetchRoom();
+    setActionLoading(false);
   };
 
-  const handlePause = async () => {
-    if (!session?.id) return;
-    setActionLoading(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("room_timer_pause", {
-        p_room_id: room.id,
-        p_session_id: session.id,
-      });
-      if (error) throw error;
-      setStatus("paused");
-      await refetchRoom();
-    } catch (err) {
-      alert((err as { message?: string })?.message || "Failed to pause sprint.");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleResume = async () => {
-    if (!session?.id) return;
-    setActionLoading(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("room_timer_resume", {
-        p_room_id: room.id,
-        p_session_id: session.id,
-      });
-      if (error) throw error;
-      setStatus("running");
-      await refetchRoom();
-    } catch (err) {
-      alert((err as { message?: string })?.message || "Failed to resume sprint.");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleComplete = async () => {
-    if (!session?.id) return;
-    if (!confirm("Complete this reading sprint and award attendance XP to participants?")) return;
-
-    setActionLoading(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("room_timer_complete", {
-        p_room_id: room.id,
-        p_session_id: session.id,
-      });
-      if (error) throw error;
-      setStatus("completed");
-      setShowCelebration(true);
-      await refetchRoom();
-    } catch (err) {
-      alert((err as { message?: string })?.message || "Failed to complete sprint.");
-    } finally {
-      setActionLoading(false);
-    }
+  const handleClose = async () => {
+    if (!confirm("Close this room for everyone? You can't open it again.")) return;
+    const { error } = await createClient().rpc("close_reading_room", { p_room_id: room.id });
+    if (error) return setProblem(roomMessage(error));
+    router.push("/community/rooms");
   };
 
   const handleLeave = async () => {
@@ -296,10 +224,20 @@ export function ReadingRoomView({ initialDetail }: Props) {
           )}
 
           <button type="button" className="button quiet" onClick={handleLeave}>
-            Leave Room
+            Leave room
           </button>
+          {isHost && (
+            <button type="button" className="button quiet" onClick={handleClose}>
+              Close room
+            </button>
+          )}
         </div>
       </div>
+
+      {closed && (
+        <p className="notice" role="alert">The host has closed this room. <Link href="/community/rooms">Find another room</Link></p>
+      )}
+      {problem && <p className="error" role="alert">{problem}</p>}
 
       {/* Main Layout: Timer + Participants on Left, Chat on Right */}
       <div className={styles.layout}>
@@ -342,10 +280,10 @@ export function ReadingRoomView({ initialDetail }: Props) {
                   <button
                     type="button"
                     className="button primary"
-                    onClick={handleStart}
+                    onClick={() => void timer("start")}
                     disabled={actionLoading}
                   >
-                    <Glyph name="target" size={16} /> Start 25m Sprint
+                    <Glyph name="target" size={16} /> Start the {Math.round(targetSeconds / 60)}-minute sprint
                   </button>
                 )}
 
@@ -354,7 +292,7 @@ export function ReadingRoomView({ initialDetail }: Props) {
                     <button
                       type="button"
                       className="button quiet"
-                      onClick={handlePause}
+                      onClick={() => void timer("pause")}
                       disabled={actionLoading}
                     >
                       ❚❚ Pause
@@ -362,7 +300,7 @@ export function ReadingRoomView({ initialDetail }: Props) {
                     <button
                       type="button"
                       className="button primary"
-                      onClick={handleComplete}
+                      onClick={() => void timer("complete")}
                       disabled={actionLoading}
                     >
                       ✓ Complete Sprint
@@ -375,7 +313,7 @@ export function ReadingRoomView({ initialDetail }: Props) {
                     <button
                       type="button"
                       className="button primary"
-                      onClick={handleResume}
+                      onClick={() => void timer("resume")}
                       disabled={actionLoading}
                     >
                       ▶ Resume Sprint
@@ -383,7 +321,7 @@ export function ReadingRoomView({ initialDetail }: Props) {
                     <button
                       type="button"
                       className="button quiet"
-                      onClick={handleComplete}
+                      onClick={() => void timer("complete")}
                       disabled={actionLoading}
                     >
                       ✓ Complete Sprint
@@ -478,13 +416,17 @@ export function ReadingRoomView({ initialDetail }: Props) {
 
             <h2>Sprint Completed! 🎉</h2>
             <p className="muted">
-              Great quiet reading sprint! Attendance has been counted and rewards have been recorded to your community ledger.
+              {detail.attendance.counted
+                ? "A good, quiet stretch of reading. Your reward is saved."
+                : `You read along for ${formatTime(attendanceSecs)}. Stay for ${formatTime(thresholdSecs)} next time to earn a reward.`}
             </p>
 
-            <div className={styles.celebrationRewards}>
-              <span className={styles.rewardPill}>+50 XP</span>
-              <span className={styles.rewardPill}>+25 Points</span>
-            </div>
+            {detail.attendance.counted && (
+              <div className={styles.celebrationRewards}>
+                <span className={styles.rewardPill}>+50 XP</span>
+                <span className={styles.rewardPill}>+25 Points</span>
+              </div>
+            )}
 
             {detail.weeklyStreak > 0 && (
               <p className="small text-amber-600 font-semibold">

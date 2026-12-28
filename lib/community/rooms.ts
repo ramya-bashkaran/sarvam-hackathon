@@ -95,3 +95,24 @@ export function isAttendanceCounted(secondsPresent: number, targetSeconds = 1500
   const threshold = Math.max(300, Math.floor(targetSeconds * 0.5));
   return secondsPresent >= threshold;
 }
+
+const MESSAGES: Record<string, string> = {
+  room_full: "This room is full right now. Try again in a few minutes.",
+  room_not_found: "We couldn't find an open room with that code. Check it with the person who sent it.",
+  invalid_invite_code: "This room is private. Ask the host for its code, and type it on the Rooms page.",
+  club_members_only: "This room is only for its club.",
+  private_book: "A public room needs one of our ready books, because everyone can see its title.",
+  book_not_found: "You can't open that book. Pick another one.",
+  group_not_found: "Pick a club you belong to.",
+  too_many_rooms: "You already have ten rooms open. Close one first.",
+  invalid_name: "Give the room a name of 2 to 60 letters.",
+  invalid_capacity: "A room can hold 2 to 50 readers.",
+  invalid_transition: "The timer has already moved on. We've updated it for you.",
+  not_allowed: "Only the host can do that.",
+  user_blocked: "You can't join this room.",
+};
+
+/** A short, kind reason for a database error. Nothing technical reaches the reader. */
+export function roomMessage(error: unknown): string {
+  return MESSAGES[(error as { message?: string } | null)?.message ?? ""] ?? "Something went wrong. Try again.";
+}

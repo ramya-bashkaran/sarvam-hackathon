@@ -8,7 +8,7 @@ import {
 import styles from "./Compete.module.css";
 
 export interface MyClub { id: string; name: string }
-export interface MyBook { id: string; title: string; language: string; reached: number; chapters: number }
+export interface MyBook { id: string; title: string; language: string; reached: number; chapters: number; ready: boolean }
 
 const KEY_LABELS: Record<string, string> = {
   chapter: "Per chapter", quiz: "Per quiz", mystery: "Per mystery", room: "Per room session", battle: "Per right answer", speed: "Speed bonus (up to)",
@@ -32,7 +32,9 @@ export function CreateCompetitionForm({ clubs, books }: { clubs: MyClub[]; books
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const book = books.find((b) => b.id === bookId);
+  // The questions show what a book says, so a battle anyone can join needs a ready book.
+  const choices = visibility === "public" ? books.filter((b) => b.ready) : books;
+  const book = choices.find((b) => b.id === bookId) ?? choices[0];
   const weekly = type === "weekly_league";
 
   function pick(next: CompetitionType) {
@@ -45,7 +47,7 @@ export function CreateCompetitionForm({ clubs, books }: { clubs: MyClub[]; books
     event.preventDefault();
     setError(null);
     if (type === "club" && !groupId) return setError("Only a club admin can start a club competition. Join or start a club first.");
-    if (type === "quiz_battle" && !book) return setError("Add a book to your library and read a chapter first.");
+    if (type === "quiz_battle" && !book) return setError("Add a ready book to your library and read a chapter first. For one of your own books, make the battle private.");
     setBusy(true);
     const response = await fetch("/api/community/compete", {
       method: "POST",
@@ -54,7 +56,7 @@ export function CreateCompetitionForm({ clubs, books }: { clubs: MyClub[]; books
         title, about, type, visibility, genre, scoring,
         startsAt: new Date(starts).toISOString(), endsAt: new Date(ends).toISOString(),
         ...(type === "club" ? { groupId } : {}),
-        ...(type === "quiz_battle" ? { bookId, chapter, language: book?.language === "ta" ? "ta" : "en" } : {}),
+        ...(type === "quiz_battle" ? { bookId: book?.id, chapter: Math.min(chapter, book?.reached ?? 0), language: book?.language === "ta" ? "ta" : "en" } : {}),
       }),
     }).catch(() => null);
     const body = (await response?.json().catch(() => null)) as { id?: string; error?: string; message?: string } | null;
@@ -103,12 +105,13 @@ export function CreateCompetitionForm({ clubs, books }: { clubs: MyClub[]; books
         <>
           <label className={styles.field}>
             Book
-            <select value={bookId} onChange={(e) => { setBookId(e.target.value); setChapter(0); }}>
-              {books.length === 0 && <option value="">No books yet</option>}
-              {books.map((b) => (
+            <select value={book?.id ?? ""} onChange={(e) => { setBookId(e.target.value); setChapter(0); }}>
+              {choices.length === 0 && <option value="">No books yet</option>}
+              {choices.map((b) => (
                 <option key={b.id} value={b.id}>{b.title}</option>
               ))}
             </select>
+            {visibility === "public" && books.some((b) => !b.ready) && <small className="muted">For one of your own books, choose &ldquo;Only people I invite&rdquo; below.</small>}
           </label>
           <label className={styles.field}>
             Chapter (only ones you&apos;ve reached)

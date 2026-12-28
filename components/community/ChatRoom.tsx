@@ -3,9 +3,12 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { Avatar } from "@/components/avatar/Avatar";
 import { Bee } from "@/components/bee/Bee";
 import { Glyph } from "@/components/Glyph";
+import { useRecorder } from "@/components/voice/useRecorder";
 import { toTraits } from "@/lib/avatar/traits";
 import { createClient } from "@/lib/supabase/client";
 import { channelForChat, broadcastTyping, trackPresence, type TypingPayload } from "@/lib/community/realtime";
+import { textToSummarise } from "@/lib/community/summary";
+import { MAX_SECONDS } from "@/lib/voice";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { ChatMessage as ChatMessageType } from "@/lib/types";
 import { ChatPolls } from "./ChatPolls";
@@ -45,7 +48,6 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [recording, setRecording] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessageType | null>(null);
   const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(new Set());
   const [onlineCount, setOnlineCount] = useState(1);
@@ -59,13 +61,11 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
   const [pop, setPop] = useState<{ id: number; kind: "menu" | "react" } | null>(null);
   const [typing, setTyping] = useState<Record<string, { name: string; at: number }>>({});
   const chanRef = useRef<RealtimeChannel | null>(null);
-  const meRef = useRef({ id: "", name: "Reader" });
+  const meRef = useRef({ id: "", name: "Reader", language: "en" });
   const lastTypingSent = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const listEndRef = useRef<HTMLDivElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
 
   const scrollToBottom = () => {
     listEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -192,8 +192,8 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
           const { data } = await supabase.auth.getSession();
           const uid = data.session?.user.id;
           if (uid) {
-            const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", uid).maybeSingle();
-            meRef.current = { id: uid, name: profile?.display_name ?? "Reader" };
+            const { data: profile } = await supabase.from("profiles").select("display_name, language").eq("id", uid).maybeSingle();
+            meRef.current = { id: uid, name: profile?.display_name ?? "Reader", language: profile?.language ?? "en" };
             trackPresence(chan, {
               userId: uid,
               displayName: meRef.current.name,
@@ -243,53 +243,21 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
     }
   };
 
-  const handleStartRecording = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      alert("Microphone recording is not supported in this browser.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = recorder;
-      audioChunksRef.current = [];
-
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) audioChunksRef.current.push(event.data);
-      };
-
-      recorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-        stream.getTracks().forEach((track) => track.stop());
-
-        const formData = new FormData();
-        formData.set("audio", audioBlob);
-        formData.set("language", "en");
-
-        try {
-          const res = await fetch("/api/community/chat/speak", { method: "POST", body: formData });
-          const data = await res.json();
-          if (data.text) {
-            setText((prev) => (prev ? `${prev} ${data.text}` : data.text));
-          }
-        } catch (err) {
-          console.error("Speech transcription failed:", err);
-        }
-      };
-
-      recorder.start();
-      setRecording(true);
-    } catch {
-      alert("Microphone permission was denied.");
-    }
-  };
-
-  const handleStopRecording = () => {
-    if (mediaRecorderRef.current && recording) {
-      mediaRecorderRef.current.stop();
-      setRecording(false);
-    }
-  };
+  const recorder = useRecorder({
+    seconds: MAX_SECONDS,
+    otherwise: ", or type instead",
+    onRecorded: async (audio, signal) => {
+      const form = new FormData();
+      form.set("audio", audio, "recording");
+      form.set("language", meRef.current.language);
+      const response = await fetch("/api/community/chat/speak", { method: "POST", body: form, signal });
+      const data = await response.json().catch(() => null);
+      if (data?.error === "limit") throw new Error("BookieBee has helped enough for today. Type your message instead.");
+      if (!response.ok || !data?.text) throw new Error("We didn't catch that. Try again, or type instead.");
+      setText((prev) => (prev ? `${prev} ${data.text}` : data.text));
+    },
+  });
+  const recording = recorder.state === "recording";
 
   const handleReact = async (m: ChatMessageType, emoji: string) => {
     const mine = m.reactions.some((r) => r.emoji === emoji && r.userId === myId);
@@ -368,7 +336,8 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
   const handleSummarizeThread = async () => {
     setAiLoading(true);
     try {
-      const msgs = messages.filter((m) => !m.deletedAt).map((m) => `${m.name}: ${m.body}`).join("\n");
+      const msgs = textToSummarise(messages);
+      if (!msgs) return setNotice("There is nothing to sum up yet.");
       const res = await fetch("/api/community/chat/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -635,6 +604,11 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
         </div>
       )}
 
+      {recorder.problem && <p className={styles.notice} role="alert">{recorder.problem}</p>}
+      {(recording || recorder.state === "working") && (
+        <p className={styles.typing} role="status">{recording ? `Listening. ${recorder.left} seconds left.` : "Writing down what you said…"}</p>
+      )}
+
       <form onSubmit={handleSend} className={styles.composer}>
         <div className={styles.inputRow}>
           <span className={styles.popWrap} data-pop>
@@ -676,7 +650,8 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
           <button
             type="button"
             className={`button quiet ${recording ? styles.recording : ""}`}
-            onClick={recording ? handleStopRecording : handleStartRecording}
+            onClick={recording ? recorder.stop : () => void recorder.start()}
+            disabled={recorder.state === "asking" || recorder.state === "working"}
             title={recording ? "Stop recording" : "Speak your message"}
             aria-label={recording ? "Stop recording" : "Speak your message"}
             aria-pressed={recording}

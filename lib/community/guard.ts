@@ -12,8 +12,8 @@ export function isFullReader(reader: Reader | null): reader is Reader {
   return Boolean(reader && !reader.isGuest);
 }
 
-/** Server component guard: redirects guests and signed-out visitors to sign-in / guest gate. */
-export async function requireFullReader(redirectTo = "/"): Promise<FullReaderGuard> {
+/** Server component guard: sends guests to the Community page, which tells them how to get an account. */
+export async function requireFullReader(redirectTo = "/community"): Promise<FullReaderGuard> {
   const { supabase, reader } = await requireReader();
   if (!reader || reader.isGuest) {
     redirect(redirectTo);

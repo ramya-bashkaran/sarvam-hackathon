@@ -235,6 +235,8 @@ const MESSAGES: Record<string, string> = {
   bad_scoring: "Give at least one kind of reading a few points.",
   bad_competition: "Something in the form isn't right. Check it and try again.",
   not_allowed: "You can't do that here.",
+  private_book: "A battle about your own book has to be private. Pick one of our ready books to play with everyone.",
+  read_first: "Read up to this chapter first, so the questions don't spoil it.",
   battle_closed: "This battle isn't open right now.",
   question_not_open: "That question isn't open any more.",
   invite_not_found: "That invitation isn't there any more.",

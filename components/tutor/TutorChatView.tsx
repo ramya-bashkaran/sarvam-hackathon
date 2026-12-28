@@ -10,6 +10,9 @@ import {
   type TutorSource,
   type TutorStage,
 } from "@/lib/tutor/types";
+import { useRecorder } from "@/components/voice/useRecorder";
+import { hearQuestion } from "@/lib/tutor/hear";
+import { MAX_SECONDS } from "@/lib/voice";
 import { ProfessorBee, type ProfessorBeeAction } from "./ProfessorBee";
 import { QuizCard } from "./QuizCard";
 import { SourceBadges } from "./SourceBadges";
@@ -59,7 +62,7 @@ const DEFAULT_CHIPS = [
   { label: "Concrete example", text: "Give me a step-by-step concrete example.", stage: "example" as TutorStage, Icon: RulerIcon },
   { label: "Knowledge check", text: "Give me a reflection question to test my understanding.", stage: "check" as TutorStage, Icon: HelpCircleIcon },
   { label: "Quiz me", text: "Test my mastery with a challenge question.", stage: "quiz" as TutorStage, Icon: TargetIcon },
-  { label: "Verified sources", text: "What are the authoritative scientific and historical sources?", stage: "sources" as TutorStage, Icon: GlobeIcon },
+  { label: "Sources", text: "Where can I read more about this?", stage: "sources" as TutorStage, Icon: GlobeIcon },
   { label: "Simplify", text: "Can you explain that more simply?", stage: "intro" as TutorStage, Icon: RefreshIcon },
 ];
 
@@ -77,11 +80,9 @@ export function TutorChatView({
   const [inputText, setInputText] = useState("");
   const [selectedStage, setSelectedStage] = useState<TutorStage | undefined>(currentStage ?? undefined);
   const [thinkDeeper, setThinkDeeper] = useState(false);
-  const [recordingDictation, setRecordingDictation] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -108,50 +109,15 @@ export function TutorChatView({
     onSendMessage(chip.text, chip.stage, thinkDeeper);
   };
 
-  const toggleDictation = async () => {
-    if (recordingDictation) {
-      mediaRecorderRef.current?.stop();
-      return;
-    }
-
-    if (!navigator.mediaDevices?.getUserMedia) return;
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const chunks: Blob[] = [];
-      const mr = new MediaRecorder(stream);
-      mediaRecorderRef.current = mr;
-
-      mr.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
-      };
-
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        setRecordingDictation(false);
-        const blob = new Blob(chunks, { type: "audio/webm" });
-        if (blob.size < 1000) return;
-
-        try {
-          const form = new FormData();
-          form.append("audio", blob, "dictation.webm");
-          form.append("language", language);
-          const res = await fetch("/api/tutor/voice", { method: "POST", body: form });
-          if (res.ok) {
-            const { text } = await res.json();
-            if (text) setInputText((prev) => `${prev} ${text}`.trim());
-          }
-        } catch {
-          // Ignore dictation errors
-        }
-      };
-
-      mr.start();
-      setRecordingDictation(true);
-    } catch {
-      setRecordingDictation(false);
-    }
-  };
+  const dictation = useRecorder({
+    seconds: MAX_SECONDS,
+    otherwise: ", or type instead",
+    onRecorded: async (audio, signal) => {
+      const heard = await hearQuestion(audio, language, signal);
+      setInputText((prev) => `${prev} ${heard}`.trim());
+    },
+  });
+  const recordingDictation = dictation.state === "recording";
 
   const beeAction: ProfessorBeeAction = isStreaming
     ? currentTool
@@ -276,7 +242,8 @@ export function TutorChatView({
           <textarea
             ref={textareaRef}
             className={styles.textarea}
-            placeholder="Ask Professor Bee anything..."
+            placeholder="Ask anything…"
+            aria-label="Ask Professor Bee"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -287,9 +254,10 @@ export function TutorChatView({
           <button
             type="button"
             className={`${styles.micDictateBtn} ${recordingDictation ? styles.recording : ""}`}
-            onClick={toggleDictation}
-            title={recordingDictation ? "Stop dictation" : "Dictate question with voice"}
-            aria-label="Dictate question"
+            onClick={recordingDictation ? dictation.stop : () => void dictation.start()}
+            disabled={isStreaming || dictation.state === "asking" || dictation.state === "working"}
+            title={recordingDictation ? "Stop recording" : "Say your question"}
+            aria-label={recordingDictation ? "Stop recording" : "Say your question"}
           >
             {recordingDictation ? <StopIcon size={18} /> : <MicrophoneIcon size={18} />}
           </button>
@@ -313,6 +281,11 @@ export function TutorChatView({
           )}
         </div>
 
+        {dictation.problem && <p className={styles.errorBanner} role="alert">{dictation.problem}</p>}
+        <p className="small muted" role="status">
+          {recordingDictation ? `Listening. ${dictation.left} seconds left.` : dictation.state === "working" ? "Writing down what you said…" : ""}
+        </p>
+
         <div className={styles.inputControls}>
           <div className={styles.optionsGroup}>
             <label className={styles.thinkToggle} title="Use deep Sarvam-105B reasoning">
@@ -327,7 +300,7 @@ export function TutorChatView({
               </span>
             </label>
           </div>
-          <span className="small muted">Press Enter to send, Shift+Enter for new line</span>
+          <span className="small muted">Press Enter to send, Shift+Enter for a new line. Professor Bee may search the web for your question.</span>
         </div>
       </form>
     </div>

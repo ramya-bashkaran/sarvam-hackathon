@@ -51,6 +51,8 @@ export async function POST(httpRequest: Request) {
     const about = must(await supabase.from("chapters").select("title, paragraphs").eq("book_id", input.bookId).eq("position", input.chapter).maybeSingle()) as { title: string; paragraphs: string[] } | null;
     if (!about) throw new BeeProblem(404, "We couldn't find that chapter.");
     if (isExtra(about.title) || about.paragraphs.join(" ").length < 400) throw new BeeProblem(409, "This part is too short for a quiz. Try another chapter.");
+    // Checked again in the database. Here it saves paying for questions nobody could use.
+    if (input.visibility === "public" && (must(await supabase.from("books").select("owner_id").eq("id", input.bookId).maybeSingle()) as { owner_id: string | null } | null)?.owner_id !== null) return problem(409, competitionMessage({ message: "private_book" }));
     if (!sarvamIsReady()) throw new SarvamError("setup");
     if ((must(await supabase.rpc("use_ai_allowance")) as number) < 0) throw new BeeProblem(429, "BookieBee has done all it can today. Come back tomorrow.");
 

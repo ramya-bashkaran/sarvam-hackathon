@@ -12,12 +12,12 @@ export const TUTOR_MODE_INFO: Record<TutorMode, { title: string; description: st
   },
   book: {
     title: "Teach from my book",
-    description: "Deepen your reading with live web research, historical context, and concept breakdowns from chapter passages.",
+    description: "Go deeper into the chapters you've read, using what the book itself says.",
     icon: "book",
   },
   research: {
     title: "Research a topic",
-    description: "Deep discovery with live web citations, discovery timelines, and comprehensive multi-perspective sources.",
+    description: "See how an idea came about and what people disagree on, with links to web pages when it finds some.",
     icon: "research",
   },
   voice: {
@@ -80,7 +80,7 @@ export const TUTOR_STAGE_INFO: Record<
     description: "Targeted exercise to solidify mastery with instant feedback.",
   },
   sources: {
-    title: "Verified Sources",
+    title: "Sources",
     step: 7,
     icon: "sources",
     description: "Curated web citations, research links, and background references.",

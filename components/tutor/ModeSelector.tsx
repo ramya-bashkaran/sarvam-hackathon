@@ -22,7 +22,7 @@ const SAMPLE_TOPICS: Record<TutorMode, string[]> = {
     "Photosynthesis made simple",
   ],
   book: [
-    "Explain chapter themes with web context",
+    "Explain this chapter's main ideas",
     "Character motivations & history",
     "Deep-dive difficult vocabulary",
   ],

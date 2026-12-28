@@ -3,13 +3,16 @@ import { MOST_TOKENS, sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 import { runTutor } from "@/lib/tutor/agent";
-import { buildTutorMessages } from "@/lib/tutor/prompts";
+import { buildTutorMessages, type TutorPromptInput } from "@/lib/tutor/prompts";
 import { bookPassages, createSession, findSession, loadHistory, recordProgress, saveTurn, spendTutor } from "@/lib/tutor/session";
 import { streamTutor } from "@/lib/tutor/stream";
 import { tutorRequestSchema } from "@/lib/tutor/types";
 
 /** A lesson with searches and thinking can take over a minute. */
 export const maxDuration = 120;
+
+/** Books with no plot to give away. */
+const FACTUAL = new Set(["study", "history"]);
 
 /** Teaches one turn of a lesson, as server-sent events: session, stage, text, tool, sources, then done. A signed-in reader or guest. */
 export async function POST(httpRequest: Request) {
@@ -26,16 +29,19 @@ export async function POST(httpRequest: Request) {
     const lesson = earlier ?? { mode: request.mode, subject: request.subject, bookId: request.bookId ?? null, chapterPosition: request.chapterPosition ?? null, language: request.language };
 
     // Spoilers are stopped here: Professor Bee only sees chapters the reader has reached.
-    let book: { title: string; author?: string; genre?: string; chapterTitle?: string } | undefined;
+    let book: TutorPromptInput["book"];
     let lastChapter = 0;
+    let unfinishedStory = false;
     if (lesson.mode === "book") {
       if (!lesson.bookId) return problem(400, "Choose a book for this lesson.");
       const reading = await checkReading(supabase, reader.id, { bookId: lesson.bookId, chapter: lesson.chapterPosition ?? 0, wholeBook: false });
       lastChapter = reading.furthest;
+      // The web gives endings away, so there is no web search for a story the reader hasn't finished.
+      unfinishedStory = !FACTUAL.has(reading.book.genre) && lastChapter < reading.book.chapter_count - 1;
       const chapter = lesson.chapterPosition == null
         ? null
         : (await supabase.from("chapters").select("title").eq("book_id", lesson.bookId).eq("position", lesson.chapterPosition).maybeSingle()).data as { title: string } | null;
-      book = { ...reading.book, chapterTitle: chapter?.title };
+      book = { ...reading.book, chapterTitle: chapter?.title, reached: lastChapter + 1, unfinishedStory };
     }
     const bookId = lesson.mode === "book" ? lesson.bookId : null;
     const search = bookId ? (query: string) => bookPassages(supabase, bookId, lastChapter, query) : undefined;
@@ -56,7 +62,7 @@ export async function POST(httpRequest: Request) {
       const { answer, cut, sources } = await runTutor(
         { model: request.think ? "sarvam-105b" : "sarvam-105b-conversations", think: request.think, maxTokens: request.think ? MOST_TOKENS : lesson.language === "ta" ? 2000 : 1000, messages },
         signal,
-        { bookPassages: search },
+        { bookPassages: search, noWeb: unfinishedStory },
         {
           onText: (text) => send({ type: "text", text }),
           onTool: (tool) => send({ type: "tool", tool }),

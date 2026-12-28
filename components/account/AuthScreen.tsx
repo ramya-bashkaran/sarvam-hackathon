@@ -16,12 +16,14 @@ interface Props {
   google: boolean;
   /** Offers the sample chapter. Not for someone who came for something else, such as a group. */
   sample?: boolean;
+  /** Offers to start as a guest. Not for something that needs an account, such as a group. */
+  guests?: boolean;
   /** Something that went wrong on the way here, such as an old email link. */
   notice?: string;
 }
 
 /** The first screen: log in, sign up, or start as a guest. */
-export function AuthScreen({ title, text, next, google, sample = false, notice = "" }: Props) {
+export function AuthScreen({ title, text, next, google, sample = false, guests = true, notice = "" }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
@@ -136,9 +138,13 @@ export function AuthScreen({ title, text, next, google, sample = false, notice =
           {!signup && <button type="button" className="link" disabled={busy} onClick={() => void emailLink()}>Forgot your password? Email me a link</button>}
         </form>
         {google && <GoogleButton next={next} />}
-        <p className="auth-or">or</p>
-        <button type="button" className="button quiet" disabled={busy} onClick={() => void guest()}>Start reading as a guest</button>
-        <p className="muted small">No account needed. You can add one later and keep your books.</p>
+        {guests && (
+          <>
+            <p className="auth-or">or</p>
+            <button type="button" className="button quiet" disabled={busy} onClick={() => void guest()}>Start reading as a guest</button>
+            <p className="muted small">No account needed. You can add one later and keep your books.</p>
+          </>
+        )}
       </section>
     </main>
   );

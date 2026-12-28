@@ -24,6 +24,7 @@ export function GroupForm({ readerId, books, today, shown: saved }: Props) {
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
+    if (!form.book) return setProblem("Choose a book first.");
     setBusy(true);
     setProblem("");
     const supabase = createClient();
