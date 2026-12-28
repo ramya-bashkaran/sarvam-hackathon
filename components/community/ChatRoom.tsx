@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
+import { Avatar } from "@/components/avatar/Avatar";
 import { Bee } from "@/components/bee/Bee";
 import { Glyph } from "@/components/Glyph";
+import { toTraits } from "@/lib/avatar/traits";
 import { createClient } from "@/lib/supabase/client";
 import { channelForChat, broadcastTyping, trackPresence, type TypingPayload } from "@/lib/community/realtime";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -9,6 +11,7 @@ import type { ChatMessage as ChatMessageType } from "@/lib/types";
 import { ChatPolls } from "./ChatPolls";
 import styles from "./ChatRoom.module.css";
 
+const COMPOSER_EMOJIS = ["😊", "😂", "❤️", "👍", "👏", "🎉", "💡", "✨", "📚", "🙏"];
 const TYPING_SHOWN_MS = 4000;
 const TYPING_SENT_MS = 2000;
 const EMOJIS = ["❤️", "✨", "💡", "👏"];
@@ -44,7 +47,6 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessageType | null>(null);
-  const [spoilerChapter, setSpoilerChapter] = useState<number | null>(null);
   const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(new Set());
   const [onlineCount, setOnlineCount] = useState(1);
   const [aiLoading, setAiLoading] = useState(false);
@@ -54,10 +56,12 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
   const [myId, setMyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+  const [pop, setPop] = useState<{ id: number; kind: "menu" | "react" } | null>(null);
   const [typing, setTyping] = useState<Record<string, { name: string; at: number }>>({});
   const chanRef = useRef<RealtimeChannel | null>(null);
   const meRef = useRef({ id: "", name: "Reader" });
   const lastTypingSent = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const listEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -111,6 +115,23 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
   useEffect(() => {
     if (!loading) scrollToBottom();
   }, [loading, messages.length]);
+
+  // The message menu and the reaction picker close when you tap elsewhere or press Escape.
+  useEffect(() => {
+    if (!pop) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target as Element).closest("[data-pop]")) setPop(null);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPop(null);
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [pop]);
 
   // Someone who stops typing without sending disappears after a few seconds.
   useEffect(() => {
@@ -200,12 +221,11 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
         p_channel_id: channelId,
         p_body: trimmed,
         p_reply_to: replyTo?.id ?? null,
-        p_spoiler_chapter: spoilerChapter,
+        p_spoiler_chapter: null,
       });
       if (error) throw error;
       setText("");
       setReplyTo(null);
-      setSpoilerChapter(null);
       setNotice(null);
       lastTypingSent.current = 0;
       if (chanRef.current) void broadcastTyping(chanRef.current, { userId: meRef.current.id, displayName: meRef.current.name, isTyping: false });
@@ -304,19 +324,21 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
     else loadMessages();
   };
 
-  const handleTranslate = async (messageId: number, body: string, targetLang = "ta") => {
+  /** Tamil becomes English, anything else becomes Tamil. The result stays on this screen, so only you see it. */
+  const handleTranslate = async (messageId: number, body: string) => {
+    setPop(null);
+    const targetLang = /[\u0B80-\u0BFF]/.test(body) ? "en" : "ta";
     try {
       const res = await fetch("/api/community/chat/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "translate", text: body, targetLang }),
       });
-      const data = await res.json();
-      if (data.translated) {
-        setTranslations((prev) => ({ ...prev, [messageId]: data.translated }));
-      }
-    } catch (err) {
-      console.error("Translate error:", err);
+      const data = await res.json().catch(() => ({}));
+      if (data.translated) setTranslations((prev) => ({ ...prev, [messageId]: data.translated }));
+      else setNotice(data.error === "limit" ? "BookieBee has helped enough for today. Try again tomorrow." : "We couldn't translate that just now. Try again in a moment.");
+    } catch {
+      setNotice("We couldn't translate that just now. Try again in a moment.");
     }
   };
 
@@ -469,73 +491,125 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
             const covered = m.isSpoiler && !revealedSpoilers.has(m.id);
             const quoted = m.replyTo ? messages.find((x) => x.id === m.replyTo) : undefined;
 
+            const mine = (emoji: string) => m.reactions.some((r) => r.emoji === emoji && r.userId === myId);
+            const used = EMOJIS.filter((emoji) => m.reactions.some((r) => r.emoji === emoji));
+            const open = pop?.id === m.id ? pop.kind : null;
+
             return (
               <article key={m.id} className={`${styles.message} ${m.isMine ? styles.isMine : ""}`}>
-                <div className={styles.messageHead}>
-                  <div className={styles.avatarWrap}>
-                    <Bee costume={m.costume} size={28} animated={false} />
-                    <strong>{m.name}</strong>
-                    {m.spoilerChapter !== null && <span className={styles.tag}>Chapter {m.spoilerChapter + 1}</span>}
-                  </div>
-                  <time className="muted small">
-                    {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    {m.editedAt && " · edited"}
-                  </time>
-                </div>
-
-                {quoted && <blockquote className={styles.quote}>{quoted.name}: {quoted.deletedAt ? "Message deleted" : quoted.body.slice(0, 80)}</blockquote>}
-
-                {m.isToxic && <p className={styles.hidden}>BookieBee hid this message from the club. Only its writer and club admins can see it.</p>}
-
-                {editing?.id === m.id ? (
-                  <div className={styles.editRow}>
-                    <input type="text" value={editing.text} maxLength={2000} onChange={(e) => setEditing({ id: m.id, text: e.target.value })} aria-label="Edit message" />
-                    <button type="button" className="button" onClick={handleSaveEdit} disabled={!editing.text.trim()}>Save</button>
-                    <button type="button" className="link small" onClick={() => setEditing(null)}>Cancel</button>
-                  </div>
-                ) : covered ? (
-                  <div className={styles.spoilerCover}>
-                    <span>⚠️ Possible spoiler</span>
-                    <button type="button" className="button quiet" onClick={() => setRevealedSpoilers((prev) => new Set([...prev, m.id]))}>
-                      Reveal
-                    </button>
-                  </div>
-                ) : (
-                  <p className={`${styles.messageBody} ${m.deletedAt ? styles.deleted : ""}`}>{m.body}</p>
-                )}
-
-                {translations[m.id] && (
-                  <div className={styles.translationBox}>
-                    <small className="muted">Tamil Translation:</small>
-                    <p>{translations[m.id]}</p>
-                  </div>
-                )}
-
-                {!m.deletedAt && (
-                  <footer className={styles.messageFoot}>
-                    <div className={styles.reactions}>
-                      {EMOJIS.map((emoji) => {
-                        const count = m.reactions.filter((r) => r.emoji === emoji).length;
-                        const mine = m.reactions.some((r) => r.emoji === emoji && r.userId === myId);
-                        return (
-                          <button key={emoji} type="button" className={`${styles.reactBtn} ${mine ? styles.active : ""}`} aria-pressed={mine} onClick={() => handleReact(m, emoji)}>
-                            {emoji}{count > 0 && ` ${count}`}
-                          </button>
-                        );
-                      })}
+                <span className={styles.avatar}>
+                  <Avatar traits={toTraits(m.avatar)} size={36} />
+                </span>
+                <div className={`${styles.bubbleWrap} ${used.length ? styles.withReactions : ""}`}>
+                <div className={styles.bubble}>
+                  <div className={styles.messageHead}>
+                    <div className={styles.avatarWrap}>
+                      <strong>{m.name}</strong>
+                      {m.spoilerChapter !== null && <span className={styles.tag}>Chapter {m.spoilerChapter + 1}</span>}
                     </div>
+                    {!m.deletedAt && (
+                      <span className={styles.popWrap} data-pop>
+                        <button
+                          type="button"
+                          className={styles.iconButton}
+                          aria-label={`Options for ${m.name}'s message`}
+                          aria-haspopup="menu"
+                          aria-expanded={open === "menu"}
+                          onClick={() => setPop(open === "menu" ? null : { id: m.id, kind: "menu" })}
+                        >
+                          ▾
+                        </button>
+                        {open === "menu" && (
+                          <div className={styles.menu} role="menu">
+                            <button type="button" role="menuitem" onClick={() => { setReplyTo(m); setPop(null); }}>Reply</button>
+                            <button type="button" role="menuitem" onClick={() => handleTranslate(m.id, m.body)}>Translate</button>
+                            {m.isMine && <button type="button" role="menuitem" onClick={() => { setEditing({ id: m.id, text: m.body }); setPop(null); }}>Edit</button>}
+                            {(m.isMine || canModerate) && <button type="button" role="menuitem" onClick={() => { setPop(null); void handleDelete(m.id); }}>Delete</button>}
+                            {!m.isMine && <button type="button" role="menuitem" onClick={() => { setPop(null); void handleReport(m.id); }}>Report</button>}
+                            {!m.isMine && <button type="button" role="menuitem" onClick={() => { setPop(null); void handleBlock(m); }}>Block</button>}
+                          </div>
+                        )}
+                      </span>
+                    )}
+                  </div>
 
-                    <div className={styles.actionsRow}>
-                      <button type="button" className="link small" onClick={() => setReplyTo(m)}>Reply</button>
-                      <button type="button" className="link small" onClick={() => handleTranslate(m.id, m.body, "ta")} title="Translate to Tamil">
-                        தமிழ்
+                  {quoted && <blockquote className={styles.quote}>{quoted.name}: {quoted.deletedAt ? "Message deleted" : quoted.body.slice(0, 80)}</blockquote>}
+
+                  {m.isToxic && <p className={styles.hidden}>BookieBee hid this message from the club. Only its writer and club admins can see it.</p>}
+
+                  {editing?.id === m.id ? (
+                    <div className={styles.editRow}>
+                      <input type="text" value={editing.text} maxLength={2000} onChange={(e) => setEditing({ id: m.id, text: e.target.value })} aria-label="Edit message" />
+                      <button type="button" className="button" onClick={handleSaveEdit} disabled={!editing.text.trim()}>Save</button>
+                      <button type="button" className="link small" onClick={() => setEditing(null)}>Cancel</button>
+                    </div>
+                  ) : covered ? (
+                    <div className={styles.spoilerCover}>
+                      <span>⚠️ Possible spoiler</span>
+                      <button type="button" className="button quiet" onClick={() => setRevealedSpoilers((prev) => new Set([...prev, m.id]))}>
+                        Reveal
                       </button>
-                      {m.isMine && <button type="button" className="link small" onClick={() => setEditing({ id: m.id, text: m.body })}>Edit</button>}
-                      {(m.isMine || canModerate) && <button type="button" className="link small" onClick={() => handleDelete(m.id)}>Delete</button>}
-                      {!m.isMine && <button type="button" className="link small" onClick={() => handleReport(m.id)}>Report</button>}
-                      {!m.isMine && <button type="button" className="link small" onClick={() => handleBlock(m)}>Block</button>}
                     </div>
+                  ) : (
+                    <p className={`${styles.messageBody} ${m.deletedAt ? styles.deleted : ""}`}>{m.body}</p>
+                  )}
+
+                  {translations[m.id] && (
+                    <div className={styles.translationBox}>
+                      <small className="muted">Translation · only you can see this</small>
+                      <p>{translations[m.id]}</p>
+                      <button
+                        type="button"
+                        className="link small"
+                        onClick={() => setTranslations((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => Number(id) !== m.id)))}
+                      >
+                        Hide
+                      </button>
+                    </div>
+                  )}
+
+                  <footer className={styles.messageFoot}>
+                    <time className="muted small">
+                      {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {m.editedAt && " · edited"}
+                    </time>
                   </footer>
+                </div>
+                {used.length > 0 && (
+                  <div className={styles.reactions}>
+                    {used.map((emoji) => {
+                      const count = m.reactions.filter((r) => r.emoji === emoji).length;
+                      return (
+                        <button key={emoji} type="button" className={`${styles.reactBtn} ${mine(emoji) ? styles.active : ""}`} aria-pressed={mine(emoji)} aria-label={`${emoji} ${count}`} onClick={() => handleReact(m, emoji)}>
+                          {emoji}{count > 1 && ` ${count}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                </div>
+                {!m.deletedAt && (
+                  <span className={styles.popWrap} data-pop>
+                    <button
+                      type="button"
+                      className={styles.iconButton}
+                      aria-label="React to this message"
+                      aria-haspopup="true"
+                      aria-expanded={open === "react"}
+                      onClick={() => setPop(open === "react" ? null : { id: m.id, kind: "react" })}
+                    >
+                      <Glyph name="smile" size={20} />
+                    </button>
+                    {open === "react" && (
+                      <div className={styles.picker} role="group" aria-label="Pick a reaction">
+                        {EMOJIS.map((emoji) => (
+                          <button key={emoji} type="button" className={styles.reactBtn} aria-pressed={mine(emoji)} aria-label={`React ${emoji}`} onClick={() => { setPop(null); void handleReact(m, emoji); }}>
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </span>
                 )}
               </article>
             );
@@ -563,7 +637,29 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
 
       <form onSubmit={handleSend} className={styles.composer}>
         <div className={styles.inputRow}>
+          <span className={styles.popWrap} data-pop>
+            <button
+              type="button"
+              className={styles.composeButton}
+              aria-label="Add an emoji"
+              aria-haspopup="true"
+              aria-expanded={pop?.id === 0}
+              onClick={() => setPop(pop?.id === 0 ? null : { id: 0, kind: "react" })}
+            >
+              <Glyph name="smile" size={22} />
+            </button>
+            {pop?.id === 0 && (
+              <div className={styles.picker} role="group" aria-label="Pick a reaction">
+                {COMPOSER_EMOJIS.map((emoji) => (
+                  <button key={emoji} type="button" className={styles.reactBtn} aria-label={`Add ${emoji}`} onClick={() => { setText((prev) => prev + emoji); setPop(null); inputRef.current?.focus(); }}>
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+          </span>
           <input
+            ref={inputRef}
             type="text"
             placeholder="Type your message..."
             value={text}
@@ -577,27 +673,18 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
             }}
             disabled={sending}
           />
-          <input
-            type="number"
-            min={1}
-            max={999}
-            className={styles.chapterInput}
-            placeholder="Ch."
-            aria-label="Chapter this is about, if it gives away the story"
-            title="Chapter this is about. Readers who have not reached it will not see it."
-            value={spoilerChapter === null ? "" : spoilerChapter + 1}
-            onChange={(e) => setSpoilerChapter(e.target.value ? Math.max(0, Number(e.target.value) - 1) : null)}
-          />
           <button
             type="button"
             className={`button quiet ${recording ? styles.recording : ""}`}
             onClick={recording ? handleStopRecording : handleStartRecording}
             title={recording ? "Stop recording" : "Speak your message"}
+            aria-label={recording ? "Stop recording" : "Speak your message"}
+            aria-pressed={recording}
           >
-            <Glyph name="orb" size={18} />
+            <Glyph name="mic" size={18} />
           </button>
-          <button type="submit" className="button" disabled={sending || !text.trim()}>
-            Send
+          <button type="submit" className="button" disabled={sending || !text.trim()} aria-label="Send message" title="Send">
+            <Glyph name="send" size={18} />
           </button>
         </div>
       </form>
