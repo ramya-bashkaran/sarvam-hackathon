@@ -8,6 +8,7 @@ import { WordSource } from "@/components/games/WordSource";
 import { wordChapters } from "@/lib/games/source";
 import { ABOUT, GAMES, type GameKind } from "@/lib/games/types";
 import { getLibrary } from "@/lib/library";
+import { Arcade } from "@/components/play/Arcade";
 import { getPlayStatus } from "@/lib/play/status";
 import { LIVES_FROM_GAMES, MAX_LIVES } from "@/lib/play/types";
 import { requireReader } from "@/lib/supabase/server";
@@ -22,7 +23,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const heartsFull = status.lives >= MAX_LIVES;
 
   return (
-    <>
+    <Arcade>
       <section className={styles.hero} aria-label="Arcade overview">
         <div className={styles.heroText}>
           <h1>Let&apos;s rescue your hearts! <Glyph name="heart" size={28} filled /></h1>
@@ -101,6 +102,6 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
           );
         })}
       </ul>
-    </>
+    </Arcade>
   );
 }

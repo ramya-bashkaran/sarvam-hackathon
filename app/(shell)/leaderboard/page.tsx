@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 import { Avatar } from "@/components/avatar/Avatar";
 import { Badges } from "@/components/play/Badges";
 import { toTraits } from "@/lib/avatar/traits";
@@ -13,14 +14,18 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const { supabase } = await requireReader();
   const asked = await searchParams;
   const month = asked.by === "month";
-  const [badges, memberships] = await Promise.all([
+  const wanted = z.uuid().safeParse(asked.group).data ?? null;
+  const rank = (id: string | null) => supabase.rpc("leaderboard", { this_group: id, whole_month: month });
+  const [badges, memberships, first] = await Promise.all([
     supabase.rpc("my_badges"),
     supabase.from("groups").select("id, name").order("created_at", { ascending: false }),
+    rank(wanted),
   ]);
   if (badges.error || memberships.error) throw new Error(`Could not load the leaderboard: ${(badges.error ?? memberships.error)!.message}`);
   const groups = memberships.data as { id: string; name: string }[];
-  const group = groups.find((g) => g.id === asked.group) ?? null;
-  const { data, error } = await supabase.rpc("leaderboard", { this_group: group?.id ?? null, whole_month: month });
+  const group = groups.find((g) => g.id === wanted) ?? null;
+  // An old link to a group the reader has left shows the people they follow.
+  const { data, error } = wanted && !group ? await rank(null) : first;
   if (error) throw new Error(`Could not load the rankings: ${error.message}`);
   const people = (data ?? []) as Ranked[];
   const link = (id: string | null, byMonth: boolean) => {

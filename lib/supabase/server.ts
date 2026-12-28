@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { supabaseEnv } from "./env";
 
 export async function createClient() {
@@ -26,8 +27,8 @@ export interface Reader {
   email: string;
 }
 
-/** The current reader, from a verified token. Null when signed out. */
-export async function getReader() {
+/** The current reader, from a verified token. Null when signed out. A page and its layout share one check. */
+export const getReader = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
@@ -35,7 +36,7 @@ export async function getReader() {
     ? { id: claims.sub, isGuest: claims.is_anonymous === true, email: String(claims.email ?? "") }
     : null;
   return { supabase, reader };
-}
+});
 
 export async function requireReader() {
   const { supabase, reader } = await getReader();
