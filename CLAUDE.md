@@ -131,12 +131,14 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
 | Jumbled pages, scans and photos | Document AI Parse, called from `lib/sarvam/documents.ts` |
 | Voice clips to text ("Say it") | `saaras:v4`, called from `lib/sarvam/listen.ts` |
-| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts` |
+| Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs` |
 | Scene colours, marking "Explain it back" | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Search by meaning | `embeddinggemma-2`, called from `lib/sarvam/embed.ts`. We keep the first 256 of its 768 numbers |
 | Short translations, "Side by side" | `mayura:v1`. Change the translator in `lib/sarvam/translate.ts` |
 | Tamil in English letters | Transliterate, called from `lib/sarvam/translate.ts` |
+
+Sarvam's own guides to these APIs are in `.claude/skills/`.
 
 Limits, checked against https://docs.sarvam.ai on Dec 26, 2026:
 

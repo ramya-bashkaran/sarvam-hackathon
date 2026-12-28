@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { checkReading, must } from "@/lib/bee/prepare";
+import { moodAt, type Scene } from "@/lib/mood";
 import { clipsOf } from "@/lib/narrate";
 import { SarvamError } from "@/lib/sarvam/client";
+import { READING, readingExpression } from "@/lib/sarvam/expression";
 import { speak, STORYTELLERS } from "@/lib/sarvam/speech";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
@@ -22,13 +24,13 @@ export async function GET(_: Request, { params }: RouteContext<"/api/narrate/[bo
   const number = Number(asked.clip);
 
   try {
-    await checkReading(supabase, reader.id, { bookId: asked.bookId, chapter, wholeBook: false });
+    const { book } = await checkReading(supabase, reader.id, { bookId: asked.bookId, chapter, wholeBook: false });
     const row = must(await supabase.from("chapters").select("paragraphs").eq("book_id", asked.bookId).eq("position", chapter).maybeSingle()) as { paragraphs: string[] } | null;
     const clips = clipsOf(row?.paragraphs ?? []);
     const clip = clips[number];
     if (!clip) return problem(404, "We couldn't find that part of the book.");
 
-    const version = createHash("sha256").update(JSON.stringify([STORYTELLERS, clips.map((c) => c.text)])).digest("hex").slice(0, 16);
+    const version = createHash("sha256").update(JSON.stringify([STORYTELLERS, READING, clips.map((c) => c.text)])).digest("hex").slice(0, 16);
     const find = async () => must(await supabase.from("narrations").select("id, user_id, folder").eq("book_id", asked.bookId).eq("chapter_position", chapter).eq("version", version)
       .order("user_id", { nullsFirst: true }).limit(1).maybeSingle()) as { id: string; user_id: string | null; folder: string } | null;
     let narration = await find();
@@ -48,7 +50,11 @@ export async function GET(_: Request, { params }: RouteContext<"/api/narrate/[bo
     const claim = must(await supabase.rpc("claim_narration", { narration: narration.id, clip_number: number, characters: clip.text.length }));
     if (claim === "limit") return problem(429, "That's all the reading aloud for today. You can read on, and it's back tomorrow.");
     if (claim !== "ok") return problem(503, "This part couldn't be read aloud. Skip to the next one, or read it yourself.");
-    const sound = await speak(clip.text, clip.language, STORYTELLERS[clip.language]);
+    // The mood is used only when the page already found it. It isn't part of the version, so finding it later doesn't voice the chapter twice.
+    const scenes = await supabase.from("chapter_moods").select("scenes").match({ book_id: asked.bookId, chapter_position: chapter, paragraphs: row!.paragraphs.length })
+      .order("user_id", { nullsFirst: true }).limit(1).maybeSingle<{ scenes: Scene[] }>();
+    const mood = scenes.data ? moodAt(scenes.data.scenes, clip.parts[0].paragraph) : null;
+    const sound = await speak(clip.text, clip.language, STORYTELLERS[clip.language], readingExpression(book.genre, mood));
     const { error } = await files.upload(path, sound, { contentType: "audio/mpeg" });
     if (error) console.error("Could not save narration audio", error.message);
     return audio(sound);
