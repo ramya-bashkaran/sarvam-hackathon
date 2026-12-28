@@ -6,6 +6,8 @@ import { clipsOf } from "@/lib/narrate";
 import { SarvamError } from "@/lib/sarvam/client";
 import { READING, readingExpression } from "@/lib/sarvam/expression";
 import { speak, STORYTELLERS } from "@/lib/sarvam/speech";
+import { speakAs } from "@/lib/sarvam/voices";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 
@@ -15,7 +17,7 @@ const audio = (body: Blob | Uint8Array<ArrayBuffer>) =>
   new Response(body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600" } });
 
 /** One clip of a chapter, read aloud. It is voiced the first time someone hears it, then replayed from storage. */
-export async function GET(_: Request, { params }: RouteContext<"/api/narrate/[bookId]/[chapter]/[clip]">) {
+export async function GET(httpRequest: Request, { params }: RouteContext<"/api/narrate/[bookId]/[chapter]/[clip]">) {
   const asked = await params;
   const { supabase, reader } = await getReader();
   if (!reader) return problem(401, "Sign in to listen.");
@@ -30,13 +32,17 @@ export async function GET(_: Request, { params }: RouteContext<"/api/narrate/[bo
     const clip = clips[number];
     if (!clip) return problem(404, "We couldn't find that part of the book.");
 
-    const version = createHash("sha256").update(JSON.stringify([STORYTELLERS, READING, clips.map((c) => c.text)])).digest("hex").slice(0, 16);
+    // The voice the reader copied. When they have none, or deleted it, the storyteller reads.
+    const loved = new URL(httpRequest.url).searchParams.get("voice") === "loved"
+      ? (must(await supabase.from("reader_voices").select("id").maybeSingle()) as { id: string } | null)
+      : null;
+    const version = createHash("sha256").update(JSON.stringify([loved ? loved.id : STORYTELLERS, READING, clips.map((c) => c.text)])).digest("hex").slice(0, 16);
     const find = async () => must(await supabase.from("narrations").select("id, user_id, folder").eq("book_id", asked.bookId).eq("chapter_position", chapter).eq("version", version)
       .order("user_id", { nullsFirst: true }).limit(1).maybeSingle()) as { id: string; user_id: string | null; folder: string } | null;
     let narration = await find();
     if (!narration) {
       // Two clips can be asked for at once. The second one finds what the first one made.
-      const { error } = await supabase.from("narrations").insert({ book_id: asked.bookId, chapter_position: chapter, version, clips: clips.length });
+      const { error } = await supabase.from("narrations").insert({ book_id: asked.bookId, chapter_position: chapter, version, clips: clips.length, voice_id: loved?.id ?? null });
       if (error && error.code !== "23505") throw new Error(error.message);
       narration = await find();
     }
@@ -54,7 +60,15 @@ export async function GET(_: Request, { params }: RouteContext<"/api/narrate/[bo
     const scenes = await supabase.from("chapter_moods").select("scenes").match({ book_id: asked.bookId, chapter_position: chapter, paragraphs: row!.paragraphs.length })
       .order("user_id", { nullsFirst: true }).limit(1).maybeSingle<{ scenes: Scene[] }>();
     const mood = scenes.data ? moodAt(scenes.data.scenes, clip.parts[0].paragraph) : null;
-    const sound = await speak(clip.text, clip.language, STORYTELLERS[clip.language], readingExpression(book.genre, mood));
+    const how = readingExpression(book.genre, mood);
+    let sound;
+    if (loved) {
+      // Sarvam's id for the voice is hidden from readers, so only the server can look it up.
+      const { sarvam_id } = must(await createAdminClient().from("reader_voices").select("sarvam_id").match({ id: loved.id, user_id: reader.id }).single()) as { sarvam_id: string };
+      sound = await speakAs(sarvam_id, clip.text, clip.language, how.pace);
+    } else {
+      sound = await speak(clip.text, clip.language, STORYTELLERS[clip.language], how);
+    }
     const { error } = await files.upload(path, sound, { contentType: "audio/mpeg" });
     if (error) console.error("Could not save narration audio", error.message);
     return audio(sound);

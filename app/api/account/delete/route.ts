@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { DRIVE_COOKIE, DRIVE_COOKIE_PATH, NEXT_COOKIE } from "@/lib/account";
+import { removeLovedVoice } from "@/lib/loved/remove";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { removeAudio } from "@/lib/supabase/audio";
 import { getReader } from "@/lib/supabase/server";
@@ -13,6 +14,8 @@ export async function DELETE() {
   if (!reader) return problem(401, "Sign in first.");
   try {
     const admin = createAdminClient();
+    // First, while we still know its id at Sarvam. If this fails, the account stays, so the voice can still be deleted.
+    await removeLovedVoice(admin, reader.id);
     await removeAudio(admin, reader.id);
     const { error } = await admin.auth.admin.deleteUser(reader.id);
     if (error) throw error;

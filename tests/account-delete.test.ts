@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   removed: [] as string[],
   noKey: false,
   audioFails: false,
+  voiceFails: false,
   steps: [] as string[],
 }));
 
@@ -48,6 +49,12 @@ vi.mock("@/lib/supabase/audio", () => ({
     if (h.audioFails) throw new Error("storage is down");
   },
 }));
+vi.mock("@/lib/loved/remove", () => ({
+  removeLovedVoice: async (_admin: unknown, id: string) => {
+    if (h.voiceFails) throw new Error("Sarvam is down");
+    h.steps.push(`voice of ${id}`);
+  },
+}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => h.cookies.map((name) => ({ name, value: "x" })), delete: (cookie: string | { name: string; path: string }) => h.removed.push(typeof cookie === "string" ? cookie : cookie.name + cookie.path) }),
 }));
@@ -55,7 +62,7 @@ vi.mock("next/headers", () => ({
 const { DELETE } = await import("@/app/api/account/delete/route");
 
 beforeEach(() => {
-  Object.assign(h, { reader: { id: "u1" }, deleted: [], deleteError: null, signOuts: 0, signOutFails: false, cookies: ["sb-abc-auth-token", "sb-abc-auth-token.0", "readora-next", "theme"], removed: [], noKey: false, audioFails: false, steps: [] });
+  Object.assign(h, { reader: { id: "u1" }, deleted: [], deleteError: null, signOuts: 0, signOutFails: false, cookies: ["sb-abc-auth-token", "sb-abc-auth-token.0", "readora-next", "theme"], removed: [], noKey: false, audioFails: false, voiceFails: false, steps: [] });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
@@ -94,9 +101,9 @@ describe("DELETE /api/account/delete", () => {
     expect(h.removed).toEqual([]);
   });
 
-  it("removes the reader's audio before the account", async () => {
+  it("removes the reader's copied voice and audio before the account", async () => {
     await DELETE();
-    expect(h.steps).toEqual(["audio of u1", "account"]);
+    expect(h.steps).toEqual(["voice of u1", "audio of u1", "account"]);
   });
 
   it("keeps the account when the audio can't be removed, so the reader can try again", async () => {
@@ -104,6 +111,12 @@ describe("DELETE /api/account/delete", () => {
     expect((await DELETE()).status).toBe(500);
     expect(h.deleted).toEqual([]);
     expect(h.removed).toEqual([]);
+  });
+
+  it("keeps the account when the copied voice can't be deleted at Sarvam", async () => {
+    h.voiceFails = true;
+    expect((await DELETE()).status).toBe(500);
+    expect(h.steps).toEqual([]);
   });
 
   it("removes nothing when the server has no key", async () => {

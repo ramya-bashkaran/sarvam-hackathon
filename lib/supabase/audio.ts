@@ -16,16 +16,20 @@ export async function removeAudio(admin: SupabaseClient, reader: string) {
     const keep = new Set(shared.map(({ id }) => id));
     // The rows go before the files, so nothing is left pointing at a recording that is gone.
     must(await admin.from(kind).delete().eq("user_id", reader));
-    const files = admin.storage.from(kind);
-    const paths: string[] = [];
-    for (const folder of await namesIn(files, reader)) {
-      if (!keep.has(folder)) paths.push(...(await namesIn(files, `${reader}/${folder}`)).map((name) => `${reader}/${folder}/${name}`));
-    }
-    for (let i = 0; i < paths.length; i += MOST) must(await files.remove(paths.slice(i, i + MOST)));
+    const folders = await namesIn(admin.storage.from(kind), reader);
+    await removeRecordings(admin, kind, reader, folders.filter((folder) => !keep.has(folder)));
   }
   const voice = admin.storage.from("whatsapp-voice");
   const replies = (await namesIn(voice, reader)).map((name) => `${reader}/${name}`);
   for (let i = 0; i < replies.length; i += MOST) must(await voice.remove(replies.slice(i, i + MOST)));
+}
+
+/** Removes the audio files of some of a reader's episodes or narrations. */
+export async function removeRecordings(admin: SupabaseClient, kind: "podcasts" | "narrations", reader: string, folders: string[]) {
+  const files = admin.storage.from(kind);
+  const paths: string[] = [];
+  for (const folder of folders) paths.push(...(await namesIn(files, `${reader}/${folder}`)).map((name) => `${reader}/${folder}/${name}`));
+  for (let i = 0; i < paths.length; i += MOST) must(await files.remove(paths.slice(i, i + MOST)));
 }
 
 async function namesIn(files: Files, path: string) {

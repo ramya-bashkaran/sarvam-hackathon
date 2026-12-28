@@ -53,12 +53,17 @@ export interface Call {
   /** Sent as a form with files. */
   form?: FormData;
   headers?: Record<string, string>;
+  method?: "DELETE";
+  /** Answers with these statuses come back to the caller, who knows what they mean. */
+  accept?: number[];
+  /** How often to try. Use 1 when a second try could do something twice. */
+  tries?: number;
   timeoutMs: number;
   signal?: AbortSignal;
 }
 
 /** One call to Sarvam. Busy moments and dropped connections get a second try. */
-export async function call(path: string, { json, form, headers, timeoutMs, signal }: Call): Promise<Response> {
+export async function call(path: string, { json, form, headers, method, accept, tries = 2, timeoutMs, signal }: Call): Promise<Response> {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new SarvamError("setup");
   const base = process.env.SARVAM_API_URL || "https://api.sarvam.ai";
@@ -68,13 +73,13 @@ export async function call(path: string, { json, form, headers, timeoutMs, signa
     let code: SarvamErrorCode;
     try {
       const response = await fetch(base + path, {
-        method: json || form ? "POST" : "GET",
+        method: method ?? (json || form ? "POST" : "GET"),
         headers: { ...(json ? { "Content-Type": "application/json" } : {}), "api-subscription-key": key, ...headers },
         body: json ? JSON.stringify(json) : form,
         signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
         cache: "no-store",
       });
-      if (response.ok) return response;
+      if (response.ok || accept?.includes(response.status)) return response;
       code = errorFor(response.status);
       console.error(`Sarvam ${path} answered ${response.status}`, (await response.text().catch(() => "")).slice(0, 300));
       if (response.status < 500 && response.status !== 429) throw new SarvamError(code);
@@ -84,7 +89,7 @@ export async function call(path: string, { json, form, headers, timeoutMs, signa
       console.error(`Could not reach Sarvam ${path}`, (error as Error).message);
       code = "failed";
     }
-    if (attempt === 2) throw new SarvamError(code);
+    if (attempt >= tries) throw new SarvamError(code);
     await new Promise((resolve) => setTimeout(resolve, 800));
   }
 }
