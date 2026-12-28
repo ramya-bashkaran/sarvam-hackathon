@@ -267,7 +267,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
             )}
             {phase === "typing" && full && <p>You&apos;ve talked about a lot. Finish here, or start a new conversation.</p>}
             <div className="row spread">
-              {phase === "typing" && !full && <SayIt language={language} disabled={busy !== null} onText={(text) => setDraft((d) => `${d} ${text}`.trim().slice(0, MAX_REPLY))} />}
+              {phase === "typing" && !full && <SayIt language={language} about={{ bookId, chapter }} disabled={busy !== null} onText={(text) => setDraft((d) => `${d} ${text}`.trim().slice(0, MAX_REPLY))} />}
               {live && <button className="button quiet" aria-pressed={voice.muted} disabled={voice.state === "connecting" || voice.state === "ending"} onClick={voice.toggleMute}>{voice.muted ? "Unmute" : "Mute"}</button>}
               {phase === "done" ? (
                 <button className={spoken ? "button quiet" : "button"} onClick={close}>Back to the book</button>

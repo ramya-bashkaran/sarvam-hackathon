@@ -83,7 +83,7 @@ vi.mock("@/lib/whatsapp/twilio", async (original) => {
   };
 });
 vi.mock("@/lib/sarvam/listen", () => ({
-  transcribe: async (audio: Blob, language: string) => (h.steps.push("transcribe"), h.transcribed.push([audio.size, audio.type, language]), h.transcript),
+  transcribe: async (audio: Blob, language: string, names: string[]) => (h.steps.push("transcribe"), h.transcribed.push([audio.size, audio.type, language, names]), h.transcript),
 }));
 vi.mock("@/lib/sarvam/speech", async (original) => {
   const real = await original<typeof import("@/lib/sarvam/speech")>();
@@ -333,8 +333,8 @@ describe("a voice note from a linked reader", () => {
 
   it("is transcribed in the profile language, answered, and sent back with a voice reply", async () => {
     await note();
-    expect(h.transcribed).toEqual([[4, "audio/ogg", "ta"]]);
-    expect(h.checked[0]).toMatchObject({ 2: { question: "ஹோம்ஸ் யார்?", language: "ta" } });
+    expect(h.transcribed).toEqual([[4, "audio/ogg", "ta", ["A Study in Scarlet", "Doyle"]]]);
+    expect(h.checked.at(-1)).toMatchObject({ 2: { question: "ஹோம்ஸ் யார்?", language: "ta" } });
     expect(h.sent).toHaveLength(1);
     expect(h.media).toEqual(["https://files.example.com/reader-1/SM9.mp3?seconds=600"]);
     // On their own and text first, because WhatsApp drops text sent along with audio.
@@ -349,7 +349,7 @@ describe("a voice note from a linked reader", () => {
     h.tables.profiles = { level: "beginner", language: "en" };
     h.transcript = "ஹோம்ஸ் யார்?";
     await note();
-    expect(h.checked[0]).toMatchObject({ 2: { language: "ta" } });
+    expect(h.checked.at(-1)).toMatchObject({ 2: { language: "ta" } });
   });
   it("removes the reader's older voice replies before saving the new one", async () => {
     h.existing = [{ name: "SM1.mp3" }, { name: "SM2.mp3" }];

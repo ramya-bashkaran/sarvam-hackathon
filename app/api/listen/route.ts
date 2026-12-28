@@ -1,5 +1,8 @@
+import { z } from "zod";
 import { BeeProblem, must } from "@/lib/bee/prepare";
+import { namesFor } from "@/lib/listening";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
+import { dictateNote } from "@/lib/sarvam/dictate";
 import { transcribe } from "@/lib/sarvam/listen";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
@@ -7,7 +10,10 @@ import { MAX_RECORDING } from "@/lib/voice";
 
 export const maxDuration = 60;
 
-/** Turns a short recording into text the reader can check before sending. The recording isn't saved. */
+/** Which chapter the reader is speaking about, so its names are heard well. */
+const about = z.object({ bookId: z.uuid(), chapter: z.coerce.number().int().min(0).max(599) });
+
+/** Turns a short recording into text the reader can check before sending, or into a tidy note when `note` is set. The recording isn't saved. */
 export async function POST(httpRequest: Request) {
   const { supabase, reader } = await getReader();
   if (!reader) return problem(401, "Sign in to use your voice.");
@@ -21,9 +27,11 @@ export async function POST(httpRequest: Request) {
   try {
     if (!sarvamIsReady()) throw new SarvamError("setup");
     if (!must(await supabase.rpc("claim_speech"))) throw new BeeProblem(429, "That's all the recordings for today. You can still type.");
-    const text = await transcribe(audio, language);
+    const chapter = about.safeParse({ bookId: form?.get("bookId"), chapter: form?.get("chapter") });
+    const names = chapter.success ? await namesFor(supabase, reader.id, chapter.data.bookId, chapter.data.chapter) : [];
+    const { text, tidied } = form?.get("note") ? await dictateNote(audio, language, names) : { text: await transcribe(audio, language, names), tidied: false };
     if (!text) throw new BeeProblem(422, "We didn't catch any words. Try again, or type instead.");
-    return Response.json({ text });
+    return Response.json({ text, tidied });
   } catch (error) {
     if (error instanceof SarvamError && (error.code === "failed" || error.code === "invalid")) return problem(503, "We couldn't turn that into text. Try again, or type instead.");
     return explain(error);

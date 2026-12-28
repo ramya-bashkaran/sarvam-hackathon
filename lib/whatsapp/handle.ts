@@ -1,6 +1,7 @@
 import "server-only";
 import { BeeProblem, checkReading, prepareChat } from "@/lib/bee/prepare";
 import { beeRequest, MAX_QUESTION, usedSources } from "@/lib/bee/types";
+import { namesFor } from "@/lib/listening";
 import { must } from "@/lib/must";
 import { chatStream, sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { transcribe } from "@/lib/sarvam/listen";
@@ -160,7 +161,7 @@ async function respond(admin: Admin, message: Incoming, state: State, way: Way):
   const book = currentBook(entries, link.book_id);
 
   if (message.media) {
-    const heard = await listen(admin, readerId, message.media, profile.language, send);
+    const heard = await listen(admin, readerId, book, message.media, profile.language, send);
     if (heard === null) return;
     state.language = replyLanguage(heard);
     const spoken = await ask(admin, readerId, book, heard, state.language, profile.level, send);
@@ -191,7 +192,7 @@ async function respond(admin: Admin, message: Incoming, state: State, way: Way):
 }
 
 /** Turns a voice note into text, in the language on the reader's profile. Answers null after telling the reader why it can't. */
-async function listen(admin: Admin, readerId: string, media: { url: string; type: string }, spoken: ReplyLanguage, send: Send): Promise<string | null> {
+async function listen(admin: Admin, readerId: string, book: Entry, media: { url: string; type: string }, spoken: ReplyLanguage, send: Send): Promise<string | null> {
   let note;
   try {
     note = await downloadMedia(media.url);
@@ -210,7 +211,7 @@ async function listen(admin: Admin, readerId: string, media: { url: string; type
     await send(reply("limitReached", spoken));
     return null;
   }
-  const text = await transcribe(new Blob([note.bytes], { type: note.type || media.type }), spoken);
+  const text = await transcribe(new Blob([note.bytes], { type: note.type || media.type }), spoken, await namesFor(admin, readerId, book.bookId, book.furthest));
   if (!text) {
     await send(reply("nothingHeard", spoken));
     return null;

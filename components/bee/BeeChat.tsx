@@ -170,7 +170,7 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
           <button className="button" disabled={busy || !question.trim()}>Ask</button>
         </div>
         <div className="row spread">
-          <SayIt language={language} disabled={busy} onText={(text) => setQuestion((q) => `${q} ${text}`.trim().slice(0, MAX_QUESTION))} />
+          <SayIt language={language} about={{ bookId, chapter }} disabled={busy} onText={(text) => setQuestion((q) => `${q} ${text}`.trim().slice(0, MAX_QUESTION))} />
           <button type="button" className="link" disabled={busy} onClick={() => void send("summarise", "", null)}>Summarise this chapter</button>
           <button type="button" className="link" onClick={onTalk}>Talk it through</button>
           {Boolean(messages?.length) && <button type="button" className="link" disabled={busy} onClick={() => void clear()}>Clear</button>}
