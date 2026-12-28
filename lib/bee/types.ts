@@ -16,6 +16,8 @@ export const beeRequest = z
     quote: z.string().trim().max(MAX_QUOTE).default(""),
     language: z.enum(["en", "ta"]).default("en"),
     wholeBook: z.boolean().default(false),
+    /** Takes longer over the answer. */
+    think: z.boolean().default(false),
   })
   .refine((r) => (r.action === "ask" ? r.question : r.action === "summarise" || r.quote), "Nothing to answer");
 export type BeeRequest = z.infer<typeof beeRequest>;
@@ -31,6 +33,8 @@ export interface Source {
 export type BeeEvent =
   | { type: "sources"; sources: Source[] }
   | { type: "text"; text: string }
+  /** BookieBee is searching the book again, so anything written so far is dropped. */
+  | { type: "looking" }
   | { type: "done"; cut: boolean; partial: boolean }
   | { type: "error"; message: string };
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BeeProblem, checkReading, must } from "@/lib/bee/prepare";
 import { draftCard, type OtherCard } from "@/lib/cards/draft";
+import { ask, doubtful } from "@/lib/check";
 import type { CardDraft } from "@/lib/cards/types";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { getReader } from "@/lib/supabase/server";
@@ -54,7 +55,12 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/tal
     const guide = await getGuide(supabase, reader.id, where, reading, level, spend);
     await spend();
     const draft = await draftCard({
-      book: reading.book, chapter, language: talk.language, guide, lines, others: (must(otherRows) ?? []) as OtherCard[],
+      book: reading.book, chapter, language: talk.language, guide, lines, others: (must(otherRows) ?? []) as OtherCard[], spend,
+      holds: async (idea) => {
+        const state = { reader: lines.filter((l) => l.role === "reader").map((l) => l.content).join("\n"), chapter_notes: guide.notes };
+        const chances = await ask(supabase, state, { holds: { type: "noul", instructions: { question: "Does this idea follow from what the reader said, or from the chapter notes? It can be in other words, or in another language.", idea } } });
+        return !doubtful(chances?.holds);
+      },
     });
     const { error } = await supabase.from("card_drafts").insert({ talk_id: talkId, content: draft });
     if (error) console.error("Could not save the card draft", error.message);

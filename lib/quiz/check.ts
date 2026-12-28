@@ -74,16 +74,22 @@ const ORDER: QuestionType[] = ["choice", "blank", "truth", "choice", "choice", "
 export const MIN_QUESTIONS = 3;
 const MAX_QUESTIONS = 5;
 
-/** Picks up to five good questions of mixed types. Null when too few are good. */
-export function checkQuiz(raw: RawQuestion[], passages: Map<number, { paragraph: number; text: string }>, language: "en" | "ta", random = Math.random): Checked | null {
+export type Good = { question: Question; key: Key };
+
+/** The questions that pass every check, without repeats. */
+export function goodQuestions(raw: RawQuestion[], passages: Map<number, { paragraph: number; text: string }>, language: "en" | "ta", random = Math.random): Good[] {
   const seen = new Set<string>();
-  const good = raw.flatMap((q) => {
+  return raw.flatMap((q) => {
     const checked = checkQuestion(q, passages, language, random);
     if (!checked || seen.has(compact(checked.question.question))) return [];
     seen.add(compact(checked.question.question));
     return [checked];
   });
-  const picked: typeof good = [];
+}
+
+/** Picks up to five questions of mixed types. Null when there are too few. */
+export function pickQuiz(good: Good[]): Checked | null {
+  const picked: Good[] = [];
   for (const type of ORDER) {
     const next = good.find((q) => q.question.type === type && !picked.includes(q));
     if (next && picked.length < MAX_QUESTIONS) picked.push(next);
@@ -91,4 +97,25 @@ export function checkQuiz(raw: RawQuestion[], passages: Map<number, { paragraph:
   for (const q of good) if (picked.length < MAX_QUESTIONS && !picked.includes(q) && q.question.type !== "truth") picked.push(q);
   if (picked.length < MIN_QUESTIONS) return null;
   return { questions: picked.map((q) => q.question), keys: picked.map((q) => q.key) };
+}
+
+export const checkQuiz = (...from: Parameters<typeof goodQuestions>): Checked | null => pickQuiz(goodQuestions(...from));
+
+/** An extra option for Prism, for a question that no single option answers. */
+const UNSURE = "unsure";
+
+/** Asks which option is right, without saying which one we think it is. */
+export function askWhich({ question, options }: Question): { type: "choice"; instructions: Record<string, string>; criteria: Record<string, string> } {
+  return {
+    type: "choice",
+    instructions: { task: "Which option answers this quiz question correctly, going only by the chapter?", question },
+    criteria: { ...Object.fromEntries(options.map((option, i) => [`option_${i + 1}`, option])), [UNSURE]: "The chapter doesn't say, or more than one option is right" },
+  };
+}
+
+/** Whether Prism would give the same answer as our key. No answer from Prism counts as yes. */
+export function agrees(key: Key, chances: Record<string, number> | undefined): boolean {
+  if (!chances) return true;
+  const likeliest = Object.entries(chances).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return likeliest === `option_${key.answer + 1}`;
 }

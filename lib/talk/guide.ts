@@ -2,8 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { aroundFocus, budgetFor, numberPassages } from "@/lib/bee/context";
+import { supported } from "@/lib/check";
 import { BeeProblem, must, type Reading } from "@/lib/bee/prepare";
 import { chatJson, SarvamError } from "@/lib/sarvam/client";
+import { tamilStyle } from "@/lib/tamil";
 
 export interface Idea {
   text: string;
@@ -49,7 +51,7 @@ export async function getGuide(
 
   await spend();
   try {
-    const guide = await writeGuide(reading.book, chapter, where.language, level);
+    const guide = await writeGuide(supabase, reading.book, chapter, where.language, level);
     const { error } = await supabase.from("chapter_guides").insert({ ...key, ...guide });
     if (error) console.error("Could not save the chapter guide", error.message);
     return guide;
@@ -60,7 +62,7 @@ export async function getGuide(
   }
 }
 
-async function writeGuide(book: Reading["book"], chapter: { title: string; paragraphs: string[] }, language: "en" | "ta", level: Level): Promise<Guide> {
+async function writeGuide(supabase: SupabaseClient, book: Reading["book"], chapter: { title: string; paragraphs: string[] }, language: "en" | "ta", level: Level): Promise<Guide> {
   const sample = chapter.paragraphs.slice(0, 20).join(" ").slice(0, 4000);
   const { from, to } = aroundFocus(chapter.paragraphs, 0, budgetFor(sample, "chapter"));
   const { sources, text } = numberPassages(chapter.paragraphs.slice(from, to).map((p, i) => ({ chapter: 0, paragraph: from + i, text: p })));
@@ -76,7 +78,7 @@ async function writeGuide(book: Reading["book"], chapter: { title: string; parag
           role: "system",
           content: [
             "You prepare a short spoken conversation between a friendly bee and a reader who has just finished one chapter of a book. Reply only with the JSON asked for.",
-            language === "ta" ? "Write everything in natural, everyday Tamil, in Tamil script." : "Write everything in clear, simple English.",
+            language === "ta" ? `Write everything in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write everything in clear, simple English.",
             `question: one open question to start the conversation. At most 25 words, easy to say aloud. Ask what the reader thinks or feels about ${story ? "a choice, a moment or a character" : "one main idea"} in the chapter, not a fact to recall. ${level === "beginner" ? "Keep it simple and concrete." : "Make it thoughtful: a tension, a theme or a choice the writer made."} Never ask yes-or-no questions.`,
             "summary: what happens or what is said in the chapter, in order, in 80 to 150 words. Name the people and things that matter.",
             `ideas: 3 to 5 ideas worth remembering, each in one or two sentences, with the number of the passage it comes from. ${story ? "For stories and poetry, an idea is what a choice, event or verse can teach someone." : "Say when the idea is useful, and when it isn't, if the chapter says so."}`,
@@ -92,10 +94,11 @@ async function writeGuide(book: Reading["book"], chapter: { title: string; parag
     45_000,
   );
 
-  const ideas = result.ideas.slice(0, 5).map(({ idea, passage }) => ({
+  // The podcast, talks and cards are all built on these ideas, so each one is checked against the chapter first.
+  const ideas = await supported(supabase, chapter.paragraphs, result.ideas.slice(0, 5).map(({ idea, passage }) => ({
     text: clean(idea).slice(0, 600),
     paragraph: sources.find((s) => s.label === passage)?.paragraph ?? null,
-  })).filter((idea) => idea.text);
+  })).filter((idea) => idea.text));
   const notes = `${clean(result.summary)}\n\n${language === "ta" ? "முக்கிய கருத்துகள்" : "Main ideas"}:\n${ideas.map((i) => `- ${i.text}`).join("\n")}`;
   return { question: clean(result.question).slice(0, 400), notes: notes.slice(0, NOTES), ideas };
 }
