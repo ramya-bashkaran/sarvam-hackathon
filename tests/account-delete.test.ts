@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
     if (h.noKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set.");
-    return { auth: {
+    return { from: (table: string) => ({ delete: () => ({ eq: async (column: string, id: string) => (h.steps.push(`${table} by ${column} of ${id}`), { error: null }) }) }), auth: {
       admin: {
         deleteUser: async (id: string) => {
           h.deleted.push(id);
@@ -103,7 +103,7 @@ describe("DELETE /api/account/delete", () => {
 
   it("removes the reader's copied voice and audio before the account", async () => {
     await DELETE();
-    expect(h.steps).toEqual(["voice of u1", "audio of u1", "account"]);
+    expect(h.steps).toEqual(["voice of u1", "audio of u1", "group_books by added_by of u1", "account"]);
   });
 
   it("keeps the account when the audio can't be removed, so the reader can try again", async () => {

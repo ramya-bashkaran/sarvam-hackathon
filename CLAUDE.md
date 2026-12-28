@@ -99,7 +99,7 @@ No new features after 2 PM on Dec 29. Aim to submit by 6 PM. The live link must 
 
 - Running out of lives never blocks reading, BookieBee or cards. Lives apply only to quizzes and challenges.
 - Uploaded books, notes, conversations and progress are private by default. Sharing is always the reader's choice.
-- Groups never share uploaded text. A group reads a ready book, or each member uploads their own copy. Members see each other's name, avatar, chapter in that book, and XP each week and month. Following is off until a reader allows it.
+- Groups share ready books by default. Additionally, a group admin may share one of their own uploaded books to their group's shelf after confirming they have the right to share it with the group (the confirmation does not remove the copyright risk). The shared book is readable only by active group members and remains private to everyone else.
 - Ready books must be out of copyright, including the translation or commentary.
 - BookieBee answers from the book and links to the passage. If the book does not say, it says so. General knowledge is labelled.
 - Avoid spoilers past the reader's chapter, unless they ask for a full-book discussion. Enforce this on the server, not only in the prompt.

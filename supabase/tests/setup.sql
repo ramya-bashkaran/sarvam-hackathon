@@ -8,13 +8,24 @@ create schema auth;
 create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as
+  $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
 grant usage on schema auth, public to anon, authenticated, service_role;
-grant execute on function auth.uid() to anon, authenticated, service_role;
+grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
 -- Supabase grants new tables and functions to these roles, so test against that.
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+-- Just enough of Supabase Realtime to test who may join a private channel.
+create schema realtime;
+create table realtime.messages (id bigint generated always as identity primary key, topic text, extension text);
+alter table realtime.messages enable row level security;
+create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
+grant usage on schema realtime to authenticated;
+grant select, insert on realtime.messages to authenticated;
 -- Just enough of Supabase Storage to test who can reach which file.
 create schema extensions;
+-- Supabase has pgcrypto on the search path, and the reading rooms migration uses gen_random_bytes.
+create extension if not exists pgcrypto;
 grant usage on schema extensions to anon, authenticated;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);

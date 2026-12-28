@@ -16,23 +16,26 @@ const ICONS: Record<ThemeKey, GlyphName> = {
   history: "book",
 };
 
-/** A group in a list, in the colours of its book. */
+/** A group in a list: a cover in the colours of its book, then what it reads and when it finishes. */
 export function GroupTile({ group }: { group: Group }) {
   const percent = Math.round(((group.reach + 1) / group.chapterCount) * 100);
   return (
-    <Link className={styles.tile} href={`/community/${group.id}`} data-theme={group.genre} style={themeStyle(group.genre)}>
-      <span className={styles.top}>
-        <span className={styles.icon}><Glyph name={ICONS[group.genre]} size={24} /></span>
+    <article className={styles.card} data-theme={group.genre} style={themeStyle(group.genre)}>
+      <div className={styles.cover}>
+        <span className={styles.icon}><Glyph name={ICONS[group.genre]} size={30} /></span>
         <span className={styles.tag}>{THEMES[group.genre].name}</span>
-      </span>
-      <strong className={styles.name}>{group.name}</strong>
-      <span className={styles.book}>{group.title}</span>
-      <span className={styles.meta}>
-        <span><Glyph name="users" size={15} /> {group.members === 1 ? "1 reader" : `${group.members} readers`}</span>
-        <span><Glyph name="calendar" size={15} /> Finish by {niceDate(group.targetDate)}</span>
-      </span>
-      {group.isMember && <progress max={100} value={percent} aria-label={`You have read ${percent}%`} />}
-      <span className={styles.go}>{group.isMember ? "Open group" : "See the group"}</span>
-    </Link>
+      </div>
+      <div className={styles.body}>
+        <h3 className={styles.name}>{group.name}</h3>
+        <p className={styles.book}>{group.title}{group.author && ` · ${group.author}`}</p>
+        {group.about && <p className={styles.about}>{group.about}</p>}
+        <p className={styles.meta}>
+          <span><Glyph name="users" size={15} /> {group.members === 1 ? "1 reader" : `${group.members} readers`}</span>
+          <span><Glyph name="calendar" size={15} /> Finish by {niceDate(group.targetDate)}</span>
+        </p>
+        {group.isMember && <progress max={100} value={percent} aria-label={`You have read ${percent}%`} />}
+        <Link className={styles.go} href={`/community/${group.id}`}>{group.isMember ? "Open group" : "Join group"} →</Link>
+      </div>
+    </article>
   );
 }

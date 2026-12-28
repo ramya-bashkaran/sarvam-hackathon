@@ -1,0 +1,53 @@
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  min-width: 0;
+  margin: 0 -0.25rem;
+  padding: 0 0.25rem;
+  background: var(--c-bg);
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* On a phone the menu's top bar is sticky too, so the tabs stick just under it. */
+@media (max-width: 59.99rem) {
+  .tabs {
+    top: 4.05rem;
+  }
+}
+
+.list {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.8rem 0.95rem;
+  border-bottom: 2px solid transparent;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--c-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--c-ink);
+}
+
+.tab.active {
+  color: var(--c-soft-ink);
+  border-color: var(--c-accent);
+}

@@ -7,6 +7,8 @@ export type BeeAction = "idle" | "flutter" | "dance" | "spin" | "surprise" | "sl
 
 interface Props {
   outfit?: ThemeKey;
+  /** An unlocked community costume, e.g. "wizard", "scholar", "detective", "crown", "cape". */
+  costume?: string | null;
   size?: number;
   label?: boolean;
   /** Off for small bees that appear many times on one page. */
@@ -16,8 +18,8 @@ interface Props {
   wander?: boolean;
 }
 
-/** One BookieBee, dressed for the book. Decorative unless `label` is set. Hover or tap it and it plays, unless a page has already given it something to do. */
-export function Bee({ outfit = "general", size = 96, label = false, animated = true, action: given = "idle", wander = false }: Props) {
+/** One BookieBee, dressed for the book and community achievements. Decorative unless `label` is set. */
+export function Bee({ outfit = "general", costume, size = 96, label = false, animated = true, action: given = "idle", wander = false }: Props) {
   const { played, said, show, play } = useBeePlay(wander);
   const free = given === "idle";
   const action = free ? played : given;
@@ -99,11 +101,68 @@ export function Bee({ outfit = "general", size = 96, label = false, animated = t
           <span className="bee-foot right" />
         </span>
         <svg viewBox="0 0 120 120" className="bee-costume" aria-hidden="true">
-          <Outfit outfit={outfit} />
+          {costume ? <CostumeOverlay costume={costume} /> : <Outfit outfit={outfit} />}
         </svg>
       </span>
     </span>
   );
+}
+
+function CostumeOverlay({ costume }: { costume: string }) {
+  const ink = { stroke: "#24323a", strokeWidth: 2.5, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  switch (costume) {
+    case "wizard":
+      return (
+        <g {...ink}>
+          <path d="M30 32 Q60 21 90 32 Q60 39 30 32Z" fill="#2d1b69" />
+          <path d="M42 28 L60 -3 Q68 12 78 28 Q60 33 42 28Z" fill="#43288f" />
+          <path d="M58 8 l2 4 4.5.5-3.3 3.1.8 4.4-4-2.1-4 2.1.8-4.4-3.3-3.1 4.5-.5Z" fill="#ffd75e" stroke="none" />
+          <circle cx="48" cy="22" r="1.5" fill="#5ff0e0" stroke="none" />
+          <circle cx="70" cy="18" r="1.5" fill="#ff7eb6" stroke="none" />
+        </g>
+      );
+    case "scholar":
+      return (
+        <g {...ink}>
+          <path d="M32 24 L60 14 L88 24 L60 32 Z" fill="#1b2234" />
+          <path d="M44 28 V36 Q60 42 76 36 V28" fill="#2b344d" />
+          <path d="M60 14 L84 28 V44" fill="none" stroke="#f2a900" strokeWidth="2" />
+          <circle cx="84" cy="45" r="2.5" fill="#f2a900" stroke="none" />
+        </g>
+      );
+    case "detective":
+      return (
+        <g {...ink}>
+          <path d="M28 31 Q60 18 92 31 Q60 38 28 31Z" fill="#5c4028" />
+          <path d="M38 28 Q40 8 60 8 Q80 8 82 28 Q60 33 38 28Z" fill="#785535" />
+          <path d="M48 8 Q60 2 72 8" fill="none" stroke="#3d2817" strokeWidth="3" />
+          <circle cx="94" cy="84" r="10" fill="#e6f4ff" fillOpacity="0.8" />
+          <path d="M101 91 l8 9" strokeWidth="4" />
+        </g>
+      );
+    case "crown":
+      return (
+        <g {...ink}>
+          <path d="M38 28 L40 10 L50 20 L60 6 L70 20 L80 10 L82 28 Q60 32 38 28Z" fill="#ffc837" />
+          <path d="M38 28 Q60 32 82 28" stroke="#d49410" strokeWidth="3" fill="none" />
+          <circle cx="40" cy="9" r="2" fill="#ff4b72" stroke="none" />
+          <circle cx="60" cy="5" r="2.5" fill="#38d39f" stroke="none" />
+          <circle cx="80" cy="9" r="2" fill="#3a86ff" stroke="none" />
+        </g>
+      );
+    case "cape":
+      return (
+        <g {...ink}>
+          <path d="M34 60 Q12 88 18 112 L34 104 L48 114 L60 105 L72 114 L86 104 L102 112 Q108 88 86 60Z" fill="#1b2a6b" />
+          <circle cx="38" cy="85" r="1.5" fill="#ffd75e" stroke="none" />
+          <circle cx="82" cy="85" r="1.5" fill="#ffd75e" stroke="none" />
+          <circle cx="60" cy="96" r="2" fill="#5ff0e0" stroke="none" />
+          <path d="M44 64 Q60 72 76 64" stroke="#ffd75e" strokeWidth="2.5" fill="none" />
+        </g>
+      );
+    default:
+      return <Outfit outfit="general" />;
+  }
 }
 
 function Outfit({ outfit }: { outfit: ThemeKey }) {

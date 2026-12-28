@@ -26,6 +26,12 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
     window.top?.location.assign(path);
   }, [inside, outside, path, change]);
 
+  // The address bar belongs to the outer page, so it follows the page inside the phone. This skips Next's own replaceState, which would reload the frame.
+  useEffect(() => {
+    if (!inside || outside) return;
+    History.prototype.replaceState.call(window.top!.history, null, "", window.location.pathname + window.location.search);
+  }, [inside, outside, path]);
+
   /** Keeps the screen the size of a real phone, and shrinks the whole drawing to fit the window. */
   const fit = useCallback((phone: HTMLDivElement | null) => {
     if (!phone) return;

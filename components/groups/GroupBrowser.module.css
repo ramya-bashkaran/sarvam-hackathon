@@ -1,0 +1,23 @@
+.section {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.head h2 {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.empty {
+  padding: 2rem;
+  text-align: center;
+  color: var(--c-muted);
+}

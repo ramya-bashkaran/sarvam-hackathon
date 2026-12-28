@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { THEMES, THEME_KEYS, type ThemeKey } from "@/lib/themes";
 import type { LibraryItem } from "@/lib/types";
 
+/** Postgres refuses to delete a book that a club still shares. */
+const isOnShelf = (error: unknown) => ["23001", "23503"].includes((error as { code?: string })?.code ?? "");
+
 export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwner: boolean; onClose: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -21,7 +24,7 @@ export function EditBook({ item, isOwner, onClose }: { item: LibraryItem; isOwne
     setBusy(true);
     const { error } = await action;
     setBusy(false);
-    if (error) return setError(message);
+    if (error) return setError(isOnShelf(error) ? "This book is on a club's shelf. Ask a club admin to take it off the shelf first." : message);
     router.refresh();
     onClose();
   }

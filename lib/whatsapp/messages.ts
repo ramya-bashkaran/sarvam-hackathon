@@ -69,8 +69,8 @@ export function plainAnswer(text: string, sources: Source[], language: ReplyLang
 
 export const REPLIES = {
   notLinked: {
-    en: "Hi, I'm BookieBee! Link your Readora library first. In Readora, open Profile and tap Link WhatsApp. Then send me: link CODE",
-    ta: "வணக்கம், நான் BookieBee! முதலில் உங்கள் Readora நூலகத்தை இணைக்கவும். Readora-வில் Profile பகுதியைத் திறந்து Link WhatsApp என்பதை அழுத்துங்கள். பிறகு இதை அனுப்புங்கள்: link CODE",
+    en: "Hi, I'm BookieBee! Link your Readora library first. In Readora, open Settings, choose WhatsApp and tap Link WhatsApp. Then send me: link CODE",
+    ta: "வணக்கம், நான் BookieBee! முதலில் உங்கள் Readora நூலகத்தை இணைக்கவும். Readora-வில் Settings பகுதியைத் திறந்து WhatsApp என்பதைத் தேர்ந்தெடுத்து Link WhatsApp என்பதை அழுத்துங்கள். பிறகு இதை அனுப்புங்கள்: link CODE",
   },
   linked: {
     en: "Done! Your WhatsApp is linked. Ask me about your book, or send a voice note. Send \"book\" to change the book.",

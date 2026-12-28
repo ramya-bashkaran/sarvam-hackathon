@@ -3,18 +3,19 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addDays } from "@/lib/groups/types";
 import { createClient } from "@/lib/supabase/client";
+import { BookPicker, type PickBook } from "./BookPicker";
 import { NameFields, type Shown } from "./NameFields";
 
 interface Props {
   readerId: string;
-  books: { id: string; title: string; ready: boolean }[];
+  books: PickBook[];
   today: string;
   shown: Shown;
 }
 
 export function GroupForm({ readerId, books, today, shown: saved }: Props) {
   const router = useRouter();
-  const [form, setForm] = useState({ name: "", about: "", book: books[0].id, open: false, date: addDays(today, 14) });
+  const [form, setForm] = useState({ name: "", about: "", book: "", open: false, date: addDays(today, 14) });
   const [shown, setShown] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -40,13 +41,8 @@ export function GroupForm({ readerId, books, today, shown: saved }: Props) {
         Group name
         <input required maxLength={60} pattern=".*\S.*" value={form.name} onChange={(e) => change({ name: e.target.value })} />
       </label>
-      <label>
-        Book
-        <select value={form.book} onChange={(e) => change({ book: e.target.value })}>
-          {books.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
-        </select>
-      </label>
-      <p className="muted small">{ready ? "This is a ready book, so everyone can open it at once." : "Your copy stays private. Each person adds their own copy of this book."}</p>
+      <BookPicker books={books} value={form.book} onChange={(book) => change({ book })} />
+      {form.book && <p className="muted small">{ready ? "This is a ready book, so everyone can open it at once." : "Your copy stays private. Each person adds their own copy of this book."}</p>}
       <label>
         Finish by
         <input type="date" required min={today} max={addDays(today, 365)} value={form.date} onChange={(e) => change({ date: e.target.value })} />

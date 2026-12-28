@@ -5,7 +5,8 @@ import { GENRES, type FavouriteGenre } from "@/lib/genres";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 
-export function ProfileForm({ profile }: { profile: Profile }) {
+/** `onSaved` runs after a save, so a popup holding the form can close. */
+export function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved?: () => void }) {
   const router = useRouter();
   const [form, setForm] = useState(profile);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
@@ -17,10 +18,13 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setState("saving");
-    const { display_name, level, daily_minutes, favourite_genres, can_be_followed } = form;
-    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, daily_minutes, favourite_genres, can_be_followed });
+    const { display_name, level, daily_minutes, favourite_genres } = form;
+    const { error } = await createClient().from("profiles").upsert({ id: profile.id, display_name: display_name.trim(), level, daily_minutes, favourite_genres });
     setState(error ? "failed" : "saved");
-    if (!error) router.refresh();
+    if (!error) {
+      router.refresh();
+      onSaved?.();
+    }
   }
 
   return (
@@ -50,10 +54,6 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           </label>
         ))}
       </fieldset>
-      <label className="check">
-        <input type="checkbox" checked={form.can_be_followed} onChange={(e) => change({ can_be_followed: e.target.checked })} />
-        People in my groups can follow me and see my XP and streak
-      </label>
       <button className="button" disabled={state === "saving"}>{state === "saving" ? "Saving…" : "Save"}</button>
       <p role="status" className={state === "failed" ? "error" : "muted"}>
         {state === "saved" && "Saved."}
