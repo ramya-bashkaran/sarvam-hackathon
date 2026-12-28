@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { SayIt } from "@/components/voice/SayIt";
 import { MAX_FIELD, MAX_NAME, type CardFields } from "@/lib/cards/types";
 
 const FIELDS: { key: keyof CardFields; label: string; hint: string; rows: number }[] = [
@@ -15,6 +16,8 @@ interface Props {
   initial: CardFields;
   language: "en" | "ta";
   saveLabel: string;
+  /** Asks for the reader's own example when the talk didn't bring one up. */
+  askExample?: boolean;
   /** Returns a message when it fails. */
   onSave: (fields: CardFields) => Promise<string | null>;
   /** Shown between the fields and the buttons. */
@@ -22,7 +25,7 @@ interface Props {
   actions?: React.ReactNode;
 }
 
-export function CardFieldsForm({ initial, language, saveLabel, onSave, children, actions }: Props) {
+export function CardFieldsForm({ initial, language, saveLabel, askExample = false, onSave, children, actions }: Props) {
   const [fields, setFields] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,11 +46,20 @@ export function CardFieldsForm({ initial, language, saveLabel, onSave, children,
           value: fields[key], placeholder: hint, lang: language,
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setFields((now) => ({ ...now, [key]: e.target.value })),
         };
-        return (
+        const own = key === "my_example" || key === "next_step";
+        const box = (
           <label key={key}>
             {label}
             {rows === 1 ? <input required maxLength={MAX_NAME} {...shared} /> : <textarea required={key === "idea"} maxLength={MAX_FIELD} rows={rows} {...shared} />}
           </label>
+        );
+        if (!own) return box;
+        return (
+          <div key={key} className="card-own">
+            {askExample && key === "my_example" && !initial.my_example && <p className="notice small">One thing is missing: a moment from your own life. It makes the idea much easier to remember.</p>}
+            {box}
+            <SayIt language={language} disabled={busy} onText={(text) => setFields((now) => ({ ...now, [key]: `${now[key]} ${text}`.trim().slice(0, MAX_FIELD) }))} />
+          </div>
         );
       })}
       {children}

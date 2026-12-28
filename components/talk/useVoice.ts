@@ -25,16 +25,17 @@ export async function checkMicrophone(): Promise<string | null> {
   }
 }
 
-export function useVoice(onHeard: (role: "reader" | "bee", text: string) => void, onEnd: (why: VoiceEnd) => void) {
+/** `onLevel` hears how loud the one talking is, from 0 to 1. That is BookieBee, or the reader while BookieBee listens. */
+export function useVoice(onHeard: (role: "reader" | "bee", text: string) => void, onEnd: (why: VoiceEnd) => void, onLevel: (level: number) => void) {
   const [state, setState] = useState<VoiceState>("off");
   const [muted, setMuted] = useState(false);
   const [left, setLeft] = useState(CALL_SECONDS);
   const call = useRef<{ agent: Agent; over: boolean; timer?: ReturnType<typeof setInterval> } | null>(null);
   /** Goes up whenever a call is stopped, so a call that is still starting knows to give up. */
   const stops = useRef(0);
-  const callbacks = useRef({ onHeard, onEnd });
+  const callbacks = useRef({ onHeard, onEnd, onLevel });
   useEffect(() => {
-    callbacks.current = { onHeard, onEnd };
+    callbacks.current = { onHeard, onEnd, onLevel };
   });
 
   /** The package leaves the microphone on when a call drops or BookieBee hangs up, so every ending comes through here. */
@@ -85,7 +86,11 @@ export function useVoice(onHeard: (role: "reader" | "bee", text: string) => void
           initial_language_name: (talk.language === "ta" ? "Tamil" : "English") as Language,
           initial_bot_message: talk.lines[0].content,
         },
-        audioInterface: new BrowserAudioInterface(16000),
+        // Phones play this quietly, and Sarvam suggests a boost there.
+        audioInterface: new BrowserAudioInterface(16000, { outputGain: matchMedia("(pointer: coarse)").matches ? 1.5 : 1 }),
+        audioLevelCallback: ({ rms, direction }) => {
+          if (call.current?.agent === agent) callbacks.current.onLevel(direction === "input" && agent.isMuted() ? 0 : Math.min(1, rms * 4));
+        },
         transcriptCallback: async (heard) => {
           if (call.current?.agent === agent) callbacks.current.onHeard(String(heard.role) === "user" ? "reader" : "bee", heard.content);
         },

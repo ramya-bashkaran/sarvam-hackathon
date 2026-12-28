@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
 function table(name: string) {
   const result = { data: h.tables[name] ?? null, error: null };
   const query: Record<string, unknown> = { then: (done: (v: unknown) => void) => done(result) };
-  for (const step of ["select", "eq", "match", "is", "or", "order", "limit", "maybeSingle"]) query[step] = () => query;
+  for (const step of ["select", "eq", "neq", "match", "is", "or", "order", "limit", "maybeSingle"]) query[step] = () => query;
   query.insert = (row: unknown) => {
     h.saved.push([name, row]);
     const saved = { data: { id: ID }, error: null };
@@ -53,6 +53,7 @@ vi.mock("@/lib/sarvam/client", async (original) => {
 });
 const { POST: startTalk } = await import("@/app/api/talk/route");
 const { GET: connect } = await import("@/app/api/talk/[talkId]/connect/[...path]/route");
+const { POST: prepare } = await import("@/app/api/talk/prepare/route");
 const { POST: reply } = await import("@/app/api/talk/[talkId]/reply/route");
 
 const { POST: makeCard } = await import("@/app/api/talk/[talkId]/card/route");
@@ -118,6 +119,30 @@ describe("starting a talk", () => {
     const { variables } = await (await start({ mode: "voice" })).json();
     expect(Object.keys(variables).sort()).toEqual(["book_title", "chapter_notes", "chapter_title", "opening_question", "reader_level", "special_note"]);
     expect(variables.special_note).toContain("medical advice");
+  });
+  it("adds the talk, the reader's marks and earlier ideas once the agent can look in the book", async () => {
+    vi.stubEnv("SARVAM_TOOL_SECRET", "secret");
+    h.tables.annotations = [{ quote: "He lay down\nto sleep.", note: "" }, { quote: "", note: "Like my exams" }];
+    h.tables.cards = [{ name: "Compounding", idea: "Small gains grow.", book_title: "Money" }];
+    const { variables } = await (await start({ mode: "voice" })).json();
+    expect(variables).toMatchObject({
+      talk_id: ID, book_language: "English",
+      reader_marks: '- marked "He lay down to sleep."\n- wrote "Like my exams"', earlier_ideas: "- Compounding (from Money): Small gains grow.",
+    });
+    expect(JSON.stringify(variables)).not.toContain('"secret"');
+  });
+  it("gets the opening question ready ahead of time, only for a chapter the reader has reached", async () => {
+    const ready = (chapter: number) => prepare(post({ bookId: ID, chapter, language: "en" }));
+    expect((await ready(0)).status).toBe(204);
+    expect(saved("chapter_guides")).toHaveLength(1);
+    expect(saved("talks")).toEqual([]);
+    h.requests = [];
+    expect((await ready(2)).status).toBe(204);
+    h.rpc.use_ai_allowance = -1;
+    expect((await ready(0)).status).toBe(204);
+    expect(h.requests).toEqual([]);
+    h.reader = null;
+    expect((await ready(0)).status).toBe(401);
   });
   it("says when voice isn't set up or the daily allowance is gone", async () => {
     vi.stubEnv("SARVAM_VOICE_AGENT_ID", "");
@@ -198,6 +223,14 @@ describe("talking by typing", () => {
     expect(messages[0].content).toContain("what happens after this chapter");
     expect(messages.at(-1)).toEqual({ role: "user", content: "He was proud." });
     expect(messages[1].role).toBe("user");
+  });
+  it("asks for the reader's own example by their second answer, and keeps it short", async () => {
+    await (await say()).text();
+    expect(h.requests[0].messages[0].content).toContain("ask one follow-up");
+    expect(h.requests[0].messages[0].content).toContain("at most two short sentences");
+    (h.tables.talks as { talk_lines: unknown[] }).talk_lines.push({ position: 1, role: "reader", content: "Pride." }, { position: 2, role: "bee", content: "And then?" });
+    await (await say()).text();
+    expect(h.requests[1].messages[0].content).toContain("in their own life");
   });
   it("stops at a finished or very long conversation", async () => {
     Object.assign(h.tables.talks as object, { finished_at: "2026-12-26" });

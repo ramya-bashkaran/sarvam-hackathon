@@ -58,8 +58,8 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 2 | Group challenges | One shared book, chapter milestones, a target date |
 | 2 | Discussions | One thread per chapter, hidden until the reader gets there |
 | 2 | Leaderboards, badges | Friends and group, weekly and monthly |
-| 2 | More games | Guess the Number, Guess the Equation, Word Builder |
-| 3 | Voice BookieBee | Live conversation in Tamil and English |
+| 2 | More games | Guess the Number, Guess the Equation, Word Builder, Catch the Honey, Bee Reflex |
+| 3 | Voice BookieBee | Live conversation in Tamil and English. It looks things up in the book, never past the reader's chapter |
 | 3 | Mental model cards | Drafted from the conversation, linked across books |
 | 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
@@ -125,7 +125,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 
 | Job | Sarvam product |
 |---|---|
-| Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. Setup is in `docs/voice-agent.md` |
+| Live conversation | Voice Agents, with `@sarvam/voice-agents-sdk/browser`. The agent can look in the book during a call, through `app/api/voice/book`. Setup is in `docs/voice-agent.md` |
 | BookieBee on WhatsApp | Twilio carries the messages. Chat, `saaras:v4` and `bulbul:v4-flash` are used through `lib/sarvam/`, from `lib/whatsapp/handle.ts`. Setup is in `docs/whatsapp.md` |
 | Text chat | `sarvam-105b-conversations` |
 | Book analysis, summaries, quizzes, cards, podcast scripts | `sarvam-105b` |
