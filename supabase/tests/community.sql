@@ -321,7 +321,8 @@ reset role;
 -- Virtual Reading Rooms: creation, capacity checks, timer RPCs and attendance.
 set role authenticated;
 select set_config('request.jwt.claim.sub', :cara, false);
-select (public.create_reading_room('Cara Sprint Room', 'Quiet 25m sprint', true, 2, :'other_id') ->> 'id')::uuid as id \gset rroom_
+select pg_temp.blocked('a public room about a private book', format('select public.create_reading_room(''Open room'', '''', true, 2, %L)', :'other_id'));
+select (public.create_reading_room('Cara Sprint Room', 'Quiet 25m sprint', true, 2, '10000000-0000-0000-0000-000000000000') ->> 'id')::uuid as id \gset rroom_
 select pg_temp.expect('creator is host and member', (public.reading_room_home(:'rroom_id') -> 'room' ->> 'isHost')::boolean and (public.reading_room_home(:'rroom_id') -> 'room' ->> 'isMember')::boolean);
 select pg_temp.expect('room channel is created', (public.reading_room_home(:'rroom_id') ->> 'channelId') is not null);
 
@@ -333,6 +334,20 @@ select pg_temp.expect('Dev is member but not host', (public.reading_room_home(:'
 -- Room has capacity 2 (Cara + Dev), so Esha is blocked
 select set_config('request.jwt.claim.sub', :esha, false);
 select pg_temp.blocked('third reader blocked by capacity', format('select public.join_reading_room(%L)', :'rroom_id'));
+
+select pg_temp.expect('reading time needs a place in the room', not (public.room_heartbeat(:'rroom_id') ->> 'ok')::boolean);
+select pg_temp.expect('the list is cut to what was asked for', jsonb_array_length(public.reading_rooms_list(null, 1, 0)) = 1 and jsonb_array_length(public.reading_rooms_list(null, 20, 500)) = 0);
+
+-- Someone who closed the tab stops taking a place, and comes back to it if there is room.
+reset role;
+update public.room_members set last_seen_at = now() - interval '10 minutes' where room_id = :'rroom_id' and user_id = :dev;
+set role authenticated;
+select pg_temp.expect('a reader who left the page is not counted', (select (x ->> 'memberCount')::int = 1 from jsonb_array_elements(public.reading_rooms_list()) x where x ->> 'id' = :'rroom_id'));
+select pg_temp.expect('so someone else can take the place', (public.join_reading_room(:'rroom_id') ->> 'ok')::boolean);
+select pg_temp.expect('the room shows who is here', jsonb_array_length(public.reading_room_home(:'rroom_id') -> 'members') = 2);
+select public.leave_reading_room(:'rroom_id');
+select set_config('request.jwt.claim.sub', :dev, false);
+select pg_temp.expect('the first reader comes back', (public.join_reading_room(:'rroom_id') ->> 'ok')::boolean);
 
 -- Timer control: host starts timer
 select set_config('request.jwt.claim.sub', :cara, false);
@@ -360,6 +375,38 @@ select pg_temp.expect('host completes sprint', (public.room_timer_complete(:'rro
 -- Dev leaves room
 select set_config('request.jwt.claim.sub', :dev, false);
 select pg_temp.expect('Dev leaves room', public.leave_reading_room(:'rroom_id'));
+select pg_temp.blocked('a reader who is not the host closes it', format('select public.close_reading_room(%L)', :'rroom_id'));
+select pg_temp.blocked('a room about someone else''s book', format('select public.create_reading_room(''Peek'', '''', false, 2, %L)', :'other_id'));
+
+-- A private room opens with its code, and with nothing less.
+select set_config('request.jwt.claim.sub', :cara, false);
+select id as id, code as code from (select (r ->> 'id')::uuid as id, r ->> 'inviteCode' as code from (select public.create_reading_room('Private room', '', false, 5, :'other_id') as r) x) y \gset proom_
+select set_config('request.jwt.claim.sub', :dev, false);
+select pg_temp.expect('a private room is not found by looking', (select count(*) = 0 from public.reading_rooms where id = :'proom_id'));
+select pg_temp.blocked('joining a private room without its code', format('select public.join_reading_room(%L)', :'proom_id'));
+select pg_temp.blocked('a wrong code', 'select public.join_room_by_code(''000000000000'')');
+select pg_temp.expect('the right code opens it, in any case', public.join_room_by_code(' ' || upper(:'proom_code') || ' ') = :'proom_id');
+select pg_temp.expect('and then it can be read', (public.reading_room_home(:'proom_id') -> 'room' ->> 'isMember')::boolean);
+
+-- A club's room is for the club, and needs no code.
+select set_config('request.jwt.claim.sub', :cara, false);
+select (public.create_reading_room('Club room', '', true, 5, :'other_id', :'club_id') ->> 'id')::uuid as id \gset croom_
+select set_config('request.jwt.claim.sub', :dev, false);
+select pg_temp.expect('a club member joins the club''s room', (public.join_reading_room(:'croom_id') ->> 'ok')::boolean);
+select set_config('request.jwt.claim.sub', :esha, false);
+select pg_temp.expect('nobody else sees it', (select count(*) = 0 from jsonb_array_elements(public.reading_rooms_list()) x where x ->> 'id' = :'croom_id'));
+select pg_temp.blocked('nor makes a room in a club that is not theirs', format('select public.create_reading_room(''Fake'', '''', true, 5, ''10000000-0000-0000-0000-000000000000'', %L)', :'club_id'));
+
+-- Closing a room ends it for everyone.
+select set_config('request.jwt.claim.sub', :cara, false);
+select pg_temp.expect('the host closes the room', public.close_reading_room(:'proom_id'));
+select set_config('request.jwt.claim.sub', :dev, false);
+select pg_temp.expect('a reader inside is told', (public.room_heartbeat(:'proom_id') ->> 'closed')::boolean);
+select pg_temp.blocked('and its code stops working', format('select public.join_room_by_code(%L)', :'proom_code'));
+select pg_temp.expect('one club has one chat', public.get_or_create_group_channel(:'club_id') = :'room_id');
+reset role;
+select pg_temp.blocked('a second chat for the same club', format('insert into public.chat_channels (kind, group_id) values (''group'', %L)', :'club_id'));
+select pg_temp.expect('a spoken lesson is limited', (select per_reader = 20 and everyone = 150 from private.daily_limits where name = 'tutor_voice'));
 reset role;
 
 -- Reading Quest: quests are made on first look, progress comes from real events, rewards are paid once.
@@ -847,6 +894,21 @@ select public.competition_create_battle(:cara, 'Chapter duel', '', 'public', 'ge
   '[{"type":"choice","question":"Q1?","options":["a","b","c","d"]},{"type":"choice","question":"Q2?","options":["a","b","c","d"]},{"type":"truth","question":"Q3","options":["True","False"]}]',
   '[{"answer":1,"why":"one"},{"answer":2,"why":"two"},{"answer":0,"why":"three"}]') as id \gset cmp_b_
 select pg_temp.blocked('a battle with too few questions', format('select public.competition_create_battle(%L, ''Tiny'', '''', ''public'', ''general'', now(), now() + interval ''2 days'', null, %L, 0, ''[]'', ''[]'')', :cara, :'shelf_id'));
+select pg_temp.blocked('a public battle about a private book', format('select public.competition_create_battle(%L, ''Leak'', '''', ''public'', ''general'', now(), now() + interval ''2 days'', null, %L, 0, %L, %L)', :cara, :'shelf_id',
+  '[{"type":"choice","question":"a","options":["x","y"]},{"type":"choice","question":"b","options":["x","y"]},{"type":"choice","question":"c","options":["x","y"]}]', '[{"answer":0},{"answer":0},{"answer":0}]'));
+select public.competition_create_battle(:cara, 'Later chapter', '', 'public', 'general', now(), now() + interval '2 days', null, '10000000-0000-0000-0000-000000000000', 3,
+  '[{"type":"choice","question":"a","options":["x","y"]},{"type":"choice","question":"b","options":["x","y"]},{"type":"choice","question":"c","options":["x","y"]}]', '[{"answer":0},{"answer":0},{"answer":0}]') as id \gset late_
+insert into public.library_entries (user_id, book_id, furthest_chapter) values (:dev, '10000000-0000-0000-0000-000000000000', 2) on conflict (user_id, book_id) do update set furthest_chapter = 2;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :dev, false);
+select pg_temp.blocked('joining a battle about a later chapter', format('select public.competition_join(%L)', :'late_id'));
+reset role;
+update public.library_entries set furthest_chapter = 3 where user_id = :dev and book_id = '10000000-0000-0000-0000-000000000000';
+set role authenticated;
+select pg_temp.expect('after reading it, they join', public.competition_join(:'late_id'));
+reset role;
+delete from public.competitions where id = :'late_id';
+select set_config('request.jwt.claim.sub', :cara, false);
 select pg_temp.expect('the battle scoring is the default', (select scoring = '{"battle": 100, "speed": 50}'::jsonb from public.competitions where id = :'cmp_b_id'));
 set role authenticated;
 select set_config('request.jwt.claim.sub', :cara, false);
