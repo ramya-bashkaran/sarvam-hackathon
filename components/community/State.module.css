@@ -1,0 +1,27 @@
+.state {
+  display: grid;
+  place-items: center;
+  gap: 0.8rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px dashed var(--line);
+}
+
+.state h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.state p {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  max-width: 38ch;
+  margin: 0;
+}
+
+.action {
+  margin-top: 0.4rem;
+}

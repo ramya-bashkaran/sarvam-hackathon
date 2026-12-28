@@ -1,0 +1,38 @@
+.gate {
+  display: grid;
+  place-items: center;
+  min-height: 50vh;
+  padding: 2rem 1rem;
+}
+
+.card {
+  display: grid;
+  gap: 1.2rem;
+  justify-items: center;
+  max-width: 32rem;
+  padding: 2.5rem 2rem;
+  text-align: center;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.card h2 {
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+
+.card p {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
