@@ -72,7 +72,7 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
       </header>
       <p className={styles.about}>{group.about || `Reading together until ${niceDate(group.targetDate)}.`}</p>
 
-      {!group.isMember && (
+      {!group.isMember && !reader.isGuest && (
         <JoinGroup readerId={reader.id} groupId={group.id} shown={{ name: profile?.data?.display_name ?? "", canBeFollowed: profile?.data?.can_be_followed ?? false }} />
       )}
       {needsCopy && <LinkCopy groupId={group.id} title={group.title} books={library.filter((i) => i.books.owner_id === reader.id).map((i) => ({ id: i.book_id, title: i.books.title }))} />}

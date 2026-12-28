@@ -9,7 +9,7 @@ import styles from "./community.module.css";
 export const metadata: Metadata = { title: "Community" };
 
 export default async function CommunityPage() {
-  const { supabase } = await requireReader();
+  const { supabase, reader } = await requireReader();
   const { data, error } = await supabase.rpc("groups_list");
   if (error) throw new Error(`Could not load the groups: ${error.message}`);
   const { mine, open } = data as { mine: Group[]; open: Group[] };
@@ -21,7 +21,7 @@ export default async function CommunityPage() {
         <p className={styles.subtitle}>Great stories are even better when shared. Find your people and read together. Each chapter&apos;s discussion opens when you reach it, so nobody spoils the story.</p>
       </header>
 
-      <Link className={`button ${styles.create}`} href="/community/new">+ Create group</Link>
+      {!reader.isGuest && <Link className={`button ${styles.create}`} href="/community/new">+ Create group</Link>}
 
       <GroupBrowser mine={mine} open={open} />
 
