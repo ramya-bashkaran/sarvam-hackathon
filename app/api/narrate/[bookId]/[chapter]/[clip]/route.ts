@@ -1,20 +1,34 @@
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { z } from "zod";
 import { checkReading, must } from "@/lib/bee/prepare";
 import { moodAt, type Scene } from "@/lib/mood";
 import { clipsOf } from "@/lib/narrate";
 import { SarvamError } from "@/lib/sarvam/client";
+import { hearWords } from "@/lib/sarvam/listen";
 import { READING, readingExpression } from "@/lib/sarvam/expression";
 import { speak, STORYTELLERS } from "@/lib/sarvam/speech";
 import { speakAs } from "@/lib/sarvam/voices";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
+import { timeWords } from "@/lib/timing";
 
 export const maxDuration = 60;
 
-const audio = (body: Blob | Uint8Array<ArrayBuffer>) =>
-  new Response(body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600" } });
+/** The narration's id goes along, so the page can look up when each word is said. */
+const audio = (body: Blob | Uint8Array<ArrayBuffer>, narration: string) =>
+  new Response(body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600", "X-Narration": narration } });
+
+/** Works out when each word is said, after the sound has gone out. The page follows the voice by guesswork until this is saved, or if it fails. */
+async function saveTimes(narration: string, clip: number, text: string, language: "en" | "ta", sound: Uint8Array<ArrayBuffer>) {
+  try {
+    const places = timeWords(text, await hearWords(new Blob([sound], { type: "audio/mpeg" }), language));
+    if (places) must(await createAdminClient().from("narration_words").insert({ narration_id: narration, clip, places }));
+  } catch (error) {
+    console.error("Could not time the words", (error as Error).message);
+  }
+}
 
 /** One clip of a chapter, read aloud. It is voiced the first time someone hears it, then replayed from storage. */
 export async function GET(httpRequest: Request, { params }: RouteContext<"/api/narrate/[bookId]/[chapter]/[clip]">) {
@@ -51,7 +65,7 @@ export async function GET(httpRequest: Request, { params }: RouteContext<"/api/n
     const files = supabase.storage.from("narrations");
     const path = `${narration.folder}/${narration.id}/${number}.mp3`;
     const saved = await files.download(path);
-    if (saved.data) return audio(saved.data);
+    if (saved.data) return audio(saved.data, narration.id);
 
     const claim = must(await supabase.rpc("claim_narration", { narration: narration.id, clip_number: number, characters: clip.text.length }));
     if (claim === "limit") return problem(429, "That's all the reading aloud for today. You can read on, and it's back tomorrow.");
@@ -61,7 +75,7 @@ export async function GET(httpRequest: Request, { params }: RouteContext<"/api/n
       .order("user_id", { nullsFirst: true }).limit(1).maybeSingle<{ scenes: Scene[] }>();
     const mood = scenes.data ? moodAt(scenes.data.scenes, clip.parts[0].paragraph) : null;
     const how = readingExpression(book.genre, mood);
-    let sound;
+    let sound: Uint8Array<ArrayBuffer>;
     if (loved) {
       // Sarvam's id for the voice is hidden from readers, so only the server can look it up.
       const { sarvam_id } = must(await createAdminClient().from("reader_voices").select("sarvam_id").match({ id: loved.id, user_id: reader.id }).single()) as { sarvam_id: string };
@@ -71,7 +85,9 @@ export async function GET(httpRequest: Request, { params }: RouteContext<"/api/n
     }
     const { error } = await files.upload(path, sound, { contentType: "audio/mpeg" });
     if (error) console.error("Could not save narration audio", error.message);
-    return audio(sound);
+    const { id } = narration;
+    after(() => saveTimes(id, number, clip.text, clip.language, sound));
+    return audio(sound, id);
   } catch (error) {
     if (error instanceof SarvamError && (error.code === "failed" || error.code === "invalid" || error.code === "timeout")) return problem(503, "This part couldn't be read aloud. Try again, or skip to the next one.");
     return explain(error);

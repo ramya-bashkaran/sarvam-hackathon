@@ -17,7 +17,11 @@ describe("Splitting a chapter to read it aloud", () => {
     for (const clip of clips.slice(0, -1)) expect(clip.text.trimEnd()).toMatch(/\.$/);
   });
   it("stays within Sarvam's limit, even with no spaces at all", () => {
-    for (const text of ["x".repeat(9000), "word ".repeat(2000), "அஆ ".repeat(3000)]) for (const clip of clipsOf([text, text])) expect(clip.text.length).toBeLessThanOrEqual(2500);
+    for (const text of ["x".repeat(9000), "word ".repeat(2000), "அஆ ".repeat(3000)]) for (const clip of clipsOf([text, text])) expect(clip.text.length).toBeLessThanOrEqual(clip.language === "ta" ? 260 : 320);
+  });
+  it("cuts a very long sentence at a comma", () => {
+    const clips = clipsOf([`${"He walked past the old mill, and he waited there a while, ".repeat(12)}and went home.`]);
+    for (const clip of clips.slice(0, -1)) expect(clip.text.trimEnd()).toMatch(/,$/);
   });
   it("gives Tamil and English their own voices", () => {
     expect(clipsOf(["அன்பு", "Love", "அறம்"]).map((c) => c.language)).toEqual(["ta", "en", "ta"]);
@@ -33,6 +37,7 @@ describe("Following the voice", () => {
   const text = ["One two three.", "Four five six.", long];
   const clips = clipsOf(text);
   it("moves through the paragraphs of a clip", () => {
+    const clips = clipsOf(text.slice(0, 2));
     expect(placeIn(clips[0], 0)).toEqual({ paragraph: 0, offset: 0 });
     expect(placeIn(clips[0], 0.75).paragraph).toBe(1);
     expect(placeIn(clips[0], 1)).toEqual({ paragraph: 1, offset: 13 });
