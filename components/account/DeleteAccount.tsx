@@ -37,7 +37,7 @@ export function DeleteAccount() {
       <button type="button" className="button danger" onClick={() => dialog.current?.showModal()}>Delete account</button>
       <dialog ref={dialog} aria-label="Delete your account?" onCancel={(event) => busy && event.preventDefault()}>
         <h2>Delete your account?</h2>
-        <p>This removes your books, reading progress, highlights, notes, chats, avatar and personal details for good. You can&apos;t undo it.</p>
+        <p>This removes your books, reading progress, highlights, notes, chats, avatar, copied voice and personal details for good. You can&apos;t undo it.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
           <button type="button" className="button" disabled={busy} onClick={() => dialog.current?.close()}>Keep my account</button>

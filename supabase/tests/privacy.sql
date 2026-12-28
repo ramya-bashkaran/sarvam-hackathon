@@ -717,12 +717,51 @@ select pg_temp.blocked('a reader saves a voice reply', format('insert into stora
 reset role;
 select pg_temp.expect('the voice bucket is private', (select not public from storage.buckets where id = 'whatsapp-voice'));
 
+-- A voice you love: added only by our server, seen and heard only by its reader, and never shared.
+reset role; set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('a reader may ask to copy a voice', public.claim_voice_copy() = 'ok');
+select pg_temp.blocked('a reader sets their own words', format('select public.set_voice_words(%L, ''{a,b,c,d}'')', auth.uid()));
+select pg_temp.blocked('a reader takes the words', format('select public.take_voice_words(%L)', auth.uid()));
+select pg_temp.blocked('a reader looks in the words table', 'select * from private.voice_words');
+select pg_temp.blocked('a reader adds a voice without consent', format('insert into public.reader_voices (user_id, name, sarvam_id) values (%L, ''Amma'', ''svc-x'')', auth.uid()));
+reset role; set role service_role;
+select public.set_voice_words(:asha, '{mango,river,lamp,window}');
+select pg_temp.expect('the words are there once', public.take_voice_words(:asha) = '{mango,river,lamp,window}');
+select pg_temp.expect('and only once', public.take_voice_words(:asha) is null);
+reset role;
+insert into private.voice_words values (:asha, '{a,b,c,d}', now() - interval '1 second');
+select pg_temp.expect('old words don''t work', private.take_voice_words(:asha) is null);
+insert into public.reader_voices (user_id, name, sarvam_id) values (:asha, 'Amma', 'svc-1') returning id as voice \gset
+select set_config('test.voice', :'voice', false);
+set role authenticated;
+select pg_temp.expect('a reader sees their voice', (select name = 'Amma' from public.reader_voices));
+select pg_temp.blocked('a reader sees Sarvam''s id for it', 'select sarvam_id from public.reader_voices');
+select pg_temp.blocked('a reader changes it', 'update public.reader_voices set name = ''x''');
+select pg_temp.blocked('a reader removes only our half', 'delete from public.reader_voices');
+select pg_temp.expect('one voice at a time', public.claim_voice_copy() = 'have');
+insert into public.narrations (book_id, chapter_position, version, clips, voice_id) values (:'book_id', 0, 'aaaaaaaaaaaaaaaa', 2, :'voice') returning id as loved \gset
+select set_config('request.jwt.claim.sub', :bala, false);
+select pg_temp.expect('another reader sees no voice and no recording of it', (select count(*) = 0 from public.reader_voices) and (select count(*) = 0 from public.narrations where voice_id is not null));
+reset role;
+insert into public.library_entries (user_id, book_id, furthest_chapter) values (:bala, :'book_id', 0) on conflict do nothing;
+set role authenticated;
+insert into public.narrations (book_id, chapter_position, version, clips) values (:'book_id', 0, 'cccccccccccccccc', 2);
+select pg_temp.blocked('another reader uses the voice', format('insert into public.narrations (book_id, chapter_position, version, clips, voice_id) values (%L, 0, ''bbbbbbbbbbbbbbbb'', 2, %L)', :'book_id', current_setting('test.voice')));
+reset role;
+select pg_temp.blocked('even the team shares a loved voice', format('update public.narrations set user_id = null where id = %L', :'loved'));
+delete from public.reader_voices where id = :'voice';
+select pg_temp.expect('its recordings go with it', not exists (select 1 from public.narrations where id = :'loved'));
+set role authenticated;
+select set_config('request.jwt.claim.sub', :asha, false);
+select pg_temp.expect('four tries a day', public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'limit');
+
 -- Signed-out visitors reach nothing.
 reset role; set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.blocked('visitor reads ' || t, 'select * from public.' || t)
-  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','explanations','side_texts','chapter_meanings','saved_meanings','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges','whatsapp_links']) t;
-select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','finish_honey(gen_random_uuid(),''{1}'')','finish_reflex(gen_random_uuid(),''{1}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_side(1)','claim_meaning(1)','meaning_gaps(null,1)','saved_gaps(1)','search_books(null,null,1)','search_saved(null,null,1)','save_explanation(gen_random_uuid(),0,''en'',''x'',''[]'','''')','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())','make_whatsapp_code()','redeem_whatsapp_code(''x'',''+919800000001'')','whatsapp_first_time(''x'')','whatsapp_chat_allowance(gen_random_uuid())','whatsapp_speech_allowance(gen_random_uuid())','whatsapp_voice_allowance(gen_random_uuid())']) f;
+  from unnest(array['books','chapters','library_entries','annotations','profiles','bee_messages','chapter_summaries','chapter_guides','talks','talk_lines','card_drafts','cards','card_links','page_jobs','podcasts','narrations','chapter_moods','explanations','side_texts','chapter_meanings','saved_meanings','reader_days','xp_events','quiz_sets','quizzes','quiz_answers','chapter_words','games','reviews','recalls','groups','group_members','group_posts','follows','badges','whatsapp_links','reader_voices']) t;
+select pg_temp.blocked('visitor calls ' || f, 'select public.' || f) from unnest(array['play_status()','keep_reading()','start_quiz(gen_random_uuid())','answer_quiz(gen_random_uuid(),0,0)','create_game(''ladder'', ''{}'')','finish_match(gen_random_uuid(),9)','guess_word(gen_random_uuid(),0,''x'')','finish_ladder(gen_random_uuid(),''{a,b}'')','finish_honey(gen_random_uuid(),''{1}'')','finish_reflex(gen_random_uuid(),''{1}'')','create_recall(gen_random_uuid(),''en'',''x'',''{a,b}'',0)','answer_recall(gen_random_uuid(),0)','learn_words(gen_random_uuid(),0,''en'')','mark_word(gen_random_uuid(),true)','claim_speech()','claim_decision()','claim_side(1)','claim_meaning(1)','meaning_gaps(null,1)','saved_gaps(1)','search_books(null,null,1)','search_saved(null,null,1)','save_explanation(gen_random_uuid(),0,''en'',''x'',''[]'','''')','claim_narration(gen_random_uuid(),0,1)','groups_list()','group_by_code(''x'')','group_home(gen_random_uuid())','group_talk(gen_random_uuid(),0)','create_group(''x'','''',true,gen_random_uuid(),current_date)','join_group(gen_random_uuid())','link_copy(gen_random_uuid(),gen_random_uuid())','leave_group(gen_random_uuid())','remove_member(gen_random_uuid(),gen_random_uuid())','add_post(gen_random_uuid(),0,''x'')','remove_post(1)','report_post(1)','clear_reports(1)','follow_reader(gen_random_uuid(),true)','my_badges()','leaderboard()','guess_number(gen_random_uuid(),1)','guess_equation(gen_random_uuid(),''x'')','build_word(gen_random_uuid())','make_whatsapp_code()','redeem_whatsapp_code(''x'',''+919800000001'')','whatsapp_first_time(''x'')','whatsapp_chat_allowance(gen_random_uuid())','whatsapp_speech_allowance(gen_random_uuid())','whatsapp_voice_allowance(gen_random_uuid())','claim_voice_copy()','set_voice_words(gen_random_uuid(),''{a,b,c,d}'')','take_voice_words(gen_random_uuid())']) f;
 select pg_temp.blocked('visitor uses AI', 'select public.use_ai_allowance()');
 select pg_temp.blocked('visitor makes a podcast', $$select public.create_podcast(gen_random_uuid(), 0, 'en', '[]')$$);
 select pg_temp.expect('visitor hears nothing', (select count(*) = 0 from storage.objects));

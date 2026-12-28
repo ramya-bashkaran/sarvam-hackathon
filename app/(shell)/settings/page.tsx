@@ -5,6 +5,7 @@ import { LanguageSetting } from "@/components/account/LanguageSetting";
 import { SettingsPanels } from "@/components/account/SettingsPanels";
 import { SoundSettings } from "@/components/account/SoundSettings";
 import { ICONS, SettingsSection } from "@/components/account/SettingsSection";
+import { LovedVoice } from "@/components/loved/LovedVoice";
 import { Bee } from "@/components/bee/Bee";
 import { requireReader } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
@@ -14,8 +15,12 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { reset } = await searchParams;
   const { supabase, reader } = await requireReader();
-  const { data, error } = await supabase.from("profiles").select("language").eq("id", reader.id).maybeSingle<Pick<Profile, "language">>();
+  const [{ data, error }, voice] = await Promise.all([
+    supabase.from("profiles").select("language").eq("id", reader.id).maybeSingle<Pick<Profile, "language">>(),
+    supabase.from("reader_voices").select("name").maybeSingle<{ name: string }>(),
+  ]);
   if (error) throw new Error(`Could not load the settings: ${error.message}`);
+  if (voice.error) throw new Error(`Could not load the voice: ${voice.error.message}`);
   const language = data?.language ?? "en";
 
   return (
@@ -40,6 +45,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         {
           id: "sound", label: "Sound", icon: ICONS.sound,
           content: <SettingsSection id="sound" icon={ICONS.sound} title="Sound" subtitle="Turn the click sounds on or off."><SoundSettings /></SettingsSection>,
+        },
+        {
+          id: "voice", label: "A voice you love", icon: ICONS.voice,
+          content: <SettingsSection id="voice" icon={ICONS.voice} title="A voice you love" subtitle="Hear your books in the voice of someone close to you."><LovedVoice voice={voice.data} isGuest={reader.isGuest} language={language} /></SettingsSection>,
         },
         {
           id: "account", label: "Account", icon: ICONS.account,
