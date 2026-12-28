@@ -6,6 +6,9 @@ import { Avatar } from "@/components/avatar/Avatar";
 import { toTraits } from "@/lib/avatar/traits";
 import type { Person, Reported } from "@/lib/groups/types";
 import { createClient } from "@/lib/supabase/client";
+import styles from "./Circle.module.css";
+import { UsersIcon } from "./GroupIcons";
+import { MemberProfile } from "./MemberProfile";
 
 /** Runs one database function, then shows the page as it now is. */
 function useChange() {
@@ -42,40 +45,72 @@ export function Invite({ code, name }: { code: string; name: string }) {
   );
 }
 
-export function People({ groupId, people, numbers, canRemove }: { groupId: string; people: Person[]; numbers: number[]; canRemove: boolean }) {
+export function People({ groupId, people, numbers, canManage }: { groupId: string; people: Person[]; numbers: number[]; canManage: boolean }) {
+  const router = useRouter();
   const { busy, problem, change } = useChange();
   const [removing, setRemoving] = useState("");
+  const [talking, setTalking] = useState("");
+  const [cannotTalk, setCannotTalk] = useState(false);
+  async function message(other: string) {
+    setTalking(other);
+    setCannotTalk(false);
+    const { data, error } = await createClient().rpc("open_dm_channel", { p_target_user: other });
+    if (error || !data) {
+      setCannotTalk(true);
+      setTalking("");
+      return;
+    }
+    router.push(`/community/chat/${data}`);
+  }
   return (
-    <section className="card stack">
-      <h2>Readers</h2>
+    <section className={styles.panel}>
+      <div className={styles.sectionHead}>
+        <h2><UsersIcon /> Reading circle members</h2>
+        <span className={styles.hint}>{people.length === 1 ? "1 member" : `${people.length} members`}</span>
+      </div>
       {problem && <p className="error" role="alert">{problem}</p>}
-      <ul className="people">
+      {cannotTalk && <p className="error" role="alert">We couldn&apos;t open that chat. They may have blocked you.</p>}
+      <ul className={styles.list}>
         {people.map((p) => {
           const read = numbers.filter((n) => n <= p.reach).length;
+          const progress = read === 0 ? "Not started" : `Chapter ${read} of ${numbers.length}`;
+          const role = p.isOwner ? "Creator" : p.isAdmin ? "Admin" : "Member";
           return (
-            <li key={p.id}>
+            <li key={p.id} className={styles.item} data-me={p.isMe || undefined}>
               <Avatar traits={toTraits(p.avatar)} size={44} />
-              <div className="stack tight">
+              <div className={styles.who}>
                 <span className="row spread">
-                  <strong>{p.name}{p.isMe && " (you)"}</strong>
-                  <span className="muted small">{read === 0 ? "Not started" : `Chapter ${read} of ${numbers.length}`}</span>
+                  <strong className={styles.name}>{p.name}{p.isMe && " (you)"}</strong>
+                  {(p.isAdmin || p.isMe) && <span className={styles.role}>{p.isMe ? "You" : role}</span>}
                 </span>
+                <span className={styles.sub}>{role} · {progress}</span>
                 <progress max={numbers.length} value={read} aria-label={`${p.name}'s progress`} />
-                {!p.isMe && (p.canFollow || p.following || canRemove) && (
-                  <span className="row">
+                <span className={styles.actions}>
+                  <MemberProfile card={{ name: p.name, avatar: p.avatar, bio: p.bio, role, progress }} className="link">
+                    View profile<span className="sr-only"> of {p.name}</span>
+                  </MemberProfile>
+                  {!p.isMe && (
+                    <>
+                    <button className="link" disabled={talking !== ""} onClick={() => void message(p.id)}>Message<span className="sr-only"> {p.name}</span></button>
                     {(p.canFollow || p.following) && (
                       <button className="link" disabled={busy !== ""} onClick={() => void change(p.id, "follow_reader", { other: p.id, wanted: !p.following }, "We couldn't change that. Try again.")}>
                         {p.following ? "Unfollow" : "Follow"}<span className="sr-only"> {p.name}</span>
                       </button>
                     )}
-                    {canRemove && (removing === p.id ? (
+                    {canManage && !p.isOwner && (
+                      <button className="link" disabled={busy !== ""} onClick={() => void change(p.id, "set_member_role", { this_group: groupId, target_member: p.id, new_role: p.isAdmin ? "member" : "admin" }, "We couldn't change their role. Try again.")}>
+                        {p.isAdmin ? "Remove as admin" : "Make admin"}<span className="sr-only"> {p.name}</span>
+                      </button>
+                    )}
+                    {canManage && !p.isOwner && (removing === p.id ? (
                       <>
                         <button className="link danger" disabled={busy !== ""} onClick={() => void change(p.id, "remove_member", { this_group: groupId, member: p.id }, "We couldn't remove them. Try again.")}>Remove, with their posts</button>
                         <button className="link" onClick={() => setRemoving("")}>Cancel</button>
                       </>
                     ) : <button className="link" onClick={() => setRemoving(p.id)}>Remove<span className="sr-only"> {p.name}</span></button>)}
-                  </span>
-                )}
+                    </>
+                  )}
+                </span>
               </div>
             </li>
           );
@@ -112,7 +147,7 @@ export function ReportedPosts({ posts, label }: { posts: Reported[]; label: Reco
   return (
     <details className="card reported">
       <summary>{posts.length === 1 ? "1 post was reported" : `${posts.length} posts were reported`}</summary>
-      <p className="muted small">Only you can see this. A post with three reports is hidden from the group until you decide.</p>
+      <p className="muted small">Only club admins can see this. A post with three reports is hidden from the group until you decide.</p>
       {problem && <p className="error" role="alert">{problem}</p>}
       <ul className="stack">
         {posts.map((p) => (

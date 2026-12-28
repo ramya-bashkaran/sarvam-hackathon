@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Bee } from "@/components/bee/Bee";
 import { CardTile } from "@/components/cards/CardTile";
 import { Drafts, type WaitingDraft } from "@/components/cards/Drafts";
-import { LibraryTabs } from "@/components/library/LibraryTabs";
+import { LibraryHero, LibraryIntro, LibraryStats } from "@/components/library/LibraryIntro";
 import { CARD_COLUMNS, type Card, type CardDraft } from "@/lib/cards/types";
 import { requireReader } from "@/lib/supabase/server";
 
@@ -25,12 +25,16 @@ export default async function CardsPage() {
 
   return (
     <>
-      <h1>Library</h1>
-      <LibraryTabs current="cards" />
+      <LibraryIntro current="cards" subtitle="The ideas you keep from every book, ready to practise." />
+      <LibraryStats stats={[{ label: "Total cards", value: cards.length }, { label: "Books covered", value: new Set(cards.map((c) => c.book_title)).size }, { label: "Waiting to keep", value: drafts.length }]} />
       {drafts.length > 0 && <Drafts drafts={drafts} />}
       {cards.length > 0 ? (
         <>
-        <p><Link className="button" href="/practise">Practise your cards</Link></p>
+        <LibraryHero tag="Make it stick" title="Practise your cards" text="A few minutes of recall a day turns what you read into what you know." href="/practise" action="Practise your cards" />
+        <div className="lib-section-head">
+          <h2>Your cards</h2>
+          <span className="muted">{cards.length} {cards.length === 1 ? "card" : "cards"}</span>
+        </div>
         <ul className="model-cards">{cards.map((card) => <li key={card.id}><CardTile card={card} /></li>)}</ul>
         </>
       ) : drafts.length === 0 && (

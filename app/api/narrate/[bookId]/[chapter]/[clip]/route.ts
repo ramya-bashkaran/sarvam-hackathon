@@ -46,9 +46,10 @@ export async function GET(httpRequest: Request, { params }: RouteContext<"/api/n
     const clip = clips[number];
     if (!clip) return problem(404, "We couldn't find that part of the book.");
 
-    // The voice the reader copied. When they have none, or deleted it, the storyteller reads.
-    const loved = new URL(httpRequest.url).searchParams.get("voice") === "loved"
-      ? (must(await supabase.from("reader_voices").select("id").maybeSingle()) as { id: string } | null)
+    // The voice the reader copied. When it isn't theirs, or they deleted it, the storyteller reads.
+    const asking = new URL(httpRequest.url).searchParams.get("voice");
+    const loved = z.uuid().safeParse(asking).success
+      ? (must(await supabase.from("reader_voices").select("id").eq("id", asking!).maybeSingle()) as { id: string } | null)
       : null;
     const version = createHash("sha256").update(JSON.stringify([loved ? loved.id : STORYTELLERS, READING, clips.map((c) => c.text)])).digest("hex").slice(0, 16);
     const find = async () => must(await supabase.from("narrations").select("id, user_id, folder").eq("book_id", asked.bookId).eq("chapter_position", chapter).eq("version", version)

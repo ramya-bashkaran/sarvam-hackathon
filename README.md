@@ -23,6 +23,8 @@ We forget most of what we read. A summary doesn't help much, because somebody el
 
 In Readora you finish a chapter and talk it through with **BookieBee**, a bee who has read it too. The conversation becomes a **mental model card**: the idea, when to use it, when it fails, and an example from your own life. Later, BookieBee describes a real situation and asks which of your cards fits.
 
+When you want to learn something new from scratch or explore beyond a book, meet **Professor Bee** — an independent robotic AI tutor with web-assisted research and a spoken bilingual classroom.
+
 ## What you can do
 
 <table>
@@ -50,6 +52,18 @@ In Readora you finish a chapter and talk it through with **BookieBee**, a bee wh
 
 There is more inside: cards and words that come back after 1, 3, 7 and 21 days, streaks, eight badges, weekly rankings, a weekly reading report, and a suggestion for your next book.
 
+## Professor Bee — AI Tutor & Web-Assisted Teaching
+
+Professor Bee is Readora's AI tutor with a graduation cap, tiny holographic globe, glowing cyber wings and a magical teaching book. It teaches any concept, subject or book chapter from zero using Sarvam AI and server-side web research.
+
+- **Four learning modes:**
+  1. *Teach me anything:* General concepts, science, math, history and programming across beginner, intermediate and advanced levels.
+  2. *Teach from my book:* Deepen reading with live external research while strictly respecting chapter spoiler boundaries.
+  3. *Research a topic:* Explore current discoveries, multi-perspective insights and verifiable web citations.
+  4. *Voice classroom:* Talk with Professor Bee hands-free in English and Tamil with live audio waveforms.
+- **7-stage Socratic learning journey:** Concept Intro → Real-world Analogy → Technical Breakdown → Concrete Example / Diagram → Knowledge Check → Quiz & Challenge → Verified Sources.
+- **Source citations:** Cites real retrieved web references with domain badges and never invents sources.
+
 ## Eight genres, eight looks
 
 Sarvam works out the genre of a book you add. The colours, the lettering and the bee change to match, and you can always pick another look.
@@ -65,6 +79,8 @@ Every AI feature in Readora runs on Sarvam.
 | Talking out loud with BookieBee | Voice Agents | [`components/talk/useVoice.ts`](components/talk/useVoice.ts), [setup](docs/voice-agent.md) |
 | BookieBee on WhatsApp, by text or voice note | Chat, `saaras:v4` and `bulbul:v4-flash`, through Twilio | [`lib/whatsapp`](lib/whatsapp), [setup](docs/whatsapp.md) |
 | Chat, and talking by typing | `sarvam-105b-conversations` | [`lib/bee`](lib/bee), [`lib/talk`](lib/talk) |
+| Professor Bee AI Tutor reasoning & web tool calling | `sarvam-105b` | [`lib/tutor`](lib/tutor), [`app/api/tutor`](app/api/tutor), [`components/tutor`](components/tutor) |
+| Professor Bee Voice Classroom (STT & TTS) | `saaras:v4` and `bulbul:v4-flash` | [`app/api/tutor/voice`](app/api/tutor/voice), [`components/tutor/VoiceClassroom.tsx`](components/tutor/VoiceClassroom.tsx) |
 | Genre, summaries, cards, quizzes, word games, recall, podcast scripts, avatar suggestions | `sarvam-105b` | [`lib/cards`](lib/cards), [`lib/quiz`](lib/quiz), [`lib/podcast`](lib/podcast) |
 | Reading jumbled PDFs, scans and photos of pages | Document AI | [`lib/sarvam/documents.ts`](lib/sarvam/documents.ts) |
 | The two podcast voices, and books read aloud | `bulbul:v4-flash` | [`lib/sarvam/speech.ts`](lib/sarvam/speech.ts) |

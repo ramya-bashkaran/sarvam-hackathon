@@ -17,6 +17,9 @@ export async function DELETE() {
     // First, while we still know its id at Sarvam. If this fails, the account stays, so the voice can still be deleted.
     await removeLovedVoice(admin, reader.id);
     await removeAudio(admin, reader.id);
+    // A book on a club shelf can't be deleted, so the shelf rows go first.
+    const shelf = await admin.from("group_books").delete().eq("added_by", reader.id);
+    if (shelf.error) throw shelf.error;
     const { error } = await admin.auth.admin.deleteUser(reader.id);
     if (error) throw error;
   } catch (error) {

@@ -1,0 +1,24 @@
+.bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.input {
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--radius, 8px);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  min-width: 180px;
+  text-transform: lowercase;
+}
+
+.error {
+  color: var(--danger, #dc2626);
+  font-size: 0.8rem;
+  width: 100%;
+}

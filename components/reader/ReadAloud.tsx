@@ -84,9 +84,9 @@ export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfi
     };
     void find(8);
   }, []);
-  /** What the reader calls the voice they copied. Empty when they have none, and then the storyteller reads. */
-  const [lovedName, setLovedName] = useState("");
-  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(`/api/narrate/${bookId}/${chapter}`, clips.length, onTime, 2, loved ? "?voice=loved" : "", onLoad);
+  /** The voices the reader copied. Empty when they have none, and then the storyteller reads. */
+  const [voices, setVoices] = useState<{ id: string; name: string }[]>([]);
+  const { state, turn, speed, problem, play, pause, resume, changeSpeed } = usePlayer(`/api/narrate/${bookId}/${chapter}`, clips.length, onTime, 2, loved ? `?voice=${loved}` : "", onLoad);
   const started = useRef<Spot | null>(null);
 
   const go = useCallback((clip: number, played = 0) => {
@@ -97,7 +97,7 @@ export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfi
 
   useEffect(() => {
     let left = false;
-    void createClient().from("reader_voices").select("name").maybeSingle<{ name: string }>().then(({ data }) => { if (!left && data) setLovedName(data.name); });
+    void createClient().from("reader_voices").select("id, name").order("created_at").returns<{ id: string; name: string }[]>().then(({ data }) => { if (!left && data) setVoices(data); });
     return () => { left = true; };
   }, []);
 
@@ -155,10 +155,10 @@ export function ReadAloud({ bookId, chapter, title, bookTitle, paragraphs, outfi
           <button className="round main" aria-label={busy ? "Pause" : "Play"} onClick={busy ? pause : resume}><Icon name={busy ? "pause" : "play"} /></button>
           <button className="round" aria-label="Skip a part" disabled={turn >= clips.length - 1} onClick={() => go(turn + 1)}><Icon name="skip" /></button>
           <select aria-label="Speed" value={speed} onChange={(e) => changeSpeed(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}</select>
-          {lovedName && (
-            <select className="who" aria-label="Voice" value={loved ? "loved" : ""} onChange={(e) => change({ loved: e.target.value === "loved" })}>
+          {voices.length > 0 && (
+            <select className="who" aria-label="Voice" value={loved} onChange={(e) => change({ loved: e.target.value })}>
               <option value="">Storyteller</option>
-              <option value="loved">{lovedName}</option>
+              {voices.map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
             </select>
           )}
         </>

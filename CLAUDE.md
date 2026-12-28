@@ -63,7 +63,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 3 | Voice BookieBee | Live conversation in Tamil and English. It looks things up in the book, never past the reader's chapter |
 | 3 | Mental model cards | Drafted from the conversation, linked across books. A card can be shared as a picture, made on the reader's device. Their own example and next step stay out unless they tick a box |
 | 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following and each word lighting up |
-| 3 | A voice you love | An adult agrees aloud and reads four new words, live. Books are then read aloud in their voice, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
+| 3 | A voice you love | An adult agrees aloud and reads four new words, live. A reader can keep up to three voices. Books are then read aloud in the one they pick, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
 | 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
 | 3 | Recommendations | Next book from ready books and the reader's library |
@@ -99,7 +99,7 @@ No new features after 2 PM on Dec 29. Aim to submit by 6 PM. The live link must 
 
 - Running out of lives never blocks reading, BookieBee or cards. Lives apply only to quizzes and challenges.
 - Uploaded books, notes, conversations and progress are private by default. Sharing is always the reader's choice.
-- Groups never share uploaded text. A group reads a ready book, or each member uploads their own copy. Members see each other's name, avatar, chapter in that book, and XP each week and month. Following is off until a reader allows it.
+- Groups share ready books by default. Additionally, a group admin may share one of their own uploaded books to their group's shelf after confirming they have the right to share it with the group (the confirmation does not remove the copyright risk). The shared book is readable only by active group members and remains private to everyone else.
 - Ready books must be out of copyright, including the translation or commentary.
 - BookieBee answers from the book and links to the passage. If the book does not say, it says so. General knowledge is labelled.
 - Avoid spoilers past the reader's chapter, unless they ask for a full-book discussion. Enforce this on the server, not only in the prompt.
@@ -176,6 +176,7 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | `meaning` | 2,000 thousand characters read, where a search counts as one | 10,000 thousand |
 | `voice_copy` | 4 tries at copying a voice | 30 tries |
 | `whatsapp_voice` | 10 voice replies on WhatsApp | 60 voice replies |
+| `tutor` | 50 Professor Bee turns | 1,500 turns |
 
 Example: `update private.daily_limits set per_reader = 5, everyone = 10 where name = 'voice';`
 

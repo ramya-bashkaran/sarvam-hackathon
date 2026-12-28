@@ -11,12 +11,11 @@ import { Lives } from "@/components/play/Lives";
 import { NextRead } from "@/components/insights/NextRead";
 import { ReadingTime } from "@/components/insights/ReadingTime";
 import { Strengths } from "@/components/insights/Strengths";
-import { StreakWeeks } from "@/components/insights/StreakWeeks";
 import { Week } from "@/components/insights/Week";
 import { addDays } from "@/lib/groups/types";
 import { getDays, getStrengths, getWeek } from "@/lib/insights/load";
 import { recommend } from "@/lib/insights/recommend";
-import { ENOUGH, fill, longestStreak, monday } from "@/lib/insights/report";
+import { ENOUGH, fill, monday } from "@/lib/insights/report";
 import { getLibrary, getReadyBooks, notIn } from "@/lib/library";
 import { today } from "@/lib/recall/types";
 import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
@@ -244,13 +243,6 @@ export default async function HomePage() {
           </section>
 
           <section className={styles.grid}>
-            <div className={`${styles.panel} ${styles.rise}`} style={step(12)}>
-              <div className={styles.sectionHead}>
-                <h2>Your streak</h2>
-                <Link href="/insights">Your reading</Link>
-              </div>
-              <StreakWeeks days={fill(days, addDays(monday(now), -28), now)} streak={status.streak} longest={Math.max(longestStreak(days), status.streak)} />
-            </div>
             <div className={`${styles.panel} ${styles.rise}`} style={step(13)}>
               <div className={styles.sectionHead}>
                 <h2>Your books</h2>

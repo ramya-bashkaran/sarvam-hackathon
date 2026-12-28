@@ -14,7 +14,7 @@ export default async function NewGroupPage() {
     <>
       <h1>Start a group</h1>
       {library.length === 0 ? <p className="notice">Pick a book first. <Link href="/library">Open your library</Link> and choose a free classic, or add your own.</p> : (
-        <GroupForm readerId={reader.id} today={today()} books={library.map((i) => ({ id: i.book_id, title: i.books.title, ready: i.books.owner_id === null }))}
+        <GroupForm readerId={reader.id} today={today()} books={library.map((i) => ({ id: i.book_id, title: i.books.title, author: i.books.author, ready: i.books.owner_id === null }))}
           shown={{ name: profile.data?.display_name ?? "", canBeFollowed: profile.data?.can_be_followed ?? false }} />
       )}
     </>

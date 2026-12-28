@@ -144,7 +144,11 @@ describe("using and deleting a voice", () => {
   const steps: string[] = [];
   const admin = (row: object | null) => ({
     from: (table: string) => ({
-      select: () => ({ eq: () => (table === "narrations" ? Promise.resolve({ data: [{ id: "n1" }], error: null }) : { maybeSingle: async () => ({ data: row, error: null }) }) }),
+      select: () => ({ eq: () => {
+        if (table === "narrations") return Promise.resolve({ data: [{ id: "n1" }], error: null });
+        const rows = Promise.resolve({ data: row ? [row] : [], error: null });
+        return Object.assign(rows, { eq: () => rows });
+      } }),
       delete: () => ({ eq: async (_: string, id: string) => (steps.push(`row ${id}`), { data: null, error: null }) }),
     }),
     storage: { from: () => ({ list: async (path: string) => ({ data: path === "u1/n1" ? [{ name: "0.mp3" }] : [], error: null }), remove: async (files: string[]) => (steps.push(...files), { data: [], error: null }) }) },
@@ -165,6 +169,10 @@ describe("using and deleting a voice", () => {
     fetchMock.mockImplementation(async () => new Response("{}", { status: 500 }));
     await expect(removeLovedVoice(admin({ id: "v1", sarvam_id: "svc-1" }), "u1")).rejects.toThrow();
     expect(steps).toEqual([]);
+  });
+  it("can delete just one of the voices", async () => {
+    expect(await removeLovedVoice(admin({ id: "v1", sarvam_id: "svc-1" }), "u1", "v1")).toBe(true);
+    expect(steps).toEqual(["u1/n1/0.mp3", "row v1"]);
   });
   it("does nothing for a reader without one", async () => {
     expect(await removeLovedVoice(admin(null), "u1")).toBe(false);

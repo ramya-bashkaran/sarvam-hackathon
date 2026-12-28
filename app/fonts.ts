@@ -1,5 +1,5 @@
 import {
-  Baloo_Thambi_2, Chakra_Petch, Cinzel, Grenze_Gotisch, IM_Fell_English, Literata, Mukta_Malar, Noto_Serif_Tamil, Playfair_Display, Special_Elite,
+  Baloo_Thambi_2, Chakra_Petch, Cinzel, DM_Sans, Grenze_Gotisch, IM_Fell_English, Literata, Mukta_Malar, Noto_Serif_Tamil, Playfair_Display, Special_Elite,
 } from "next/font/google";
 
 // Baloo Thambi and Mukta Malar cover Tamil and English in one design.
@@ -16,4 +16,8 @@ const horror = Grenze_Gotisch({ subsets: ["latin"], variable: "--font-horror", p
 const mystery = Special_Elite({ subsets: ["latin"], weight: "400", variable: "--font-mystery", preload: false });
 const history = IM_Fell_English({ subsets: ["latin"], weight: "400", variable: "--font-history", preload: false });
 
-export const fontVariables = [display, ui, book, bookTamil, scifi, fantasy, romance, horror, mystery, history].map((f) => f.variable).join(" ");
+// "A voice you love" in Settings.
+const lovedBody = DM_Sans({ subsets: ["latin"], variable: "--font-loved-body", preload: false });
+const lovedTitle = Playfair_Display({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-loved-title", preload: false });
+
+export const fontVariables = [display, ui, book, bookTamil, scifi, fantasy, romance, horror, mystery, history, lovedBody, lovedTitle].map((f) => f.variable).join(" ");

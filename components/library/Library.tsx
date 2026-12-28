@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { MagicSearch } from "@/components/search/MagicSearch";
+import magic from "@/components/search/MagicSearch.module.css";
 import { Results } from "@/components/search/Results";
 import { useSearch } from "@/components/search/useSearch";
 import type { DriveNotice } from "@/lib/account";
@@ -12,7 +14,7 @@ import type { Book, LibraryItem, Shelf } from "@/lib/types";
 import { AddBook } from "./AddBook";
 import { BookCover } from "./BookCover";
 import { EditBook } from "./EditBook";
-import { LibraryTabs } from "./LibraryTabs";
+import { LibraryHero, LibraryIntro, LibraryStats } from "./LibraryIntro";
 import { ReadyBooks } from "./ReadyBooks";
 
 const SHELVES: { key: Shelf | "all"; label: string }[] = [
@@ -21,6 +23,8 @@ const SHELVES: { key: Shelf | "all"; label: string }[] = [
   { key: "want", label: "Want to read" },
   { key: "finished", label: "Finished" },
 ];
+
+const STATUS: Record<Shelf, string> = { reading: "Reading", want: "Want to read", finished: "Finished ✓" };
 
 const SORTS = {
   recent: { label: "Recently opened", compare: (a: LibraryItem, b: LibraryItem) => (b.last_opened_at ?? b.added_at).localeCompare(a.last_opened_at ?? a.added_at) },
@@ -39,6 +43,12 @@ export function Library({ items, ready, readerId, drive }: { items: LibraryItem[
   const inside = useSearch();
   const [editing, setEditing] = useState<LibraryItem | null>(null);
   const [error, setError] = useState("");
+
+  const counts = useMemo(() => ({
+    reading: items.filter((i) => i.shelf === "reading").length,
+    finished: items.filter((i) => i.shelf === "finished").length,
+    next: items.filter((i) => i.shelf === "reading").sort(SORTS.recent.compare)[0],
+  }), [items]);
 
   const authors = useMemo(() => {
     const list = items.map((i) => i.books.author.trim()).filter(Boolean);
@@ -77,11 +87,25 @@ export function Library({ items, ready, readerId, drive }: { items: LibraryItem[
 
   return (
     <>
-      <h1>Library</h1>
-      <LibraryTabs current="books" />
+      <LibraryIntro current="books" subtitle="Every book is a new world waiting to be explored." />
       <AddBook drive={drive} />
       {items.length > 0 && (
         <>
+          <LibraryStats stats={[{ label: "Total books", value: items.length }, { label: "Currently reading", value: counts.reading }, { label: "Finished", value: counts.finished }]} />
+          {counts.next && (
+            <LibraryHero
+              tag="Pick up where you left off"
+              title={counts.next.books.title}
+              text={counts.next.percent > 0 ? `You are ${counts.next.percent}% of the way through. A little reading every day takes you a long way.` : "Your next chapter awaits."}
+              href={`/read/${counts.next.book_id}`}
+              action="Continue reading"
+              theme={counts.next.theme_override ?? counts.next.books.genre}
+            />
+          )}
+          <div className="lib-section-head">
+            <h2>Explore your collection</h2>
+            <span className="muted" aria-live="polite">{shown.length} {shown.length === 1 ? "book" : "books"}</span>
+          </div>
           <div className="filter-system">
             <div className="criteria-shelf-bar">
               <div className="tabs" role="group" aria-label="Shelf">
@@ -98,83 +122,51 @@ export function Library({ items, ready, readerId, drive }: { items: LibraryItem[
               </div>
             </div>
 
-            <div className="criteria-controls">
-              <form role="search" className="search-bar-wrap" onSubmit={(e) => { e.preventDefault(); inside.run(search); }}>
-                <span className="search-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                  </svg>
-                </span>
-                <input
-                  type="search"
-                  className="search-input"
-                  maxLength={MAX_SEARCH}
-                  placeholder="A title, or something you remember"
-                  aria-label="Search your library"
-                  value={search}
-                  onChange={(e) => typed(e.target.value)}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    className="search-clear-btn"
-                    onClick={() => typed("")}
-                    aria-label="Clear search text"
-                  >
-                    ✕
-                  </button>
-                )}
-              </form>
-
-              <div className="criteria-dropdowns">
+            <MagicSearch
+              text={search}
+              onText={typed}
+              maxLength={MAX_SEARCH}
+              label={search.trim() ? `Searching: ${search.trim()}` : "Search your library…"}
+              placeholder="A title, or something you remember"
+              inputLabel="Search your library"
+              applyLabel="Show books"
+              onSubmit={() => inside.run(search)}
+              onClear={resetFilters}
+            >
+              <div className={magic.pair}>
                 {authors.length > 0 && (
-                  <div className="criteria-select-wrap">
-                    <label className="criteria-label" htmlFor="filter-author">Author</label>
-                    <select
-                      id="filter-author"
-                      aria-label="Filter by author"
-                      value={author}
-                      onChange={(e) => setAuthor(e.target.value)}
-                    >
+                  <label className={magic.field}>
+                    <span>Author</span>
+                    <select value={author} onChange={(e) => setAuthor(e.target.value)}>
                       <option value="all">All authors ({authors.length})</option>
                       {authors.map((a) => (
                         <option key={a} value={a}>{a}</option>
                       ))}
                     </select>
-                  </div>
+                  </label>
                 )}
-
-                <div className="criteria-select-wrap">
-                  <label className="criteria-label" htmlFor="filter-genre">Genre</label>
-                  <select
-                    id="filter-genre"
-                    aria-label="Filter by genre"
-                    value={genre}
-                    onChange={(e) => setGenre(e.target.value)}
-                  >
-                    <option value="all">All genres</option>
-                    {THEME_KEYS.map((key) => (
-                      <option key={key} value={key}>{THEMES[key].name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="criteria-select-wrap">
-                  <label className="criteria-label" htmlFor="filter-sort">Sort by</label>
-                  <select
-                    id="filter-sort"
-                    aria-label="Sort by"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}
-                  >
+                <label className={magic.field}>
+                  <span>Sort by</span>
+                  <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>
                     {Object.entries(SORTS).map(([key, { label }]) => (
                       <option key={key} value={key}>{label}</option>
                     ))}
                   </select>
-                </div>
+                </label>
               </div>
-            </div>
+
+              <fieldset className={magic.field}>
+                <legend>Choose your genre</legend>
+                <div className={magic.options}>
+                  <button type="button" className={magic.chip} aria-pressed={genre === "all"} onClick={() => setGenre("all")}>All genres</button>
+                  {THEME_KEYS.map((key) => (
+                    <button key={key} type="button" className={magic.chip} aria-pressed={genre === key} onClick={() => setGenre(genre === key ? "all" : key)}>
+                      {THEMES[key].name}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </MagicSearch>
 
             {hasActiveFilters && (
               <div className="active-criteria-bar" aria-label="Filters in use">
@@ -220,20 +212,28 @@ export function Library({ items, ready, readerId, drive }: { items: LibraryItem[
             <p className="muted">No books match. Try another shelf or search.</p>
           ) : (
             <ul className="shelf">
-              {shown.map((item) => (
-                <li key={item.book_id}>
-                  <Link href={`/read/${item.book_id}`} aria-label={`Read ${item.books.title}`}>
-                    <BookCover book={item.books} theme={item.theme_override ?? item.books.genre} />
-                  </Link>
-                  <progress max={100} value={item.percent} aria-label={`${item.percent}% read`} />
-                  <div className="row tight">
-                    <select aria-label={`Shelf for ${item.books.title}`} value={item.shelf} onChange={(e) => void move(item, e.target.value as Shelf)}>
-                      {SHELVES.slice(1).map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
-                    </select>
-                    <button className="link" aria-label={`Edit ${item.books.title}`} onClick={() => setEditing(item)}>Edit</button>
-                  </div>
-                </li>
-              ))}
+              {shown.map((item) => {
+                const theme = item.theme_override ?? item.books.genre;
+                return (
+                  <li key={item.book_id}>
+                    <div className="book-cover">
+                      <Link href={`/read/${item.book_id}`} aria-label={`Read ${item.books.title}`}>
+                        <BookCover book={item.books} theme={theme} />
+                      </Link>
+                      <span className="book-status">{STATUS[item.shelf]}</span>
+                    </div>
+                    <div className="book-progress"><span>Reading progress</span><span>{item.percent}%</span></div>
+                    <progress max={100} value={item.percent} aria-label={`${item.percent}% read`} />
+                    <span className="book-genre">{THEMES[theme].name}</span>
+                    <div className="row tight">
+                      <select aria-label={`Shelf for ${item.books.title}`} value={item.shelf} onChange={(e) => void move(item, e.target.value as Shelf)}>
+                        {SHELVES.slice(1).map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                      <button className="link" aria-label={`Edit ${item.books.title}`} onClick={() => setEditing(item)}>Edit</button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </>

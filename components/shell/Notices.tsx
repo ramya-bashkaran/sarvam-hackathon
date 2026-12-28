@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Glyph, type GlyphName } from "@/components/Glyph";
 import type { Notice } from "@/lib/notices";
 
-const ICONS: Record<Notice["kind"], GlyphName> = { cards: "cards", streak: "flame", group: "chat" };
+const ICONS: Record<Notice["kind"], GlyphName> = { cards: "cards", streak: "flame", group: "chat", chat: "chat", member: "users" };
 
 export function Notices({ list, className, onGo }: { list: Notice[]; className: string; onGo: () => void }) {
   return (

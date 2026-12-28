@@ -1,0 +1,133 @@
+.stageCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  margin: 0.75rem 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stageCard[data-stage="intro"] {
+  border-left: 4px solid #3b82f6;
+}
+
+.stageCard[data-stage="analogy"] {
+  border-left: 4px solid #8b5cf6;
+}
+
+.stageCard[data-stage="depth"] {
+  border-left: 4px solid #06b6d4;
+  background: color-mix(in srgb, var(--surface) 96%, #06b6d4 4%);
+}
+
+.stageCard[data-stage="example"] {
+  border-left: 4px solid #10b981;
+}
+
+.stageCard[data-stage="check"] {
+  border-left: 4px solid #f59e0b;
+}
+
+.stageCard[data-stage="quiz"] {
+  border-left: 4px solid #ec4899;
+}
+
+.stageCard[data-stage="sources"] {
+  border-left: 4px solid #6366f1;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.stageBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 80%, var(--accent) 20%);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.stepIndicator {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.content {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Collapsible technical depth toggle */
+.depthToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: color-mix(in srgb, var(--surface) 75%, var(--accent) 25%);
+  border: 1px solid color-mix(in srgb, var(--line) 60%, var(--accent) 40%);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-top: 0.25rem;
+}
+
+.depthToggle:hover {
+  background: color-mix(in srgb, var(--surface) 60%, var(--accent) 40%);
+}
+
+.depthCollapsible {
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--line);
+  animation: fadeIn 0.2s ease;
+}
+
+.nextStageAction {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+.nextStageBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  padding: 0.3rem 0.8rem;
+  min-height: 36px;
+  border-radius: 8px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

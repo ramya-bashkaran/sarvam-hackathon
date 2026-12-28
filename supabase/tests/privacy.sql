@@ -748,7 +748,11 @@ select pg_temp.expect('a reader sees their voice', (select name = 'Amma' from pu
 select pg_temp.blocked('a reader sees Sarvam''s id for it', 'select sarvam_id from public.reader_voices');
 select pg_temp.blocked('a reader changes it', 'update public.reader_voices set name = ''x''');
 select pg_temp.blocked('a reader removes only our half', 'delete from public.reader_voices');
-select pg_temp.expect('one voice at a time', public.claim_voice_copy() = 'have');
+select pg_temp.expect('a second voice is allowed', public.claim_voice_copy() = 'ok');
+reset role;
+insert into public.reader_voices (user_id, name, sarvam_id) values (:asha, 'Appa', 'svc-2'), (:asha, 'Paati', 'svc-3');
+set role authenticated;
+select pg_temp.expect('three voices at most', public.claim_voice_copy() = 'have');
 insert into public.narrations (book_id, chapter_position, version, clips, voice_id) values (:'book_id', 0, 'aaaaaaaaaaaaaaaa', 2, :'voice') returning id as loved \gset
 select set_config('request.jwt.claim.sub', :bala, false);
 select pg_temp.expect('another reader sees no voice and no recording of it', (select count(*) = 0 from public.reader_voices) and (select count(*) = 0 from public.narrations where voice_id is not null));
@@ -763,7 +767,7 @@ delete from public.reader_voices where id = :'voice';
 select pg_temp.expect('its recordings go with it', not exists (select 1 from public.narrations where id = :'loved'));
 set role authenticated;
 select set_config('request.jwt.claim.sub', :asha, false);
-select pg_temp.expect('four tries a day', public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'limit');
+select pg_temp.expect('four tries a day', public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'ok' and public.claim_voice_copy() = 'limit');
 
 -- Signed-out visitors reach nothing.
 reset role; set role anon;

@@ -15,8 +15,8 @@ const BURST = Array.from({ length: 12 }, (_, i) => {
   return { x: `${Math.round(Math.cos(angle) * reach)}px`, y: `${Math.round(Math.sin(angle) * reach)}px`, symbol: ["✦", "✧"][i % 2] };
 });
 
-/** Draws the reader. They can describe themselves for a first version, then change every part. */
-export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: unknown }) {
+/** Draws the reader. They can describe themselves for a first version, then change every part. `onSaved` runs once the avatar is saved. */
+export function AvatarBuilder({ readerId, saved, onSaved }: { readerId: string; saved: unknown; onSaved?: () => void }) {
   const router = useRouter();
   const [traits, setTraits] = useState(() => toTraits(saved));
   // Each change bumps this, which replays the bee's fly-in and the avatar's pop.
@@ -69,6 +69,7 @@ export function AvatarBuilder({ readerId, saved }: { readerId: string; saved: un
     setCelebrate(true);
     setBurst((n) => n + 1);
     router.refresh();
+    onSaved?.();
   }
 
   function surprise() {

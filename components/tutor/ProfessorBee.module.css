@@ -1,0 +1,399 @@
+.wrapper {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.root {
+  position: relative;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--accent, #e69d00) 22%, transparent));
+  transition: transform 0.25s ease;
+}
+
+.root[data-animated="true"] {
+  will-change: transform;
+}
+
+/* Base floating animation */
+.root[data-animated="true"]:not([data-action="celebrating"]):not([data-action="happy"]) {
+  animation: floatHover 3.2s ease-in-out infinite;
+}
+
+/* Wing animation */
+.wingLeft, .wingRight {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  transition: transform 0.2s ease;
+}
+
+.root[data-animated="true"] .wingLeft {
+  animation: flutterLeft 0.16s ease-in-out infinite alternate;
+}
+
+.root[data-animated="true"] .wingRight {
+  animation: flutterRight 0.16s ease-in-out infinite alternate;
+}
+
+/* Holographic Globe */
+.holoGlobe {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.root[data-animated="true"] .holoGlobe {
+  animation: globeBob 2.8s ease-in-out infinite alternate;
+}
+
+.globeRing {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.root[data-animated="true"] .globeRing {
+  animation: globeSpin 6s linear infinite;
+}
+
+/* Magical Teaching Book */
+.magicBook {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.root[data-animated="true"] .magicBook {
+  animation: bookHover 2.4s ease-in-out infinite alternate;
+}
+
+.magicSparkles {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.root[data-animated="true"] .magicSparkles {
+  animation: sparkleGlow 1.8s ease-in-out infinite alternate;
+}
+
+/* Antenna tips glow */
+.antennaTip {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.root[data-animated="true"] .antennaTip {
+  animation: pulseGlow 1.4s ease-in-out infinite alternate;
+}
+
+/* Action: Thinking */
+.root[data-action="thinking"] {
+  animation: tiltThink 2.4s ease-in-out infinite alternate !important;
+}
+
+.thoughtParticles {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: riseAndFade 2s ease-in-out infinite;
+}
+
+/* Action: Searching Web */
+.root[data-action="searching_web"] .holoGlobe {
+  animation: globeFastSpin 1.2s ease-in-out infinite alternate !important;
+}
+
+.searchRays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radarPulse 1.4s linear infinite;
+}
+
+.root[data-action="searching_web"] .wingLeft,
+.root[data-action="searching_web"] .wingRight {
+  animation-duration: 0.08s !important;
+}
+
+/* Action: Explaining */
+.root[data-action="explaining"] {
+  animation: explainBob 1.6s ease-in-out infinite alternate !important;
+}
+
+.soundWaves {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: soundPulse 1.2s ease-out infinite;
+}
+
+/* Action: Quizzing */
+.root[data-action="quizzing"] {
+  animation: alertPerk 1.8s ease-in-out infinite alternate !important;
+}
+
+.quizBadge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: badgeBounce 1.5s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+/* Action: Celebrating / Happy */
+.root[data-action="celebrating"],
+.root[data-action="happy"] {
+  animation: celebrateJump 0.8s cubic-bezier(0.28, 0.84, 0.42, 1) infinite alternate !important;
+}
+
+.confetti {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: confettiBurst 1.2s ease-out infinite;
+}
+
+/* Speech Bubble */
+.bubble {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #24323a);
+  border: 2px solid color-mix(in srgb, var(--accent, #e69d00) 40%, var(--surface, #fff));
+  border-radius: 14px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+  z-index: 10;
+  animation: popIn 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 6px 6px 0;
+  border-style: solid;
+  border-color: var(--surface, #ffffff) transparent transparent;
+}
+
+.bubble::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 7px 7px 0;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent, #e69d00) 40%, var(--surface, #fff)) transparent transparent;
+  z-index: -1;
+}
+
+/* Keyframe definitions */
+@keyframes floatHover {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1.5deg);
+  }
+}
+
+@keyframes flutterLeft {
+  0% {
+    transform: rotate(0deg) skewX(0deg);
+  }
+  100% {
+    transform: rotate(-18deg) skewX(-12deg);
+  }
+}
+
+@keyframes flutterRight {
+  0% {
+    transform: rotate(0deg) skewX(0deg);
+  }
+  100% {
+    transform: rotate(18deg) skewX(12deg);
+  }
+}
+
+@keyframes globeBob {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    transform: translateY(-5px) scale(1.05);
+  }
+}
+
+@keyframes globeSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes globeFastSpin {
+  0% {
+    transform: scale(0.95) rotate(0deg);
+  }
+  100% {
+    transform: scale(1.12) rotate(180deg);
+  }
+}
+
+@keyframes bookHover {
+  0% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(-6px) rotate(3deg);
+  }
+}
+
+@keyframes sparkleGlow {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes pulseGlow {
+  0% {
+    opacity: 0.6;
+    filter: drop-shadow(0 0 2px #00e5ff);
+  }
+  100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 7px #00e5ff);
+  }
+}
+
+@keyframes tiltThink {
+  0% {
+    transform: translateY(-2px) rotate(-6deg);
+  }
+  100% {
+    transform: translateY(-7px) rotate(4deg);
+  }
+}
+
+@keyframes riseAndFade {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.8);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(1.2);
+  }
+}
+
+@keyframes radarPulse {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.1;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes explainBob {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    transform: translateY(-6px) scale(1.03);
+  }
+}
+
+@keyframes soundPulse {
+  0% {
+    opacity: 0.2;
+    transform: scaleX(0.7);
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.1;
+    transform: scaleX(1.3);
+  }
+}
+
+@keyframes alertPerk {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+
+@keyframes badgeBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.18);
+  }
+}
+
+@keyframes celebrateJump {
+  0% {
+    transform: translateY(2px) scale(0.98);
+  }
+  100% {
+    transform: translateY(-14px) scale(1.06);
+  }
+}
+
+@keyframes confettiBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) translateY(4px);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25) translateY(-14px);
+  }
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root,
+  .root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

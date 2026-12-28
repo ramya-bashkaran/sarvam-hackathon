@@ -1,0 +1,234 @@
+/* Spans the whole row of the profile page's columns. */
+.hero {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 1.75rem 2rem;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(115deg, #28243b, #39314b 60%, #655039);
+  color: #fff;
+  box-shadow: 0 12px 35px rgb(74 57 16 / 0.15);
+}
+
+.hero::after {
+  content: "✦      ✧        ✦";
+  position: absolute;
+  top: 1.2rem;
+  right: 1.5rem;
+  color: #f4d58d;
+  font-size: 1.25rem;
+  letter-spacing: 1.4rem;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.avatarWrap {
+  position: relative;
+  flex: none;
+}
+
+.ring {
+  display: grid;
+  place-items: center;
+  width: 142px;
+  height: 142px;
+  overflow: hidden;
+  border: 5px solid #f6d990;
+  border-radius: 50%;
+  box-shadow: 0 0 35px rgb(244 198 91 / 0.35);
+}
+
+.pencil {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #f7d78d;
+  color: #392c17;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.pencil:hover {
+  transform: scale(1.12) rotate(-8deg);
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.eyebrow {
+  color: #f2ce83;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.info h2 {
+  margin: 0.4rem 0 0.7rem;
+  color: #fff;
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.1rem);
+  overflow-wrap: anywhere;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: #f7e9c5;
+  font-size: 0.75rem;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.cardHead h2 {
+  font-size: 1rem;
+}
+
+.editLink {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bio {
+  max-width: none;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  max-width: none;
+  margin: 1rem 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.value {
+  max-width: none;
+  font-weight: 700;
+}
+
+.visibility {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.visibility > span:first-child {
+  flex: 1;
+  font-weight: 600;
+}
+
+.answer {
+  min-width: 2rem;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.chips span {
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--mark);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.popup {
+  position: relative;
+}
+
+.wide {
+  width: min(60rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.popup[open] {
+  animation: pop 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mark);
+  color: var(--accent);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+@keyframes pop {
+  from { opacity: 0; scale: 0.92; }
+  to { opacity: 1; scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup[open] { animation: none; }
+  .pencil:hover { transform: none; }
+}
+
+@media (max-width: 40rem) {
+  .hero {
+    flex-direction: column;
+    padding: 1.5rem 1.1rem;
+    text-align: center;
+  }
+
+  .tags {
+    justify-content: center;
+  }
+
+  .ring {
+    width: 116px;
+    height: 116px;
+  }
+
+  .ring > svg {
+    width: 116px;
+    height: 116px;
+  }
+}
