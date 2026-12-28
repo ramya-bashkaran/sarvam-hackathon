@@ -9,5 +9,7 @@ trap 'dropdb --if-exists "$db"' EXIT
 export PGOPTIONS='-c client_min_messages=notice'
 psql -qX -v ON_ERROR_STOP=1 -d "$db" -f tests/setup.sql
 for f in migrations/*.sql; do psql -qX -v ON_ERROR_STOP=1 -d "$db" -f "$f"; done
-psql -qXAt -v ON_ERROR_STOP=1 -d "$db" -f tests/privacy.sql 2>&1 | grep -E 'ok:|FAILED|ERROR' | sed 's/^.*NOTICE: *//'
+for t in privacy community; do
+  psql -qXAt -v ON_ERROR_STOP=1 -d "$db" -f "tests/$t.sql" 2>&1 | grep -E 'ok:|FAILED|ERROR' | sed 's/^.*NOTICE: *//'
+done
 echo "Privacy tests passed"
