@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { MagicSearch } from "@/components/search/MagicSearch";
+import magic from "@/components/search/MagicSearch.module.css";
 import { Results } from "@/components/search/Results";
 import { useSearch } from "@/components/search/useSearch";
 import type { DriveNotice } from "@/lib/account";
@@ -98,83 +100,51 @@ export function Library({ items, ready, readerId, drive }: { items: LibraryItem[
               </div>
             </div>
 
-            <div className="criteria-controls">
-              <form role="search" className="search-bar-wrap" onSubmit={(e) => { e.preventDefault(); inside.run(search); }}>
-                <span className="search-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                  </svg>
-                </span>
-                <input
-                  type="search"
-                  className="search-input"
-                  maxLength={MAX_SEARCH}
-                  placeholder="A title, or something you remember"
-                  aria-label="Search your library"
-                  value={search}
-                  onChange={(e) => typed(e.target.value)}
-                />
-                {search && (
-                  <button
-                    type="button"
-                    className="search-clear-btn"
-                    onClick={() => typed("")}
-                    aria-label="Clear search text"
-                  >
-                    ✕
-                  </button>
-                )}
-              </form>
-
-              <div className="criteria-dropdowns">
+            <MagicSearch
+              text={search}
+              onText={typed}
+              maxLength={MAX_SEARCH}
+              label={search.trim() ? `Searching: ${search.trim()}` : "Search your library…"}
+              placeholder="A title, or something you remember"
+              inputLabel="Search your library"
+              applyLabel="Show books"
+              onSubmit={() => inside.run(search)}
+              onClear={resetFilters}
+            >
+              <div className={magic.pair}>
                 {authors.length > 0 && (
-                  <div className="criteria-select-wrap">
-                    <label className="criteria-label" htmlFor="filter-author">Author</label>
-                    <select
-                      id="filter-author"
-                      aria-label="Filter by author"
-                      value={author}
-                      onChange={(e) => setAuthor(e.target.value)}
-                    >
+                  <label className={magic.field}>
+                    <span>Author</span>
+                    <select value={author} onChange={(e) => setAuthor(e.target.value)}>
                       <option value="all">All authors ({authors.length})</option>
                       {authors.map((a) => (
                         <option key={a} value={a}>{a}</option>
                       ))}
                     </select>
-                  </div>
+                  </label>
                 )}
-
-                <div className="criteria-select-wrap">
-                  <label className="criteria-label" htmlFor="filter-genre">Genre</label>
-                  <select
-                    id="filter-genre"
-                    aria-label="Filter by genre"
-                    value={genre}
-                    onChange={(e) => setGenre(e.target.value)}
-                  >
-                    <option value="all">All genres</option>
-                    {THEME_KEYS.map((key) => (
-                      <option key={key} value={key}>{THEMES[key].name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="criteria-select-wrap">
-                  <label className="criteria-label" htmlFor="filter-sort">Sort by</label>
-                  <select
-                    id="filter-sort"
-                    aria-label="Sort by"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}
-                  >
+                <label className={magic.field}>
+                  <span>Sort by</span>
+                  <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>
                     {Object.entries(SORTS).map(([key, { label }]) => (
                       <option key={key} value={key}>{label}</option>
                     ))}
                   </select>
-                </div>
+                </label>
               </div>
-            </div>
+
+              <fieldset className={magic.field}>
+                <legend>Choose your genre</legend>
+                <div className={magic.options}>
+                  <button type="button" className={magic.chip} aria-pressed={genre === "all"} onClick={() => setGenre("all")}>All genres</button>
+                  {THEME_KEYS.map((key) => (
+                    <button key={key} type="button" className={magic.chip} aria-pressed={genre === key} onClick={() => setGenre(genre === key ? "all" : key)}>
+                      {THEMES[key].name}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </MagicSearch>
 
             {hasActiveFilters && (
               <div className="active-criteria-bar" aria-label="Filters in use">
