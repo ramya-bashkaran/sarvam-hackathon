@@ -4,7 +4,8 @@ import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 import { runTutor } from "@/lib/tutor/agent";
 import { buildTutorMessages, type TutorPromptInput } from "@/lib/tutor/prompts";
-import { bookPassages, createSession, findSession, loadHistory, recordProgress, saveTurn, spendTutor } from "@/lib/tutor/session";
+import { bookPassages, chapterText, createSession, findSession, loadHistory, recordProgress, saveTurn, spendTutor } from "@/lib/tutor/session";
+import { quizAsText, writeTutorQuiz } from "@/lib/tutor/quiz";
 import { streamTutor } from "@/lib/tutor/stream";
 import { tutorRequestSchema } from "@/lib/tutor/types";
 
@@ -14,7 +15,7 @@ export const maxDuration = 120;
 /** Books with no plot to give away. */
 const FACTUAL = new Set(["study", "history"]);
 
-/** Teaches one turn of a lesson, as server-sent events: session, stage, text, tool, then done. A signed-in reader or guest. */
+/** Teaches one turn of a lesson, as server-sent events: session, stage, text, tool or quiz, then done. A signed-in reader or guest. */
 export async function POST(httpRequest: Request) {
   const { supabase, reader } = await getReader();
   if (!reader) return problem(401, "Sign in to learn with Professor Bee.");
@@ -47,7 +48,7 @@ export async function POST(httpRequest: Request) {
     if (!sarvamIsReady()) throw new SarvamError("setup");
     const [history, passages] = await Promise.all([
       earlier ? loadHistory(supabase, reader.id, earlier.id) : [],
-      search ? search(request.message || lesson.subject) : undefined,
+      search ? request.quizCard ? chapterText(supabase, bookId!, Math.min(lesson.chapterPosition ?? lastChapter, lastChapter)) : search(request.message || lesson.subject) : undefined,
     ]);
     const messages = buildTutorMessages({ mode: lesson.mode, subject: lesson.subject, message: request.message, stage: request.stage, level: request.level, language: lesson.language, book, passages, history, think: request.think });
 
@@ -57,6 +58,18 @@ export async function POST(httpRequest: Request) {
     return streamTutor(httpRequest.signal, async (send, signal) => {
       send({ type: "session", sessionId: session.id });
       if (request.stage) send({ type: "stage", stage: request.stage });
+      if (request.quizCard) {
+        try {
+          const quiz = await writeTutorQuiz(messages, lesson.language, signal);
+          send({ type: "quiz", quiz });
+          await saveTurn(supabase, session, { question: request.message, answer: quizAsText(quiz, lesson.language), stage: "quiz" });
+          await recordProgress(supabase, reader.id, session.subject, request.level, true);
+          return send({ type: "done", cut: false });
+        } catch (error) {
+          // Professor Bee can still ask one in words.
+          if (signal.aborted || !(error instanceof SarvamError) || error.code !== "invalid") throw error;
+        }
+      }
       const { answer, cut } = await runTutor(
         { model: request.think ? "sarvam-105b" : "sarvam-105b-conversations", think: request.think, maxTokens: request.think ? MOST_TOKENS : lesson.language === "ta" ? 2000 : 1000, messages },
         signal,

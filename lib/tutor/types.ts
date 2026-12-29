@@ -150,6 +150,8 @@ export const tutorRequestSchema = z
     language: z.enum(TUTOR_LANGUAGES).default("en"),
     level: z.enum(TUTOR_LEVELS).default("beginner"),
     think: z.boolean().default(false),
+    /** Asks for a question to answer with a tap, instead of a written turn. */
+    quizCard: z.boolean().default(false),
   })
   .refine((r) => r.mode !== "book" || Boolean(r.bookId), {
     message: "bookId is required when mode is 'book'",

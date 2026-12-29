@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   sent: [] as { messages: { content: string }[]; model: string; tools: { name: string }[] }[],
   rounds: [] as Round[],
   fail: null as Error | null,
+  json: null as unknown,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -43,6 +44,12 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/sarvam/client", async (original) => ({
   ...(await original<object>()),
   sarvamIsReady: () => true,
+  chatJson: async (request: { messages: { content: string }[] }, _name: string, schema: { safeParse: (v: unknown) => { success: boolean; data?: unknown } }) => {
+    h.sent.push(request as never);
+    const read = schema.safeParse(h.json);
+    if (!read.success) throw new SarvamError("invalid");
+    return read.data;
+  },
   chatStream: async function* (request: { messages: { content: string }[]; model: string; tools: { name: string }[]; onCall?: (call: ToolCall) => void }) {
     h.sent.push(request);
     if (h.fail) throw h.fail;
@@ -105,6 +112,29 @@ describe("a lesson", () => {
       { session_id: SESSION, role: "bee", stage: "intro", content: "Light scatters.", sources: [] },
     ]);
     expect(saved("tutor_progress")[0].payload).toEqual({ topic: "Why the sky is blue", level: "beginner", quizzes_taken: 0 });
+  });
+
+  it("asks a question to answer with a tap, and saves it as text", async () => {
+    h.json = { question: "Why does the sky look blue?", options: ["Air scatters blue light most", "The sea reflects up", "Space is blue", "Ozone is blue paint"], answer: "Air scatters blue light most", explanation: "Short waves scatter most." };
+    const { events } = await teach({ message: "Quiz me on this.", stage: "quiz", quizCard: true });
+    expect(events.map((e) => e.type)).toEqual(["session", "stage", "quiz", "done"]);
+    const { quiz } = events.find((e) => e.type === "quiz") as Extract<TutorEvent, { type: "quiz" }>;
+    expect(quiz.options![quiz.correctIndex!]).toBe("Air scatters blue light most");
+    expect(JSON.stringify(saved("tutor_messages")[1].payload)).toContain("Short waves scatter most.");
+    expect(saved("tutor_progress")[0].payload).toMatchObject({ quizzes_taken: 1 });
+  });
+  it("asks in words when the question can't be used", async () => {
+    h.json = { question: "Why does the sky look blue?", options: ["Air", "Air", "Sea", "Paint"], answer: "Air", explanation: "Because." };
+    const { events } = await teach({ message: "Quiz me on this.", stage: "quiz", quizCard: true });
+    expect(events.map((e) => e.type)).toEqual(["session", "stage", "text", "done"]);
+  });
+  it("quizzes a reader only on the chapters they have reached", async () => {
+    h.json = { question: "Who opened the old door?", options: ["Watson", "Holmes", "A cat", "The wind"], answer: "Holmes", explanation: "He had the key." };
+    h.tables.chapters = (op: Op) => (op.filters.position === 1 ? { paragraphs: [CHAPTERS[1]] } : Array.isArray(op.filters.position) ? [{ position: 1, title: "The Door" }] : { paragraphs: [CHAPTERS[2]] });
+    await teach({ mode: "book", subject: "T", bookId: BOOK, chapterPosition: 1, message: "Quiz me on this.", stage: "quiz", quizCard: true });
+    expect(prompt()).toContain("The door opened.");
+    expect(prompt()).not.toContain("SPOILER");
+    expect(prompt()).toContain("never tell, hint at or quiz them on anything that happens after that chapter");
   });
 
   it("can't search the web, and says so instead of making up sources", async () => {
