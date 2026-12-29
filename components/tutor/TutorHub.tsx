@@ -9,7 +9,6 @@ import {
   type TutorLevel,
   type TutorMode,
   type TutorSessionSummary,
-  type TutorSource,
   type TutorStage,
 } from "@/lib/tutor/types";
 import { BookChapterPicker } from "./BookChapterPicker";
@@ -83,12 +82,11 @@ export function TutorHub({
       }
       if (Array.isArray(data.messages)) {
         setMessages(
-          data.messages.map((m: { id: string; role: "reader" | "bee"; stage?: TutorStage; content: string; sources?: TutorSource[] }) => ({
+          data.messages.map((m: { id: string; role: "reader" | "bee"; stage?: TutorStage; content: string }) => ({
             id: m.id,
             role: m.role,
             stage: m.stage,
             content: m.content,
-            sources: m.sources ?? [],
           })),
         );
       }
@@ -134,7 +132,7 @@ export function TutorHub({
     setMessages((prev) => [
       ...prev,
       { id: readerMsgId, role: "reader", content: text, stage },
-      { id: beeMsgId, role: "bee", content: "", stage, sources: [] },
+      { id: beeMsgId, role: "bee", content: "", stage },
     ]);
 
     try {
@@ -223,10 +221,6 @@ export function TutorHub({
               setCurrentTool(event.tool);
               setMessages((prev) =>
                 prev.map((m) => (m.id === beeMsgId ? { ...m, content: "" } : m)),
-              );
-            } else if (event.type === "sources") {
-              setMessages((prev) =>
-                prev.map((m) => (m.id === beeMsgId ? { ...m, sources: event.sources } : m)),
               );
             } else if (event.type === "quiz") {
               setMessages((prev) =>

@@ -31,6 +31,7 @@ export async function getWords(supabase: SupabaseClient, where: { bookId: string
       model: "sarvam-105b",
       maxTokens: 2200,
       temperature: 0.4,
+      fewerWillDo: true,
       messages: [
         {
           role: "system",

@@ -46,6 +46,15 @@ describe("Checking quiz questions", () => {
     expect(check(tamil, "ta")).toMatchObject({ question: { options: ["சரி", "தவறு"] }, key: { answer: 0 } });
     expect(check({ ...truth, answer: "Maybe" })).toBeNull();
   });
+  it("takes a Tamil question about an English passage only with a quote that is really there", () => {
+    const tamil: RawQuestion = { type: "choice", question: "மீரா சாவியை எங்கே ஒளித்து வைத்தாள்?", options: ["படிக்கட்டின் கீழே", "படகில்", "விளக்கில்", "பள்ளியில்"], answer: "படிக்கட்டின் கீழே", passage: 1, why: "புயலுக்கு முன் அவள் அதை அங்கே வைத்தாள்." };
+    expect(check(tamil, "ta")).toBeNull();
+    expect(check({ ...tamil, proof: "hid the brass key under the lighthouse stairs" }, "ta")).toMatchObject({ question: { type: "choice" }, key: { paragraph: 0 } });
+    expect(check({ ...tamil, proof: "“Hid the brass key, under the lighthouse stairs…”" }, "ta")).not.toBeNull();
+    expect(check({ ...tamil, proof: "she threw the key into the sea" }, "ta")).toBeNull();
+    expect(check({ ...tamil, proof: "the key" }, "ta")).toBeNull();
+    expect(check({ ...tamil, passage: 2, proof: "hid the brass key under the lighthouse stairs" }, "ta")).toBeNull();
+  });
   it("mixes the types, drops repeats and stops at five", () => {
     const more = ["storm", "lighthouse", "stairs"].map((w): RawQuestion => ({ ...choice, question: `What does the ${w} mean to Mira?`, answer: "Safety", options: ["Safety", "Danger", "Money"] }));
     const quiz = checkQuiz([choice, choice, ...more, blank, truth], passages, "en")!;

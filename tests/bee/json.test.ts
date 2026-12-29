@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { around, faultIn, readJson, salvage, type Shape } from "@/lib/sarvam/json";
+import { around, faultIn, finished, readJson, salvage, type Shape } from "@/lib/sarvam/json";
 
 describe("Reading a model's JSON", () => {
   it("leaves good JSON alone", () => {
@@ -21,6 +21,21 @@ describe("Reading a model's JSON", () => {
   it("still refuses what isn't JSON", () => {
     expect(() => readJson("Sorry, I can't do that.")).toThrow();
     expect(() => readJson('{"a": "cut off in the mid')).toThrow();
+  });
+});
+
+describe("Keeping what was finished when an answer runs out of room", () => {
+  const start = '{"question": "Why?", "summary": "She said "no".", "ideas": [{"idea": "Share.", "passage": 8}, {"idea": "Be kind.", "passage": 14';
+  const two = { question: "Why?", summary: 'She said "no".', ideas: [{ idea: "Share.", passage: 8 }, { idea: "Be kind.", passage: 14 }] };
+  it.each([[".0000000000000000000000"], ["                         "], ["\n\n\n\n\n"], [""]])("ends a number that never stopped (%j)", (junk) => {
+    expect(JSON.parse(finished(start + junk)[0])).toEqual(two);
+  });
+  it("cuts off an endless row of digits", () => expect(JSON.parse(finished(`${start}${"4".repeat(500)}`)[0]).ideas[1].passage).toBe(144));
+  it("leaves out an item that was cut in its words, and keeps the ones before", () => {
+    expect(finished(`${start}}, {"idea": "Never bui`).map((t) => JSON.parse(t))).toEqual([two]);
+  });
+  it("keeps nothing when no item was finished", () => {
+    expect(finished('{"question": "Why?", "summary": "She sa')).toEqual([]);
   });
 });
 

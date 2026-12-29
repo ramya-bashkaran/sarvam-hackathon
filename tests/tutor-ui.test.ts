@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { BookChapterPicker } from "@/components/tutor/BookChapterPicker";
 import { ModeSelector } from "@/components/tutor/ModeSelector";
 import { QuizCard } from "@/components/tutor/QuizCard";
-import { SourceBadges } from "@/components/tutor/SourceBadges";
 import { StageCard } from "@/components/tutor/StageCard";
 import { TutorChatView, type ChatMessage } from "@/components/tutor/TutorChatView";
 import { TutorHeader } from "@/components/tutor/TutorHeader";
@@ -15,7 +14,6 @@ import {
   TUTOR_STAGES,
   type TutorQuizQuestion,
   type TutorSession,
-  type TutorSource,
 } from "@/lib/tutor/types";
 import type { LibraryItem } from "@/lib/types";
 
@@ -154,25 +152,6 @@ describe("Tutor UI Components", () => {
     });
   });
 
-  describe("SourceBadges", () => {
-    it("renders verified sources list", () => {
-      const sources: TutorSource[] = [
-        { title: "NASA Goddard", url: "https://nasa.gov/sky-color", snippet: "Rayleigh scattering explanation." },
-        { title: "Britannica Science", url: "https://britannica.com/science/light", snippet: "Wavelengths of visible light." },
-      ];
-
-      const el = React.createElement(SourceBadges, { sources, showSnippets: true });
-      expect(React.isValidElement(el)).toBe(true);
-      expect(el.props.sources).toHaveLength(2);
-      expect(el.props.showSnippets).toBe(true);
-    });
-
-    it("returns null when sources is empty", () => {
-      const el = React.createElement(SourceBadges, { sources: [] });
-      expect(React.isValidElement(el)).toBe(true);
-    });
-  });
-
   describe("QuizCard", () => {
     it("renders multiple choice question", () => {
       const quiz: TutorQuizQuestion = {
@@ -240,7 +219,6 @@ describe("Tutor UI Components", () => {
           role: "bee",
           stage: "intro",
           content: "The sky is blue because sunlight scatters through Earth's atmosphere.",
-          sources: [{ title: "NASA", url: "https://nasa.gov" }],
         },
       ];
 

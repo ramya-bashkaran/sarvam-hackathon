@@ -494,6 +494,14 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', :esha, false);
 update public.library_entries set furthest_chapter = 6 where book_id = '10000000-0000-0000-0000-000000000000';
 select pg_temp.expect('a minute later the next chapter counts again', (select count(*) = 2 from public.quest_events where event_type = 'chapter_completed'));
+reset role;
+update public.quest_events set created_at = now() - interval '2 minutes' where user_id = :esha;
+insert into public.chapters (book_id, position, title, paragraphs) values ('10000000-0000-0000-0000-000000000000', 6, 'Before the book', array['A title page.'])
+  on conflict (book_id, position) do update set title = excluded.title;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :esha, false);
+update public.library_entries set furthest_chapter = 7 where book_id = '10000000-0000-0000-0000-000000000000';
+select pg_temp.expect('going past a title page is not a chapter', (select count(*) = 2 from public.quest_events where event_type = 'chapter_completed'));
 select pg_temp.expect('a removed member has no club quest', (select count(*) = 0 from public.quest_instances where group_id = :'club_id')
   and (select count(*) = 0 from jsonb_array_elements(public.quest_board() -> 'quests') x where x ->> 'audience' = 'team'));
 select set_config('request.jwt.claim.sub', :cara, false);

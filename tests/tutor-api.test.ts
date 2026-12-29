@@ -33,6 +33,7 @@ vi.mock("@/lib/supabase/server", () => ({
         for (const name of ["select", "order", "limit"]) query[name] = () => query;
         for (const name of ["insert", "update", "delete"] as const) query[name] = (rows?: unknown) => { op.op = name; op.payload = rows; return query; };
         query.eq = (column: string, value: unknown) => { op.filters[column] = value; return query; };
+        query.in = query.eq;
         return query;
       },
       rpc: async (name: string, args: Record<string, unknown>) => { h.rpcCalls.push([name, args]); return { data: h.rpc[name], error: null }; },
@@ -51,7 +52,6 @@ vi.mock("@/lib/sarvam/client", async (original) => ({
     return false;
   },
 }));
-vi.mock("@/lib/search/web", () => ({ searchWeb: async () => [{ title: "Sky", url: "https://example.com/sky", snippet: "Rayleigh scattering." }] }));
 
 const { POST } = await import("@/app/api/tutor/route");
 const session = await import("@/app/api/tutor/session/route");
@@ -82,7 +82,7 @@ beforeEach(() => {
       tutor_messages: [],
       tutor_progress: null,
       library_entries: { furthest_chapter: 1, books: { title: "T", author: "A", genre: "mystery", chapter_count: 3 } },
-      chapters: { title: "The Door" },
+      chapters: [{ position: 0, title: "The Hall" }, { position: 1, title: "The Door" }],
     },
   });
 });
@@ -107,14 +107,13 @@ describe("a lesson", () => {
     expect(saved("tutor_progress")[0].payload).toEqual({ topic: "Why the sky is blue", level: "beginner", quizzes_taken: 0 });
   });
 
-  it("tells the reader about searching, and keeps the pages it found", async () => {
-    h.rounds = [{ text: "Let me check. ", call: { name: "search_web", arguments: '{"query":"why is the sky blue"}' } }, { text: "Rayleigh scattering [1]." }];
-    const { events } = await teach({});
-    expect(events.map((e) => e.type)).toEqual(["session", "text", "tool", "sources", "text", "done"]);
-    expect(events[2]).toEqual({ type: "tool", tool: "search_web" });
-    expect(events[3]).toEqual({ type: "sources", sources: [{ title: "Sky", url: "https://example.com/sky" }] });
-    expect(h.sent[1].messages.length).toBeGreaterThan(0);
-    expect(saved("tutor_messages")[0].payload).toMatchObject({ role: "bee", content: "Rayleigh scattering [1].", sources: [{ title: "Sky", url: "https://example.com/sky" }] });
+  it("can't search the web, and says so instead of making up sources", async () => {
+    h.rounds = [{ text: "Let me check. ", call: { name: "search_web", arguments: '{"query":"why is the sky blue"}' } }, { text: "I'm not sure of the year." }];
+    const { events } = await teach({ mode: "research" });
+    expect(h.sent[0].tools.map((t) => t.name)).toEqual(["evaluate_answer"]);
+    expect(prompt()).toContain("You can't search the web");
+    expect(events.map((e) => e.type)).toEqual(["session", "text", "tool", "text", "done"]);
+    expect(saved("tutor_messages")[0].payload).toMatchObject({ role: "bee", content: "I'm not sure of the year.", sources: [] });
   });
 
   it("goes on with an earlier lesson, remembering it, and starts no new one", async () => {
@@ -144,20 +143,18 @@ describe("a lesson from a book", () => {
     expect(h.rpcCalls.find(([name]) => name === "find_passages")![1].last_chapter).toBe(1);
     expect(saved("tutor_sessions")[0].payload).toMatchObject({ mode: "book", book_id: BOOK, chapter_position: 1 });
   });
-  it("has no web search for a story that isn't finished, and is told where to stop", async () => {
-    h.rounds = [{ call: { name: "search_web", arguments: '{"query":"how does it end"}' } }, { text: "Read on and see." }];
-    const { events } = await teach({ mode: "book", bookId: BOOK, chapterPosition: 1, message: "How does it end?" });
+  it("is told where to stop in a story that isn't finished", async () => {
+    await teach({ mode: "book", bookId: BOOK, chapterPosition: 0, message: "How does it end?" });
     expect(h.sent[0].tools.map((t) => t.name)).toEqual(["evaluate_answer", "get_book_passage"]);
-    expect(prompt()).toContain("happens after chapter 2");
-    expect(JSON.stringify(events)).not.toContain("example.com");
+    expect(prompt()).toContain("(Chapter: The Hall)");
+    expect(prompt()).toContain('has reached "The Door"');
   });
-  it("may search the web once the story is finished, or for a study book", async () => {
+  it("has nothing to hide once the story is finished, or in a study book", async () => {
     for (const [furthest_chapter, genre] of [[2, "mystery"], [0, "study"]] as const) {
       h.sent = [];
       h.rounds = [{ text: "Yes." }];
       h.tables.library_entries = { furthest_chapter, books: { title: "T", author: "A", genre, chapter_count: 3 } };
       await teach({ mode: "book", bookId: BOOK, chapterPosition: 0, message: "Who wrote it?" });
-      expect(h.sent[0].tools.map((t) => t.name)).toContain("search_web");
       expect(prompt()).not.toContain("still reading this story");
     }
   });

@@ -55,6 +55,35 @@ function repair(text: string): string {
   return out;
 }
 
+/** Junk after a number that never ended, such as 14.00000 and so on, or a long run of spaces. */
+const RUNAWAY = /(:\s*-?\d{1,3})[\d.\s]*$/;
+
+/**
+ * What can be kept of an answer that ran out of room, fullest first. A model can get stuck writing one endless number,
+ * with everything before it whole. If the last item can't be closed, it is left out and the finished ones stay.
+ */
+export function finished(raw: string): string[] {
+  const text = repair(unfence(raw));
+  const open: string[] = [];
+  const close = (upTo: string, levels: string[]) => upTo + levels.map((c) => (c === "{" ? "}" : "]")).reverse().join("");
+  let inside = false;
+  let whole: string | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inside) {
+      if (c === "\\") i++;
+      else if (c === '"') inside = false;
+    } else if (c === '"') inside = true;
+    else if (c === "{" || c === "[") open.push(c);
+    else if (c === "}" || c === "]") {
+      open.pop();
+      if (c === "}" && open.at(-1) === "[") whole = close(text.slice(0, i + 1), open);
+    }
+  }
+  const ended = !inside && RUNAWAY.test(text) ? close(text.replace(RUNAWAY, "$1"), open) : null;
+  return [ended, whole].filter((kept) => kept !== null);
+}
+
 /** The parts of JSON Schema that our answers use. */
 export interface Shape {
   type?: string | string[];

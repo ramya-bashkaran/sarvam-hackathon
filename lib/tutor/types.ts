@@ -17,7 +17,7 @@ export const TUTOR_MODE_INFO: Record<TutorMode, { title: string; description: st
   },
   research: {
     title: "Research a topic",
-    description: "See how an idea came about and what people disagree on, with links to web pages when it finds some.",
+    description: "See how an idea came about, what changed, and what people still disagree on.",
     icon: "research",
   },
   voice: {
@@ -80,10 +80,10 @@ export const TUTOR_STAGE_INFO: Record<
     description: "Targeted exercise to solidify mastery with instant feedback.",
   },
   sources: {
-    title: "Sources",
+    title: "What next",
     step: 7,
     icon: "sources",
-    description: "Curated web citations, research links, and background references.",
+    description: "The main ideas again, and what to learn next.",
   },
 };
 
@@ -204,7 +204,6 @@ export type TutorEvent =
   | { type: "text"; text: string }
   /** Professor Bee is using a tool, so any text written so far is dropped. */
   | { type: "tool"; tool: string }
-  | { type: "sources"; sources: TutorSource[] }
   | { type: "quiz"; quiz: TutorQuizQuestion }
   | { type: "evaluation"; evaluation: TutorQuizEvaluation }
   | { type: "done"; cut: boolean }

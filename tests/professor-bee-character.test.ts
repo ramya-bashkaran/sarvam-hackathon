@@ -15,7 +15,7 @@ describe("ProfessorBee Component", () => {
     const actions: ProfessorBeeAction[] = [
       "idle",
       "thinking",
-      "searching_web",
+      "looking",
       "explaining",
       "quizzing",
       "celebrating",
