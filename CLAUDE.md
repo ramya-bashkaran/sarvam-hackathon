@@ -167,9 +167,9 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | Name | Each reader | Everyone |
 |---|---|---|
 | `chat` | 60 requests | 2,000 requests |
-| `voice` | 3 calls | 60 calls |
+| `voice` | 10 calls | 60 calls |
 | `pages` | 40 pages | 120 pages |
-| `podcast` | 2 episodes | 30 episodes |
+| `podcast` | 5 episodes | 30 episodes |
 | `speech` | 30 recordings | 300 recordings |
 | `narration` | 20,000 characters read aloud | 60,000 characters |
 | `decisions` | 40 requests to Prism | 1,000 requests |

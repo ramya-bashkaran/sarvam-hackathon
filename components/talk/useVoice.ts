@@ -53,7 +53,8 @@ export function useVoice(onHeard: (role: "reader" | "bee", text: string) => void
       await new Promise((resolve) => setTimeout(resolve, 3500));
     }
     await current.agent.stop().catch(() => {});
-    if (call.current === current) call.current = null;
+    if (call.current !== current) return; // Another call has started since.
+    call.current = null;
     if (!why) return;
     setState("off");
     callbacks.current.onEnd(why);

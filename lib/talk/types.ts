@@ -7,10 +7,10 @@ export const talkRequest = z.object({
   language: z.enum(LANGUAGES),
   mode: z.enum(["voice", "type"]),
 });
-export type TalkRequest = z.infer<typeof talkRequest>;
 
 export const MAX_REPLY = 1000;
-export const talkReply = z.object({ text: z.string().trim().min(1).max(MAX_REPLY) });
+/** `position` is where the browser expects this line to go, so a reply that is sent again isn't added twice. */
+export const talkReply = z.object({ text: z.string().trim().min(1).max(MAX_REPLY), position: z.int().min(0).max(500).optional() });
 
 /** One turn. `position` is its place in the conversation. */
 export interface TalkLine {

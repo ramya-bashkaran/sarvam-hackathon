@@ -26,8 +26,8 @@ export async function POST(httpRequest: Request) {
   try {
     const earlier = request.sessionId ? await findSession(supabase, reader.id, request.sessionId) : null;
     if (request.sessionId && !earlier) return problem(404, "That lesson wasn't found.");
-    // A lesson keeps the way it was started. Only the next question changes.
-    const lesson = earlier ?? { mode: request.mode, subject: request.subject, bookId: request.bookId ?? null, chapterPosition: request.chapterPosition ?? null, language: request.language };
+    // A lesson keeps the way it was started. The language can change with any question.
+    const lesson = earlier ? { ...earlier, language: request.language } : { mode: request.mode, subject: request.subject, bookId: request.bookId ?? null, chapterPosition: request.chapterPosition ?? null, language: request.language };
 
     // Spoilers are stopped here: Professor Bee only sees chapters the reader has reached.
     let book: TutorPromptInput["book"];
@@ -53,7 +53,7 @@ export async function POST(httpRequest: Request) {
     const messages = buildTutorMessages({ mode: lesson.mode, subject: lesson.subject, message: request.message, stage: request.stage, level: request.level, language: lesson.language, book, passages, history, think: request.think });
 
     if (!(await spendTutor(supabase, "tutor"))) return problem(429, "Professor Bee has taught all it can today. Come back tomorrow.");
-    const session = earlier ?? (await createSession(supabase, lesson));
+    const session = { ...(earlier ?? (await createSession(supabase, lesson))), language: lesson.language };
 
     return streamTutor(httpRequest.signal, async (send, signal) => {
       send({ type: "session", sessionId: session.id });

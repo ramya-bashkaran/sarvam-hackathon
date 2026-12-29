@@ -50,9 +50,12 @@ export function TutorHub({
   /** Goes up with every new lesson, so the voice classroom starts afresh. */
   const [lesson, setLesson] = useState(0);
   const [sessions, setSessions] = useState<TutorSessionSummary[]>(initialSessions);
+  const [problem, setProblem] = useState("");
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
+  /** What was asked last, so a question that failed can be asked again. */
+  const lastAskRef = useRef<Parameters<typeof sendMessage> | null>(null);
 
   const startNewLesson = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -61,6 +64,7 @@ export function TutorHub({
     setMessages([]);
     setIsStreaming(false);
     setCurrentTool(null);
+    setProblem("");
     setLesson((n) => n + 1);
   }, []);
 
@@ -92,9 +96,11 @@ export function TutorHub({
   };
 
   const handleLoadSession = async (targetSessionId: string) => {
+    const failed = "We couldn't open that lesson. Try again.";
+    setProblem("");
     try {
       const res = await fetch(`/api/tutor/session?sessionId=${targetSessionId}`);
-      if (!res.ok) return;
+      if (!res.ok) return setProblem(failed);
       const data = await res.json();
       if (data.session) {
         startNewLesson();
@@ -116,11 +122,13 @@ export function TutorHub({
         );
       }
     } catch {
-      // Ignore load errors
+      setProblem(failed);
     }
   };
 
   const handleDeleteSession = async (targetSessionId: string) => {
+    const failed = "We couldn't delete that lesson. Try again.";
+    setProblem("");
     try {
       const res = await fetch(`/api/tutor/session?sessionId=${targetSessionId}`, {
         method: "DELETE",
@@ -130,9 +138,9 @@ export function TutorHub({
         if (sessionId === targetSessionId) {
           startNewLesson();
         }
-      }
+      } else setProblem(failed);
     } catch {
-      // Ignore delete errors
+      setProblem(failed);
     }
   };
 
@@ -143,6 +151,7 @@ export function TutorHub({
     overrideMode?: TutorMode,
     quizCard = false,
   ) => {
+    lastAskRef.current = [text, stage, think, overrideMode, quizCard];
     const activeMode = overrideMode ?? mode;
     const activeSubject = subject || text;
     if (!subject) setSubject(activeSubject);
@@ -289,6 +298,13 @@ export function TutorHub({
     }
   };
 
+  /** A question that got no answer isn't saved, so the new try takes its place. */
+  const retry = () => {
+    if (!lastAskRef.current) return;
+    setMessages((prev) => prev.slice(0, -2));
+    void sendMessage(...lastAskRef.current);
+  };
+
   const quizMe = () => void ask(stageAsk("quiz", language), "quiz", false, mode, true);
 
   const latestBeeMessage = [...messages].reverse().find((m) => m.role === "bee") ?? null;
@@ -301,6 +317,7 @@ export function TutorHub({
         onLoadSession={handleLoadSession}
         onDeleteSession={handleDeleteSession}
       />
+      {problem && <p className="error" role="alert">{problem}</p>}
 
       {subject && (
         <div className={styles.activeLessonCard}>
@@ -361,6 +378,7 @@ export function TutorHub({
           currentTool={currentTool}
           onSendMessage={ask}
           onQuiz={quizMe}
+          onRetry={retry}
           onStopStreaming={() => {
             setStopped(true);
             abortControllerRef.current?.abort();

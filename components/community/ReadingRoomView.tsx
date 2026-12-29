@@ -181,9 +181,10 @@ export function ReadingRoomView({ initialDetail }: Props) {
 
   const copyInviteCode = () => {
     if (!room.inviteCode) return;
-    navigator.clipboard.writeText(room.inviteCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2500);
+    navigator.clipboard.writeText(room.inviteCode).then(() => {
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2500);
+    }, () => setProblem(`We couldn't copy the code. It is ${room.inviteCode}.`));
   };
 
   // Timer ring SVG calculations

@@ -144,25 +144,35 @@ function chatBody({ model, messages, maxTokens, temperature = 0.4, think = false
 /** The most Sarvam writes in one answer on the starter plan. */
 export const MOST_TOKENS = 4096;
 
-/** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. */
+/** Now and then Sarvam stops in the middle of a sentence and writes empty lines until it runs out of room. */
+const isStuck = (written: string) => /\s{200}$/.test(written);
+
+/** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. An answer that got stuck comes back fast, so it gets a third try. */
 export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: string, schema: T, timeoutMs = 25_000): Promise<z.infer<T>> {
   const shape = z.toJSONSchema(schema) as Shape;
   const body = {
     ...chatBody(request),
     response_format: { type: "json_schema", json_schema: { name, strict: true, schema: numbersAsText(shape) } },
   };
+  const started = Date.now();
   let room = request.maxTokens;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    // A calmer second try follows the shape more closely.
-    const response = await post("/v2/chat/completions", attempt === 1 ? body : { ...body, temperature: 0.1, max_tokens: room }, timeoutMs, request.signal);
+  let tries = 2;
+  let stuck = false;
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    // A calmer second try follows the shape more closely. After getting stuck, it would only get stuck at the same place.
+    const again = { ...body, ...(!stuck && { temperature: 0.1 }), max_tokens: room };
+    const response = await post("/v2/chat/completions", attempt === 1 ? body : again, timeoutMs, request.signal);
     let written = "";
     let cut = false;
+    stuck = false;
     try {
       const data = await response.json();
       // An answer that ran out of room is never whole. The same limit would only cut it again.
       cut = data.choices[0].finish_reason === "length";
-      if (cut) room = Math.max(room, Math.min(MOST_TOKENS, room * 2));
       written = data.choices[0].message.content;
+      stuck = cut && isStuck(written);
+      if (stuck && Date.now() - started < timeoutMs / 2) tries = 3;
+      else if (cut) room = Math.max(room, Math.min(MOST_TOKENS, room * 2));
       return schema.parse(withNumbers(readJson(written), shape));
     } catch (error) {
       // Only broken JSON is worth saving. Good JSON with a wrong answer in it is asked for again.

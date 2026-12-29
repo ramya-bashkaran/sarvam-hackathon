@@ -1,13 +1,6 @@
 "use client";
-import { Bee } from "@/components/bee/Bee";
+import { PageError } from "@/components/shell/PageError";
 
-export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
-  return (
-    <main className="empty tall">
-      <Bee outfit="study" />
-      <h1>This page didn&apos;t load</h1>
-      <p>Your books and notes are safe. Check your connection and try again.</p>
-      <button className="button" onClick={reset}>Try again</button>
-    </main>
-  );
+export default function ErrorPage({ retry }: { error: unknown; retry: () => void }) {
+  return <main><PageError tall onRetry={retry} /></main>;
 }

@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
   requests: [] as { model: string; messages: { role: string; content: string }[] }[],
   guide: null as unknown,
   card: null as unknown,
+  /** Tables where someone else saved this row first. */
+  first: {} as Record<string, unknown>,
 }));
 
 vi.mock("next/server", () => ({ after: () => {} }));
@@ -20,6 +22,10 @@ function table(name: string) {
   const query: Record<string, unknown> = { then: (done: (v: unknown) => void) => done(result) };
   for (const step of ["select", "eq", "neq", "match", "is", "or", "order", "limit", "maybeSingle"]) query[step] = () => query;
   query.insert = (row: unknown) => {
+    if (h.first[name]) {
+      h.tables[name] = h.first[name];
+      return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate" } });
+    }
     h.saved.push([name, row]);
     const saved = { data: { id: ID }, error: null };
     return { select: () => ({ single: async () => saved }), then: (done: (v: unknown) => void) => done(saved) };
@@ -67,6 +73,7 @@ const saved = (name: string) => h.saved.filter(([t]) => t === name).map(([, row]
 beforeEach(() => {
   h.reader = { id: "reader" };
   h.saved = [];
+  h.first = {};
   h.calls = [];
   h.requests = [];
   h.rpc = { use_ai_allowance: 10, claim_voice_call: "ok" };
@@ -104,6 +111,11 @@ describe("starting a talk", () => {
     expect((await (await start()).json()).lines[0].content).toContain("Saved?");
     expect(h.calls).toEqual([]);
     expect(h.requests).toEqual([]);
+  });
+  it("asks the question that was saved first when two were made at once", async () => {
+    h.first.chapter_guides = { question: "The podcast's question?", notes: "n", ideas: [] };
+    expect((await (await start()).json()).lines[0].content).toContain("The podcast's question?");
+    expect(console.error).not.toHaveBeenCalled();
   });
   it("still works when the guide is unusable, and doesn't save it", async () => {
     h.guide = null;
@@ -207,7 +219,7 @@ describe("talking by typing", () => {
     h.tables.talks = { book_id: ID, chapter_position: 0, language: "en", finished_at: null, talk_lines: [{ position: 0, role: "bee", content: "Why?" }] };
     h.tables.chapter_guides = { question: "Why?", notes: "A race.", ideas: [] };
   });
-  const say = (text = "He was proud.") => reply(post({ text }), params());
+  const say = (text = "He was proud.", position?: number) => reply(post({ text, position }), params());
 
   it("streams an answer and saves both turns in order", async () => {
     const text = await (await say()).text();
@@ -216,6 +228,16 @@ describe("talking by typing", () => {
       { talk_id: ID, position: 1, role: "reader", content: "He was proud." },
       { talk_id: ID, position: 2, role: "bee", content: "That is a good point." },
     ]]);
+  });
+  it("gives back the saved answer when a reply is sent again after the connection dropped", async () => {
+    (h.tables.talks as { talk_lines: unknown[] }).talk_lines.push({ position: 1, role: "reader", content: "Yes." }, { position: 2, role: "bee", content: "Tell me more." });
+    const events = (await (await say("Yes.", 1)).text()).trim().split("\n").map((l) => JSON.parse(l));
+    expect(events.map((e) => e.text ?? e.type)).toEqual(["Tell me more.", "done"]);
+    expect(h.requests).toEqual([]);
+    expect(saved("talk_lines")).toEqual([]);
+    // Saying the same thing twice in a row is still two replies.
+    await (await say("Yes.", 3)).text();
+    expect(saved("talk_lines")).toMatchObject([[{ position: 3, content: "Yes." }, { position: 4 }]]);
   });
   it("tells the model never to invent the reader's example or spoil the book", async () => {
     await (await say()).text();
@@ -274,6 +296,12 @@ describe("making a card", () => {
   it("sends the conversation in order", async () => {
     await make();
     expect(h.requests[0].messages[1].content).toContain("[0] BookieBee: Why?\n[1] Reader: I practise a little every day.");
+  });
+  it("shows the draft that was saved first when two were made at once", async () => {
+    const insertFirst = { content: draft };
+    h.first.card_drafts = insertFirst;
+    expect(await (await make()).json()).toEqual(draft);
+    expect(console.error).not.toHaveBeenCalled();
   });
   it("reuses a saved draft for free", async () => {
     Object.assign(h.tables.talks as object, { card_drafts: { content: draft } });
