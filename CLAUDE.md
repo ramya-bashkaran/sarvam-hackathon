@@ -15,7 +15,7 @@ When time is short, polish this first.
 
 ## Deadline and judging
 
-- Building ends at 12 AM IST on Dec 30, 2026. Dec 29 is the last full day.
+- Building ends at 11:59 PM IST on Dec 29, 2026.
 - Judges are 90% of the score. They look at whether it works and how central Sarvam is.
 - The leaderboard is 10%. Points include each Sarvam product used in public code, daily commits, Indian languages, a live link, a demo video and a README.
 
@@ -42,7 +42,7 @@ Build the first version of everything, then improve. Ask the team before droppin
 | Phase | Feature | First version |
 |---|---|---|
 | 1 | Accounts and library | Email and password, Google, or guest. Four formats, shelves, search |
-| 1 | Try it in a minute | A button on the first screen. It opens The Selfish Giant as a guest, with three steps: listen, talk, keep a card. Its audio, notes and quiz are made ahead and shared |
+| 1 | Try it in a minute | A button on the first screen. It opens The Selfish Giant as a guest, with four steps: listen, talk, keep a card, use it. Its audio, notes and quiz are made ahead and shared |
 | 1 | Page reading | Sarvam reads jumbled pages, scanned books and photos of printed pages |
 | 1 | Reader | Turning pages or scrolling, position, bookmarks, highlights, notes, text settings |
 | 1 | Avatar | Drawn from 11 choices. Sarvam can suggest them from a description, and the reader can change each one |
@@ -64,7 +64,8 @@ Build the first version of everything, then improve. Ask the team before droppin
 | 3 | Mental model cards | Drafted from the conversation, linked across books. A card can be shared as a picture, made on the reader's device. Their own example and next step stay out unless they tick a box |
 | 3 | Podcast and listening | Two-host chapter episode of 3 to 4 minutes, in English or Tamil. The book itself read aloud, with the page following and each word lighting up |
 | 3 | A voice you love | An adult agrees aloud and reads four new words, live. A reader can keep up to three voices. Books are then read aloud in the one they pick, to that one reader. Not for guests. Deleted here and at Sarvam at any time |
-| 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days |
+| 3 | Flashcards and recall | Cards return after 1, 3, 7 and 21 days. A reader can also try a card as soon as they keep it, and its day stays the same |
+| 3 | Professor Bee | A tutor for any subject, or for the chapters read so far, by text or voice. "Quiz me" gives a question to answer with a tap. It can't search the web, and never makes up a source |
 | 3 | Insights | Reading time, streak history, quiz strengths, weekly report |
 | 3 | Recommendations | Next book from ready books and the reader's library |
 | 3 | Adaptive quizzes | Difficulty follows recent scores |
@@ -83,10 +84,10 @@ Not in this build: Apple sign-in, downloadable podcasts, phone and email notific
 | Dec 26 | Foundation, BookieBee by text, first Sarvam voice tests | Live link, ready books, scoring rules, game rules |
 | Dec 27 | Chapter summaries, voice BookieBee, cards | Quizzes, XP, lives, streaks, first three games |
 | Dec 28 | Podcast, avatar, recall | Groups, challenges, discussions, leaderboards, badges, last three games, flashcards |
-| Dec 29, until 2 PM | Fixes to the main flow | Insights, recommendations, adaptive quizzes |
-| Dec 29, after 2 PM | Demo account, demo rehearsal | Video, README, submission |
+| Dec 29, until 8 PM | Fixes to the main flow, trying a card at once, ready books for every look | Insights, recommendations, adaptive quizzes |
+| Dec 29, after 8 PM | Demo account, demo rehearsal | Video, README, submission |
 
-No new features after 2 PM on Dec 29. Aim to submit by 6 PM. The live link must work every night.
+The last change to the app is at 8 PM on Dec 29. After that: a last live test, the video, and the submission by 11 PM. The live link must work every night.
 
 ## Working together
 
@@ -137,7 +138,7 @@ For stories and poetry, "idea" is what a choice or verse taught the reader, and 
 | Spoken notes ("Speak it") | Dictate, called from `lib/sarvam/dictate.ts`. It tidies the words, and the reader checks them before saving |
 | Podcast and reading aloud | `bulbul:v4-flash`. Change a voice in `lib/sarvam/speech.ts`, and how it sounds in `lib/sarvam/expression.ts`. Hear the difference with `scripts/voice-samples.mjs`. Hard names are in `lib/sarvam/names.json`. After a change there, run `scripts/say-names.mjs` |
 | A voice you love | Instant voice cloning, in beta, called from `lib/sarvam/voices.ts`. The consent check is in `lib/loved/consent.ts` |
-| Scene colours, marking "Explain it back", checking what we save | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words. `lib/check.ts` asks it to check quizzes, chapter notes, cards and summaries. If it can't answer, they are used as they are. `lib/talk/rate.ts` asks it how finished talks went, and saves only numbers. The query is in `docs/voice-agent.md` |
+| Scene colours, marking "Explain it back", checking what we save | `sarvam-prism`, the Decisions API. It returns how likely each choice is, never words. `lib/check.ts` asks it to check quizzes, chapter notes, cards, summaries and podcasts. `lib/cards/own.ts` asks which of the reader's lines belong on their card. If it can't answer, they are used as they are. `lib/talk/rate.ts` asks it how finished talks went, and saves only numbers. The query is in `docs/voice-agent.md` |
 | Avatar suggestions | `sarvam-105b`, which returns choices, not pictures |
 | Search by meaning | `embeddinggemma-2`, called from `lib/sarvam/embed.ts`. We keep the first 256 of its 768 numbers |
 | Short translations, "Side by side" | `mayura:v1`. Change the translator in `lib/sarvam/translate.ts` |
@@ -166,11 +167,11 @@ Our own daily limits are in the `private.daily_limits` table. Change them in Sup
 | Name | Each reader | Everyone |
 |---|---|---|
 | `chat` | 60 requests | 2,000 requests |
-| `voice` | 3 calls | 12 calls |
+| `voice` | 3 calls | 60 calls |
 | `pages` | 40 pages | 120 pages |
-| `podcast` | 2 episodes | 6 episodes |
+| `podcast` | 2 episodes | 30 episodes |
 | `speech` | 30 recordings | 300 recordings |
-| `narration` | 9,000 characters read aloud | 40,000 characters |
+| `narration` | 20,000 characters read aloud | 60,000 characters |
 | `decisions` | 40 requests to Prism | 1,000 requests |
 | `side_by_side` | 5,000 characters | 20,000 characters |
 | `meaning` | 2,000 thousand characters read, where a search counts as one | 10,000 thousand |

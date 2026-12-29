@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -6,7 +7,7 @@ import type { Book } from "@/lib/types";
 import { BookCover } from "./BookCover";
 
 /** Free books that open with one tap. */
-export function ReadyBooks({ books, title = "Ready to read" }: { books: Book[]; title?: string }) {
+export function ReadyBooks({ books, title = "Ready to read", all = books.length }: { books: Book[]; title?: string; /** How many there are, when only some are shown. */ all?: number }) {
   const router = useRouter();
   const [opening, setOpening] = useState("");
   const [problem, setProblem] = useState("");
@@ -39,6 +40,7 @@ export function ReadyBooks({ books, title = "Ready to read" }: { books: Book[]; 
           </li>
         ))}
       </ul>
+      {all > books.length && <p><Link href="/library">See all {all} free books</Link></p>}
     </section>
   );
 }
