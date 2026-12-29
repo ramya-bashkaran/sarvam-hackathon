@@ -1,14 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  TUTOR_MODES,
-  TUTOR_MODE_INFO,
-  type TutorLanguage,
-  type TutorLevel,
-  type TutorMode,
-  type TutorSessionSummary,
-} from "@/lib/tutor/types";
+import { TUTOR_MODE_INFO, type TutorSessionSummary } from "@/lib/tutor/types";
 import { ProfessorBee } from "./ProfessorBee";
 import {
   CloseIcon,
@@ -18,15 +11,8 @@ import {
   TutorModeIcon,
 } from "./TutorIcons";
 import styles from "./TutorHeader.module.css";
-import { ABOUT, LANGUAGES, UNCHECKED } from "@/lib/languages";
 
 export interface TutorHeaderProps {
-  currentMode: TutorMode;
-  onModeChange: (mode: TutorMode) => void;
-  level: TutorLevel;
-  onLevelChange: (level: TutorLevel) => void;
-  language: TutorLanguage;
-  onLanguageChange: (language: TutorLanguage) => void;
   onNewLesson: () => void;
   sessions?: TutorSessionSummary[];
   onLoadSession?: (sessionId: string) => void;
@@ -34,19 +20,7 @@ export interface TutorHeaderProps {
   className?: string;
 }
 
-const LEVEL_LABELS: Record<TutorLevel, string> = {
-  beginner: "Beginner",
-  intermediate: "Intermediate",
-  advanced: "Advanced",
-};
-
 export function TutorHeader({
-  currentMode,
-  onModeChange,
-  level,
-  onLevelChange,
-  language,
-  onLanguageChange,
   onNewLesson,
   sessions = [],
   onLoadSession,
@@ -77,10 +51,11 @@ export function TutorHeader({
             className={`button quiet ${styles.actionBtn}`}
             onClick={() => setHistoryOpen((open) => !open)}
             aria-expanded={historyOpen}
+            aria-label="Lessons"
             title="View past learning sessions"
           >
             <HistoryIcon size={18} />
-            <span>Lessons</span>
+            <span className={styles.actionLabel}>Lessons</span>
             {sessions.length > 0 && (
               <span className={styles.historyBadge}>{sessions.length}</span>
             )}
@@ -90,49 +65,12 @@ export function TutorHeader({
             type="button"
             className={`button ${styles.actionBtn}`}
             onClick={onNewLesson}
+            aria-label="New lesson"
             title="Start a new lesson topic"
           >
             <SparklesIcon size={18} />
-            <span>New lesson</span>
+            <span className={styles.actionLabel}>New lesson</span>
           </button>
-        </div>
-      </div>
-
-      <div className={styles.controlsRow}>
-        <nav className={styles.modePills} aria-label="Ways to learn">
-          {TUTOR_MODES.map((mode) => {
-            const info = TUTOR_MODE_INFO[mode];
-            const isActive = mode === currentMode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                className={`${styles.modePill} ${isActive ? styles.active : ""}`}
-                onClick={() => onModeChange(mode)}
-                aria-pressed={isActive}
-              >
-                <TutorModeIcon mode={mode} size={18} />
-                <span>{info.title}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className={styles.toggles}>
-          <select
-            className={styles.levelSelect}
-            value={level}
-            onChange={(e) => onLevelChange(e.target.value as TutorLevel)}
-            aria-label="Your level"
-          >
-            <option value="beginner">{LEVEL_LABELS.beginner}</option>
-            <option value="intermediate">{LEVEL_LABELS.intermediate}</option>
-            <option value="advanced">{LEVEL_LABELS.advanced}</option>
-          </select>
-
-          <select className={styles.levelSelect} value={language} onChange={(e) => onLanguageChange(e.target.value as TutorLanguage)} aria-label="Language">
-            {LANGUAGES.map((l) => <option key={l} value={l} lang={l}>{ABOUT[l].own}{UNCHECKED.includes(l) ? " · New" : ""}</option>)}
-          </select>
         </div>
       </div>
 

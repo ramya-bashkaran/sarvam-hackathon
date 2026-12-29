@@ -40,7 +40,8 @@ function Icon({ children }: { children: ReactNode }) {
 const Clock = () => <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>;
 const Spark = () => <Icon><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z" /></Icon>;
 const Bulb = () => <Icon><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z" /></Icon>;
-const Check = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+/** A drop of honey, for each day read. */
+const Honey = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2.5c3 4 6 7.2 6 11a6 6 0 0 1-12 0c0-3.8 3-7 6-11Z" /><path d="M9.2 14a3 3 0 0 0 2.2 2.8" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".7" /></svg>;
 const Flame = () => <Icon><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.4.8 2.2 1.6 2.6C10.2 8.6 10.6 5.6 12 3Z" /></Icon>;
 const Cards = () => <Icon><rect x="4" y="6" width="13" height="14" rx="2" /><path d="M8 3h11a1 1 0 0 1 1 1v12" /></Icon>;
 const Game = () => <Icon><rect x="2.5" y="7" width="19" height="10.5" rx="4" /><path d="M7.5 10.5v3.5M5.8 12.2h3.4M15.5 11h.01M18 13h.01" /></Icon>;
@@ -126,7 +127,7 @@ export default async function HomePage() {
             <ol className={styles.week}>
               {thisWeek.map((d, i) => (
                 <li key={d.day} className={styles.day} data-done={d.active || undefined} data-today={d.day === now || undefined} aria-label={`${WEEKDAYS[i]}: ${d.active ? "read" : d.day > now ? "to come" : "not read"}`}>
-                  <span className={styles.dayMark}>{d.active && <Check />}</span>
+                  <span className={styles.dayMark}>{d.active && <Honey />}</span>
                   <span aria-hidden="true">{WEEKDAYS[i]}</span>
                 </li>
               ))}

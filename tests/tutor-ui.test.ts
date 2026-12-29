@@ -19,7 +19,7 @@ import type { LibraryItem } from "@/lib/types";
 
 describe("Tutor UI Components", () => {
   describe("TutorHeader", () => {
-    it("renders header with current mode, level, language and sessions", () => {
+    it("renders header with sessions", () => {
       const mockSessions: TutorSession[] = [
         {
           id: "20000000-0000-4000-8000-000000000001",
@@ -34,38 +34,22 @@ describe("Tutor UI Components", () => {
         },
       ];
 
-      const onModeChange = vi.fn();
-      const onLevelChange = vi.fn();
-      const onLanguageChange = vi.fn();
-      const onNewLesson = vi.fn();
-
       const el = React.createElement(TutorHeader, {
-        currentMode: "teach",
-        onModeChange,
-        level: "beginner",
-        onLevelChange,
-        language: "en",
-        onLanguageChange,
-        onNewLesson,
+        onNewLesson: vi.fn(),
         sessions: mockSessions,
       });
 
       expect(React.isValidElement(el)).toBe(true);
-      expect(el.props.currentMode).toBe("teach");
-      expect(el.props.level).toBe("beginner");
-      expect(el.props.language).toBe("en");
       expect(el.props.sessions).toHaveLength(1);
     });
   });
 
   describe("ModeSelector", () => {
     it("renders all 4 learning modes", () => {
-      const onSelectMode = vi.fn();
       const onSelectSampleTopic = vi.fn();
 
       const el = React.createElement(ModeSelector, {
         selectedMode: "teach",
-        onSelectMode,
         onSelectSampleTopic,
       });
 
@@ -228,7 +212,12 @@ describe("Tutor UI Components", () => {
         isStreaming: false,
         onSendMessage,
         onQuiz: vi.fn(),
+        mode: "teach",
+        onModeChange: vi.fn(),
+        level: "beginner",
+        onLevelChange: vi.fn(),
         language: "en",
+        onLanguageChange: vi.fn(),
       });
 
       expect(React.isValidElement(el)).toBe(true);

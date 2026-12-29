@@ -20,6 +20,7 @@ const choose = (label: string, value: string) => act(async () => {
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 });
+const way = (mode: string) => choose("[aria-label=\"Way to learn\"]", mode);
 const type = async (words: string) => {
   const area = box.querySelector("textarea")!;
   await act(async () => {
@@ -54,6 +55,7 @@ afterEach(async () => {
 describe("a lesson with Professor Bee", () => {
   it("starts from an example question, in the way it belongs to", async () => {
     await open();
+    await way("research");
     await press("Origin of the Tamil language scripts");
     expect(sent).toMatchObject([{ mode: "research", message: "Origin of the Tamil language scripts" }]);
   });
@@ -61,7 +63,7 @@ describe("a lesson with Professor Bee", () => {
   it("uses a step for one answer, so the reply to a check gets marked", async () => {
     await open();
     await type("Why is the sky blue?");
-    await press("Knowledge check");
+    await press("Knowledge Check");
     await type("Because blue scatters");
     expect(sent.map((s) => s.stage)).toEqual([undefined, "check", undefined]);
     expect(sent[2].sessionId).toBe("s1");
@@ -70,7 +72,7 @@ describe("a lesson with Professor Bee", () => {
   it("starts a new lesson when the way, the book or the chapter changes", async () => {
     await open();
     await type("Why is the sky blue?");
-    await press("Teach from my book");
+    await way("book");
     expect(box.textContent).not.toContain("An answer");
     await type("Who is he?");
     expect(sent[1]).toMatchObject({ mode: "book", bookId: "b1", subject: "Who is he?" });
@@ -89,14 +91,14 @@ describe("a lesson with Professor Bee", () => {
   it("goes on with the lesson when the open way is tapped again", async () => {
     await open();
     await type("Why is the sky blue?");
-    await press("Teach me anything");
+    await way("teach");
     await type("And at sunset?");
     expect(sent[1].sessionId).toBe("s1");
   });
 
   it("opens an old lesson with its own book and chapter", async () => {
     await open({ initialSessions: [old] });
-    await press("Teach from my book");
+    await way("book");
     await choose("#tutor-chapter-select", "1");
     await press("Lessons");
     await press("Resume");
@@ -108,6 +110,7 @@ describe("a lesson with Professor Bee", () => {
 
   it("shows where to get a book instead of failing, and keeps what was typed", async () => {
     await open({ library: [] });
+    await way("book");
     await press("Explain this chapter's main ideas");
     expect(box.textContent).toContain("Add a book first");
     await type("Who is he?");
@@ -115,32 +118,78 @@ describe("a lesson with Professor Bee", () => {
     expect(box.querySelector("textarea")!.value).toBe("Who is he?");
   });
 
+  it("offers all five languages, and asks in the one that is chosen", async () => {
+    await open();
+    expect([...box.querySelectorAll<HTMLOptionElement>("[aria-label='Language'] option")].map((o) => o.value)).toEqual(["en", "ta", "hi", "te", "kn"]);
+    await choose("[aria-label='Language']", "te");
+    await type("ఆకాశం నీలంగా ఎందుకు ఉంటుంది?");
+    await press("Real-world Analogy");
+    expect(sent.map((s) => s.language)).toEqual(["te", "te"]);
+    expect(sent[1].message).toMatch(/^[\u0C00-\u0C7F\s.?,-]+$/);
+  });
+
   it("speaks for a Tamil reader in Tamil", async () => {
     await open({ initialLanguage: "ta" });
     await type("வானம் ஏன் நீலம்?");
-    await press("Give me an analogy");
-    await press("Quiz me");
+    await press("Real-world Analogy");
+    await press("Quiz & Challenge");
     expect(sent.slice(1).every((s) => /^[\u0B80-\u0BFF\s.?-]+$/.test(String(s.message)))).toBe(true);
     expect(sent[2]).toMatchObject({ stage: "quiz", quizCard: true });
   });
 
-  it("stops speaking when a new lesson starts or the page closes", async () => {
+  it("reads each answer aloud in the voice classroom, and stops when a new lesson starts or the page closes", async () => {
     const pause = vi.fn();
     vi.stubGlobal("Audio", class { play = async () => {}; pause = pause; });
     URL.createObjectURL = () => "blob:x";
-    await open();
-    await press("Voice classroom");
-    await type("Why do we dream?");
     const answer = fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (url === "/api/tutor/voice" ? new Response("mp3") : answer(url, init))));
-    await press("Listen to Lesson");
+    const said: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url !== "/api/tutor/voice") return answer(url, init);
+      said.push(JSON.parse(String(init!.body)).text);
+      return new Response("mp3");
+    }));
+    await open();
+    await way("voice");
+    await type("Why do we dream?");
+    await act(async () => {});
+    expect(said).toEqual(["An answer"]);
     expect(button("Pause Voice")).toBeTruthy();
     expect(pause).not.toHaveBeenCalled();
     await press("New lesson");
     expect(pause).toHaveBeenCalledOnce();
     await type("Why do we sleep?");
-    await press("Listen to Lesson");
+    await act(async () => {});
+    expect(said).toHaveLength(2);
     await act(async () => root.render(null));
     expect(pause).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read half an answer aloud after the reader presses Stop", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      urls.push(url);
+      return new Response(new ReadableStream({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: "text", text: "Half an" })}\n\n`));
+          init!.signal!.addEventListener("abort", () => stream.error(new Error("stopped")));
+        },
+      }));
+    }));
+    await open();
+    await way("voice");
+    await type("Why do we dream?");
+    await act(async () => {});
+    expect(box.textContent).toContain("Half an");
+    await press("Stop");
+    await act(async () => {});
+    expect(box.querySelector("textarea")!.disabled).toBe(false);
+    expect(urls).toEqual(["/api/tutor"]);
+  });
+
+  it("does not read aloud outside the voice classroom", async () => {
+    await open();
+    await type("Why do we dream?");
+    await act(async () => {});
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => url === "/api/tutor/voice")).toBe(false);
   });
 });

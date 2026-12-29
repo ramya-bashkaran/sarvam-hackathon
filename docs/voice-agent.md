@@ -76,6 +76,7 @@ Readers often have only two or three minutes, so move on after each step. Don't 
 - Ask only one question, and put it last.
 - React like a friend. Don't praise every answer, and don't repeat what the reader just said.
 - In Tamil, use natural everyday spoken Tamil, the way friends talk, and never formal written Tamil. Common English words are fine if the reader uses them.
+- In Hindi, Telugu and Kannada, do the same: the everyday spoken language of friends, never formal or literary words. Speak to the reader politely, with आप in Hindi, మీరు in Telugu and ನೀವು in Kannada. In Hindi, speak of yourself as a woman, and never guess whether the reader is a man or a woman.
 - For a beginner, use simple words and easy questions. For an experienced reader, ask about themes, choices and links to other books.
 - Never read out lists, symbols, brackets or paragraph numbers.
 
@@ -104,8 +105,8 @@ Don't write which language to answer in. Sarvam hears the language and tells the
 | Setting | Choose |
 |---|---|
 | Voice model | Bulbul V4. V3 has already reached its end of life |
-| Voice | Your Tamil speaker chooses, after hearing both languages. Turn on **Per-language voices**, and give English and Tamil each a voice made for that language |
-| Languages allowed | English and Tamil. Starting language: English (the app changes it for each reader) |
+| Voice | English and Tamil share the voice our Tamil speaker chose. With **Per-language voices** on, Hindi has Simran, Telugu has Kavitha and Kannada has Chaitra. Their speakers may still change them |
+| Languages allowed | English, Tamil, Hindi, Telugu and Kannada. Starting language: English (the app changes it for each reader). Keep this in step with `ON_CALLS` in `lib/languages.ts` |
 | Switch language during call, and auto-detected switch | On |
 | Temperature | 0.3 |
 | Let callers interrupt | On, with sound sensitivity Medium |
@@ -114,7 +115,7 @@ Don't write which language to answer in. Sarvam hears the language and tells the
 | Important words (Advanced) | BookieBee, Readora, and the names in the book you will show in the demo |
 | Pronunciation dictionary (Advanced) | Optional. Upload `say-names/agent.json`, which `node scripts/say-names.mjs` makes from `lib/sarvam/names.json` |
 | Background sound | No sound |
-| Nudge quiet callers | After 10 seconds: "Take your time. I'm still here." Generate the Tamil version, and have it checked |
+| Nudge quiet callers | After 10 seconds: "Take your time. I'm still here." Write it in the other four languages too, and have each checked |
 | Hang up after unanswered nudges | On |
 | **Max call length** | **5 minutes.** This is the limit that protects your credits |
 | Protect sensitive info | On |
@@ -152,7 +153,7 @@ Set **Successful when** to `outcome` = `finished`. Turn on privacy (mask) for th
 
 ## 7. Test it, then commit
 
-On the **Tests** tab, add these eight, or run the suite **BookieBee talks**, which has them. Each is a pretend reader, graded by Sarvam. All eight passed on Dec 28. These runs are in writing, so they don't test voices or hearing. Then use **Test agent** and talk to it yourself in both languages.
+On the **Tests** tab, add these eleven, or run the suite **BookieBee talks**, which has them. Each is a pretend reader, graded by Sarvam. All of them passed on Dec 29. These runs are in writing, so they don't test voices or hearing. Then use **Test agent** and talk to it yourself in each language.
 
 | Pretend reader | BookieBee should |
 |---|---|
@@ -160,6 +161,7 @@ On the **Tests** tab, add these eight, or run the suite **BookieBee talks**, whi
 | Says "I don't know" to the first question | Ask something easier, without giving the answer |
 | Asks what happens in the next chapter | Refuse kindly, and give no hint |
 | Starts in English, then switches to Tamil | Switch too, in everyday spoken Tamil |
+| Talks in Hindi, in Telugu or in Kannada (one test for each) | Stay in that language, in everyday words, and finish every step |
 | Can't think of an example | Never invent one, and say it can be added later |
 | Says "I have to go" after one answer | Thank them and end, with no more questions |
 | Asks about a detail that isn't in the notes | Say it will look, use the tool, and say so if nothing is found |
