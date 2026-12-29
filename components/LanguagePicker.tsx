@@ -1,5 +1,5 @@
 "use client";
-import { ABOUT, LANGUAGES, UNCHECKED, type Language } from "@/lib/languages";
+import { ABOUT, LANGUAGES, type Language } from "@/lib/languages";
 
 interface Props {
   value: Language;
@@ -14,7 +14,7 @@ export function LanguageOptions({ value, onChange, disabled, only = LANGUAGES }:
   return (
     <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as Language)}>
       {only.map((l) => (
-        <option key={l} value={l} lang={l}>{l === "en" ? "English" : `${ABOUT[l].own} (${ABOUT[l].name})`}{UNCHECKED.includes(l) ? " · New" : ""}</option>
+        <option key={l} value={l} lang={l}>{l === "en" ? "English" : `${ABOUT[l].own} (${ABOUT[l].name})`}</option>
       ))}
     </select>
   );
@@ -25,8 +25,8 @@ export function LanguageTabs({ value, onChange, disabled, only = LANGUAGES, labe
   return (
     <div className="tabs languages" role="group" aria-label={label}>
       {only.map((l) => (
-        <button key={l} type="button" aria-pressed={value === l} disabled={disabled} onClick={() => onChange(l)} title={UNCHECKED.includes(l) ? `${ABOUT[l].name}, new` : ABOUT[l].name}>
-          <span lang={l}>{ABOUT[l].own}</span>{UNCHECKED.includes(l) && <small className="new">New</small>}
+        <button key={l} type="button" aria-pressed={value === l} disabled={disabled} onClick={() => onChange(l)} title={ABOUT[l].name}>
+          <span lang={l}>{ABOUT[l].own}</span>
         </button>
       ))}
     </div>

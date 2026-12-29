@@ -107,6 +107,20 @@ describe("quizzes", () => {
     fetchMock.mockResolvedValueOnce(model(quiz)).mockImplementationOnce(async () => taking([0, 1, 2, 3]));
     expect((await writeQuiz(supabase, input)).questions).toHaveLength(5);
   });
+  it("keeps a question whose quote was translated too, but only when Prism agrees", async () => {
+    const telugu = { questions: words.map((w, i) => ({ type: "choice", question: `${i + 1}వ రోజు వాళ్ళు ఎక్కడికి నడిచారు?`, options: [w, "జూ", "షాపు", "గుడి"], answer: w, passage: i + 1, why: "వాళ్ళు అక్కడికి నడిచారు.", proof: "సాయంత్రం రాకముందే వాళ్ళు నడిచారు" })) };
+    telugu.questions.forEach((q, i) => { q.options[0] = q.answer = ["తోట", "దీపం", "రేవు", "పిచ్చుక", "కొండ", "దుప్పటి"][i]; });
+    const taken = (wrong: number[]) => prism(Object.fromEntries(Object.entries(sent(fetchMock.mock.calls.length - 1).questions as Record<string, { criteria: Record<string, string> }>).map(([id, q], i) => {
+      const right = Object.keys(q.criteria).find((o) => q.criteria[o] === telugu.questions[i].answer)!;
+      return [id, { probabilities: wrong.includes(i) ? { unsure: 0.9 } : { [right]: 0.9 } }];
+    })));
+    fetchMock.mockResolvedValueOnce(model(telugu)).mockImplementationOnce(async () => taken([0]));
+    expect((await writeQuiz(supabase, { ...input, language: "te" })).questions.map((q) => q.question).join()).not.toContain("1వ");
+    fetchMock.mockResolvedValueOnce(model(telugu)).mockImplementationOnce(async () => taken([0, 1, 2, 3]));
+    await expect(writeQuiz(supabase, { ...input, language: "te" })).rejects.toThrow();
+    fetchMock.mockResolvedValueOnce(model(telugu)).mockRejectedValueOnce(new Error("offline"));
+    await expect(writeQuiz(supabase, { ...input, language: "te" })).rejects.toThrow();
+  });
 });
 
 describe("cards", () => {
@@ -144,6 +158,22 @@ describe("the reader's own words on a card", () => {
     expect(await findOwnWords(supabase, lines, empty)).toEqual(empty);
     fetchMock.mockRejectedValueOnce(new Error("offline"));
     expect(await findOwnWords(supabase, lines, empty)).toEqual(empty);
+  });
+  it("takes out an example that only repeats the next step", async () => {
+    const twice = { ...empty, my_example: "share them on Fridays", next_step: "I will share them on Fridays." };
+    fetchMock.mockResolvedValueOnce(prism({ my_example: { probabilities: { line_3: 0.9, none: 0.1 } } }));
+    expect(await findOwnWords(supabase, lines, twice)).toMatchObject({ my_example: "I keep my notes to myself.", next_step: twice.next_step });
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect((await findOwnWords(supabase, lines, twice)).my_example).toBe("");
+  });
+  it("asks again about an example from the line on the chapter", async () => {
+    const opening = { ...empty, my_example: "He felt safe.", next_step: "I will share them on Fridays." };
+    fetchMock.mockResolvedValueOnce(prism({ my_example: { probabilities: { line_3: 0.9, none: 0.1 } } }));
+    expect((await findOwnWords(supabase, lines, opening)).my_example).toBe("I keep my notes to myself.");
+    fetchMock.mockResolvedValueOnce(prism({ my_example: { probabilities: { line_1: 0.9, none: 0.1 } } }));
+    expect((await findOwnWords(supabase, lines, opening)).my_example).toBe("He felt safe.");
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect((await findOwnWords(supabase, lines, opening)).my_example).toBe("He felt safe.");
   });
   it("asks nothing when both are there, or after a single answer", async () => {
     const full = { ...empty, my_example: "A", next_step: "B" };

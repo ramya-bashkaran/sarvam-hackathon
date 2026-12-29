@@ -15,16 +15,25 @@ const WANTED = {
 } as const;
 type Field = keyof typeof WANTED;
 
-/** Fills an empty example or next step with the reader's own line, when they gave one and the draft missed it. Prism only points at a line, so the words are always theirs. */
-export async function findOwnWords(supabase: SupabaseClient, lines: TalkLine[], fields: CardFields): Promise<CardFields> {
+/**
+ * Fills an empty example or next step with the reader's own line, when they gave one and the draft missed it. Prism only points at a line, so the words are always theirs.
+ * An example that repeats the next step is taken out. One from the reader's first line, which is about the chapter, is asked about again.
+ */
+export async function findOwnWords(supabase: SupabaseClient, lines: TalkLine[], drafted: CardFields): Promise<CardFields> {
+  const { my_example: example, next_step: next } = drafted;
+  const repeated = Boolean(example && next && (next.includes(example) || example.includes(next)));
+  const fields = repeated ? { ...drafted, my_example: "" } : drafted;
+  const opening = lines.find((l) => l.role === "reader")?.content ?? "";
+  const doubtful = Boolean(fields.my_example && opening.includes(fields.my_example));
   const own = lines.filter((l) => l.role === "reader" && l.content.length <= MAX_FIELD);
-  const missing = (Object.keys(WANTED) as Field[]).filter((field) => !fields[field]);
+  const missing = (Object.keys(WANTED) as Field[]).filter((field) => !fields[field] || (field === "my_example" && doubtful));
   // The first line answers BookieBee's question about the chapter.
   if (!missing.length || own.length < 2) return fields;
   const options = { ...Object.fromEntries(own.map((l) => [`line_${l.position}`, l.content])), none: "The reader didn't say this in any line." };
   const conversation = lines.map((l) => `${l.role === "reader" ? "Reader" : "BookieBee"}: ${l.content}`).join("\n").slice(-12_000);
   const chances = await ask(supabase, { conversation }, Object.fromEntries(missing.map((field): [string, Question] => [field, { type: "choice", instructions: WANTED[field], criteria: options }])));
   const filled = { ...fields };
+  if (doubtful && chances?.my_example) filled.my_example = "";
   for (const field of missing) {
     const line = own.find((l) => (chances?.[field]?.[`line_${l.position}`] ?? 0) > SURE);
     if (line && !Object.values(filled).includes(line.content)) filled[field] = line.content;

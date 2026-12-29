@@ -3,11 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { aroundFocus, budgetFor, numberPassages } from "@/lib/bee/context";
 import type { Reading } from "@/lib/bee/prepare";
-import { chatJson } from "@/lib/sarvam/client";
+import { chatJson, SarvamError } from "@/lib/sarvam/client";
 import { ask, evidence } from "@/lib/check";
 import { type Checked, type Good, MIN_QUESTIONS, TRUTH, agrees, askWhich, goodQuestions, pickQuiz } from "./check";
 import { GAP, type Difficulty } from "./types";
-import { type Language, lettersOf } from "@/lib/languages";
+import { ABOUT, type Language, lettersOf } from "@/lib/languages";
 import { everyday } from "@/lib/style";
 
 const written = z.object({
@@ -38,6 +38,7 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
   const shape = across ? answerWithProof : answer;
 
   let good: Good[] = [];
+  let dropped: string[] = [];
   await chatJson(
     {
       model: "sarvam-105b",
@@ -58,7 +59,7 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
             `truth: a statement that is clearly true or clearly false according to the passage. Leave options empty. answer is ${TRUTH[language].join(" or ")}. Make one true and one false.`,
             "answer: the right option, copied exactly.",
             "passage: the number of the one passage that proves the answer.",
-            ...(across ? ["proof: 5 to 15 words in a row that prove the answer, copied letter by letter from that passage in the book's own language. Never translate them."] : []),
+            ...(across ? [`proof: 5 to 15 words in a row that prove the answer, copied letter by letter from that passage. This is the one part that stays in ${ABOUT[lettersOf(sample)].name}, the book's own language. Never translate it.`] : []),
             "why: one or two kind sentences that explain the answer from the passage. Don't mention passage numbers.",
             HOW_HARD[difficulty],
             "Never ask about page numbers, chapter titles, the author or anything outside the passages. Never use options such as \"all of the above\". Never mention anything that happens later in the book.",
@@ -71,12 +72,17 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
       ],
     },
     "chapter_quiz",
-    shape.refine((a) => pickQuiz(good = goodQuestions(a.questions, passages, language)) !== null, "Too few good questions"),
+    shape.refine((a) => pickQuiz(good = goodQuestions(a.questions, passages, language, Math.random, dropped = [])) !== null, { error: () => `Too few good questions: ${good.length} kept, dropped for ${dropped.join(", ") || "nothing"}` }),
     60_000,
   );
   // Prism takes the quiz too, without seeing our answers. Questions it answers differently are left out, because a wrong mark costs a life.
   const proof = evidence(chapter.paragraphs, good.map((q) => q.key.paragraph));
-  const chances = proof && (await ask(supabase, { chapter: proof }, Object.fromEntries(good.map((q, i) => [`question_${i + 1}`, askWhich(q.question)]))));
-  const agreed = chances ? good.filter((q, i) => agrees(q.key, chances[`question_${i + 1}`])) : good;
-  return pickQuiz(agreed.length >= MIN_QUESTIONS ? agreed : good)!;
+  const chances = proof ? await ask(supabase, { chapter: proof }, Object.fromEntries(good.map((q, i) => [`question_${i + 1}`, askWhich(q.question)]))) : null;
+  const agreed = good.filter((q, i) => {
+    const said = chances?.[`question_${i + 1}`];
+    return (q.sure || said) && agrees(q.key, said);
+  });
+  const quiz = pickQuiz(agreed.length >= MIN_QUESTIONS ? agreed : good.filter((q) => q.sure));
+  if (!quiz) throw new SarvamError("invalid");
+  return quiz;
 }

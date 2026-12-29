@@ -51,9 +51,19 @@ describe("Checking quiz questions", () => {
     expect(check(tamil, "ta")).toBeNull();
     expect(check({ ...tamil, proof: "hid the brass key under the lighthouse stairs" }, "ta")).toMatchObject({ question: { type: "choice" }, key: { paragraph: 0 } });
     expect(check({ ...tamil, proof: "“Hid the brass key, under the lighthouse stairs…”" }, "ta")).not.toBeNull();
-    expect(check({ ...tamil, proof: "she threw the key into the sea" }, "ta")).toBeNull();
-    expect(check({ ...tamil, proof: "the key" }, "ta")).toBeNull();
-    expect(check({ ...tamil, passage: 2, proof: "hid the brass key under the lighthouse stairs" }, "ta")).toBeNull();
+    expect(check({ ...tamil, proof: "hid the brass key under the lighthouse stairs" }, "ta")).toMatchObject({ sure: true });
+    // The quote is right and the number beside it is wrong.
+    for (const passage of [2, 40]) expect(check({ ...tamil, passage, proof: "hid the brass key under the lighthouse stairs" }, "ta")).toMatchObject({ key: { paragraph: 0 }, sure: true });
+  });
+  it("isn't sure of a question whose quote isn't in the book", () => {
+    const telugu: RawQuestion = { type: "choice", question: "మీరా తాళం చెవిని ఎక్కడ దాచింది?", options: ["మెట్ల కింద", "పడవలో", "దీపంలో"], answer: "మెట్ల కింద", passage: 1, why: "తుఫానుకు ముందు అక్కడ పెట్టింది.", proof: "" };
+    for (const proof of ["she threw the key into the sea", "the key", "దీపస్తంభం మెట్ల కింద ఇత్తడి తాళం దాచింది"]) {
+      expect(checkQuestion({ ...telugu, proof }, passages, "te")).toMatchObject({ key: { paragraph: 0 }, sure: false });
+    }
+    const dropped: string[] = [];
+    expect(checkQuestion({ ...telugu, passage: 40 }, passages, "te", Math.random, dropped)).toBeNull();
+    expect(checkQuestion({ ...telugu, answer: "ఇంట్లో" }, passages, "te", Math.random, dropped)).toBeNull();
+    expect(dropped).toEqual(["passage", "answer"]);
   });
   it("mixes the types, drops repeats and stops at five", () => {
     const more = ["storm", "lighthouse", "stairs"].map((w): RawQuestion => ({ ...choice, question: `What does the ${w} mean to Mira?`, answer: "Safety", options: ["Safety", "Danger", "Money"] }));
