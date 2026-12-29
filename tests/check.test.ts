@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draftCard } from "@/lib/cards/draft";
+import { findOwnWords } from "@/lib/cards/own";
 import { evidence, fits, supported } from "@/lib/check";
 import { agrees, askWhich } from "@/lib/quiz/check";
 import { writeQuiz } from "@/lib/quiz/write";
@@ -123,5 +124,31 @@ describe("cards", () => {
     fetchMock.mockResolvedValueOnce(card("Buy gold."));
     const draft = await draftCard({ ...input, holds: async () => false, spend: async () => { throw new Error("limit"); } });
     expect(draft.fields.idea).toBe("Buy gold.");
+  });
+});
+
+describe("the reader's own words on a card", () => {
+  const lines = [
+    { position: 0, role: "bee" as const, content: "Why a wall?" }, { position: 1, role: "reader" as const, content: "He felt safe." },
+    { position: 2, role: "bee" as const, content: "Has that happened to you?" }, { position: 3, role: "reader" as const, content: "I keep my notes to myself." },
+    { position: 4, role: "bee" as const, content: "And now?" }, { position: 5, role: "reader" as const, content: "I will share them on Fridays." },
+  ];
+  const empty = { name: "Walls", idea: "Walls keep joy out.", use_when: "", fails_when: "", my_example: "", next_step: "" };
+  it("fills in lines the draft missed", async () => {
+    fetchMock.mockResolvedValueOnce(prism({ my_example: { probabilities: { line_3: 0.9, none: 0.1 } }, next_step: { probabilities: { line_5: 0.8, none: 0.2 } } }));
+    expect(await findOwnWords(supabase, lines, empty)).toMatchObject({ my_example: "I keep my notes to myself.", next_step: "I will share them on Fridays." });
+    expect(Object.keys(sent(0).questions.my_example.criteria)).toEqual(["line_1", "line_3", "line_5", "none"]);
+  });
+  it("leaves them empty when Prism isn't sure, or can't answer", async () => {
+    fetchMock.mockResolvedValueOnce(prism({ my_example: { probabilities: { line_3: 0.4, none: 0.6 } }, next_step: { probabilities: { none: 1 } } }));
+    expect(await findOwnWords(supabase, lines, empty)).toEqual(empty);
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect(await findOwnWords(supabase, lines, empty)).toEqual(empty);
+  });
+  it("asks nothing when both are there, or after a single answer", async () => {
+    const full = { ...empty, my_example: "A", next_step: "B" };
+    expect(await findOwnWords(supabase, lines, full)).toEqual(full);
+    expect(await findOwnWords(supabase, lines.slice(0, 2), empty)).toEqual(empty);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

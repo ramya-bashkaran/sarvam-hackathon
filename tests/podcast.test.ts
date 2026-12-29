@@ -76,6 +76,17 @@ describe("keeping a story's ending", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(sent(2).messages[0].content).toContain("gave the story away");
   });
+  it("writes the episode again when a line gets the story wrong, and drops one that is still wrong", async () => {
+    const checked = (id: string) => Response.json({ answers: { [id]: { type: "noul", noul: 0.9 }, gives_away: { type: "noul", noul: 0.1 } } });
+    const numbered = Response.json({ choices: [{ message: { content: JSON.stringify({ lines: turns(14).map((l, i) => ({ ...l, text: `${l.text} Turn ${i}.`, tone: "warm" })) }) } }] });
+    fetchMock.mockResolvedValueOnce(script()).mockResolvedValueOnce(checked("line_2")).mockResolvedValueOnce(numbered).mockResolvedValueOnce(checked("line_3"));
+    const lines = await writeScript(supabase, episode("fantasy"));
+    expect(sent(1).state.opening).toContain("The giant built a wall.");
+    expect(sent(2).messages[0].content).toContain(`got the story wrong in these lines: "${sentence}"`);
+    expect(lines.map((l) => l.text).join(" ")).toContain("Turn 3.");
+    expect(lines.map((l) => l.text).join(" ")).not.toContain("Turn 2.");
+    expect(lines.at(-1)?.text).toContain("Why a wall?");
+  });
   it("notices when the hosts only read the book out", async () => {
     const line = (text: string): PodcastLine => ({ host: "bee", text });
     expect(copied([line("The giant built a wall. The giant built a wall.")], paragraphs)).toBe(1);

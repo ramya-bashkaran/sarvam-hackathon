@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bee } from "@/components/bee/Bee";
 import { CardTile } from "@/components/cards/CardTile";
 import { SayIt } from "@/components/voice/SayIt";
@@ -9,8 +9,17 @@ import { CARD_COLUMNS, type Card } from "@/lib/cards/types";
 import { comesBack, MAX_REPLY, type Recall, type Recalled } from "@/lib/recall/types";
 import { createClient } from "@/lib/supabase/client";
 
+interface Props {
+  due?: number;
+  total?: number;
+  /** A card to try straight away, without a button first. */
+  cardId?: string;
+  /** Hears that the reader answered. Then there is no "Another one", because the reader is in the middle of something else. */
+  onAnswered?: () => void;
+}
+
 /** BookieBee describes a situation, the reader picks the card that helps, then says how they would use it. */
-export function CardRecall({ due, total }: { due: number; total: number }) {
+export function CardRecall({ due = 0, total = 0, cardId, onAnswered }: Props) {
   const router = useRouter();
   const [recall, setRecall] = useState<Recall | null>(null);
   const [result, setResult] = useState<(Recalled & { choice: number }) | null>(null);
@@ -27,7 +36,7 @@ export function CardRecall({ due, total }: { due: number; total: number }) {
   useEffect(() => { if (recall) heading.current?.focus(); }, [recall]);
   useEffect(() => { if (result) verdict.current?.focus(); }, [result]);
 
-  async function send(path: string, body?: unknown) {
+  const send = useCallback(async (path: string, body?: unknown) => {
     work.current = new AbortController();
     const { signal } = work.current;
     try {
@@ -39,12 +48,12 @@ export function CardRecall({ due, total }: { due: number; total: number }) {
       if (!signal.aborted) setProblem("We couldn't reach Readora. Check your connection and try again.");
     }
     return null;
-  }
+  }, []);
 
-  async function next() {
+  const next = useCallback(async (about?: string) => {
     setBusy("next");
     setProblem("");
-    const data = (await send("/api/recall")) as Recall | null;
+    const data = (await send("/api/recall", about ? { cardId: about } : undefined)) as Recall | null;
     if (data) {
       setRecall(data);
       setResult(null);
@@ -53,7 +62,14 @@ export function CardRecall({ due, total }: { due: number; total: number }) {
       setFeedback("");
     }
     setBusy(null);
-  }
+  }, [send]);
+
+  useEffect(() => {
+    if (!cardId) return;
+    // A short wait, so React's double run in development doesn't pay for two.
+    const timer = setTimeout(() => void next(cardId), 50);
+    return () => clearTimeout(timer);
+  }, [cardId, next]);
 
   async function answer(choice: number) {
     if (!recall || busy || result) return;
@@ -65,6 +81,7 @@ export function CardRecall({ due, total }: { due: number; total: number }) {
     else {
       const marked = data as Recalled;
       setResult({ ...marked, choice });
+      onAnswered?.();
       const { data: found } = await supabase.from("cards").select(CARD_COLUMNS).eq("id", marked.cardId).maybeSingle();
       setCard(found as unknown as Card | null);
       router.refresh();
@@ -82,6 +99,14 @@ export function CardRecall({ due, total }: { due: number; total: number }) {
     setBusy(null);
   }
 
+  if (!recall && cardId) {
+    return problem ? (
+      <div className="notice stack" role="alert">
+        <p>{problem}</p>
+        <button className="button" onClick={() => void next(cardId)}>Try again</button>
+      </div>
+    ) : <p className="notice" role="status">BookieBee is thinking of a situation where your card helps…</p>;
+  }
   if (!recall) {
     return (
       <section className="card stack practise-start">
@@ -152,7 +177,7 @@ export function CardRecall({ due, total }: { due: number; total: number }) {
         </>
       )}
       {problem && <p className="error" role="alert">{problem}</p>}
-      {result && <button className="button quiet" disabled={busy !== null} onClick={() => void next()}>{busy === "next" ? "Thinking of a situation…" : "Another one"}</button>}
+      {result && !onAnswered && <button className="button quiet" disabled={busy !== null} onClick={() => void next()}>{busy === "next" ? "Thinking of a situation…" : "Another one"}</button>}
     </section>
   );
 }

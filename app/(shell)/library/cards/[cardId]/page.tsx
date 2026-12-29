@@ -28,6 +28,7 @@ export default async function CardPage({ params }: PageProps<"/library/cards/[ca
     <>
       <Link href="/library/cards">All cards</Link>
       <CardDetail card={card.data as unknown as Card} links={links} />
+      <Link className="button quiet" href={`/practise?card=${cardId}`}>Try this card now</Link>
     </>
   );
 }

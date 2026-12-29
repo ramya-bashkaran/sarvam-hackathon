@@ -11,12 +11,14 @@ describe("Try it in a minute", () => {
   it("moves on step by step", () => {
     expect(nextStep("listen", "closed the episode")).toBe("talk");
     expect(nextStep("talk", "talked")).toBe("card");
-    expect(nextStep("card", "kept a card")).toBe("kept");
+    expect(nextStep("card", "kept a card")).toBe("use");
+    expect(nextStep("use", "used the card")).toBe("done");
   });
   it("lets visitors skip a step, and never goes back", () => {
     expect(nextStep("listen", "talked")).toBe("card");
-    expect(nextStep("listen", "kept a card")).toBe("kept");
+    expect(nextStep("listen", "kept a card")).toBe("use");
     expect(nextStep("card", "closed the episode")).toBe("card");
-    expect(nextStep("kept", "talked")).toBe("kept");
+    expect(nextStep("use", "talked")).toBe("use");
+    expect(nextStep("done", "kept a card")).toBe("done");
   });
 });
