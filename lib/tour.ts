@@ -5,11 +5,12 @@ export const SAMPLE = {
   title: "The Selfish Giant",
 };
 
-export type TourStep = "listen" | "talk" | "card" | "kept";
+export type TourStep = "listen" | "talk" | "card" | "use" | "done";
 
 /** Which step comes next, from what the visitor just did. A step can be skipped, and none is ever undone. */
-export function nextStep(now: TourStep, did: "closed the episode" | "talked" | "kept a card"): TourStep {
-  if (did === "kept a card" || now === "kept") return "kept";
+export function nextStep(now: TourStep, did: "closed the episode" | "talked" | "kept a card" | "used the card"): TourStep {
+  if (did === "used the card" || now === "done") return "done";
+  if (did === "kept a card" || now === "use") return "use";
   if (did === "talked") return "card";
   return now === "listen" ? "talk" : now;
 }

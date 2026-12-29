@@ -19,6 +19,8 @@ interface Props {
   isStudy: boolean;
   outfit: ThemeKey;
   onKept?: (cardId: string) => void;
+  /** Hears that the reader tried the new card in a situation. */
+  onUsed?: () => void;
   /** `waiting` is true when there is a conversation to come back to. `spoken` is true when the reader said something. */
   onClose: (waiting: boolean, spoken: boolean) => void;
 }
@@ -39,7 +41,7 @@ const IDEAS = {
 };
 const QUIET_FOR = 7000;
 
-export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStudy, outfit, onKept, onClose }: Props) {
+export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStudy, outfit, onKept, onUsed, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>("start");
   const [language, setLanguage] = useState(preferred);
   const [talkId, setTalkId] = useState("");
@@ -250,7 +252,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
               </>
             )}
             {message && <p className="notice" role="alert">{message}</p>}
-            {phase === "done" && (spoken ? <CardMaker talkId={talkId} language={language} onDone={(id) => id && onKept?.(id)} /> : <p className="notice" role="status">Come back and talk whenever you like.</p>)}
+            {phase === "done" && (spoken ? <CardMaker talkId={talkId} language={language} onDone={(id) => id && onKept?.(id)} onUsed={onUsed} /> : <p className="notice" role="status">Come back and talk whenever you like.</p>)}
             {live && quiet && (
               <div className="talk-ideas" role="note">
                 <p className="muted small">Take your time. You could start with:</p>

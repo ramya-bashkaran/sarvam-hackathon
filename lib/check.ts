@@ -42,14 +42,24 @@ export async function fits(supabase: SupabaseClient, paragraphs: string[], summa
   return !doubtful(chances?.fits);
 }
 
-/** Whether words meant to be heard before reading give away what happens in the rest of the chapter. Prism has to be fairly sure. */
-export async function givesAway(supabase: SupabaseClient, rest: string[], words: string): Promise<boolean> {
-  const later = evidence(rest, [rest.length - 1]);
-  if (!later) return false;
-  const chances = await ask(supabase, { rest_of_chapter: later, words }, {
-    gives_away: { type: "noul", instructions: "Do the words tell someone who hasn't read the chapter about an event that happens in the rest of it? Teasing that something will happen, without saying what, doesn't count." },
-  });
-  return (chances?.gives_away?.yes ?? 0) > 1 - DOUBT;
+/** How many lines of a script are checked one by one. */
+const MOST_LINES = 30;
+/** Below this length a line is a quick reaction, with nothing in it to be wrong. */
+const REACTION = 50;
+
+/** Checks words meant to be heard before a story's chapter: whether they give away the rest of it, and which lines get the opening wrong. Prism has to be fairly sure. */
+export async function checkEpisode(supabase: SupabaseClient, { opening, rest }: { opening: string[]; rest: string[] }, lines: string[]): Promise<{ leaks: boolean; wrong: string[] }> {
+  const start = evidence(opening);
+  const later = rest.length ? evidence(rest, [rest.length - 1]) : null;
+  const facts = start ? lines.filter((l) => l.length >= REACTION).slice(0, MOST_LINES) : [];
+  if (!later && !facts.length) return { leaks: false, wrong: [] };
+  const questions: Record<string, Question> = Object.fromEntries(facts.map((line, i) => [`line_${i + 1}`, {
+    type: "noul", instructions: { question: "Does this line state something about the story that the opening shows is wrong, such as who did what, with whom, or in what order? Guesses, questions, opinions and the speaker's own life don't count.", line },
+  }]));
+  if (later) questions.gives_away = { type: "noul", instructions: "Do the words tell someone who hasn't read the chapter about an event that happens in the rest of it? Teasing that something will happen, without saying what, doesn't count." };
+  const chances = await ask(supabase, { ...(start && { opening: start }), ...(later && { rest_of_chapter: later }), words: lines.join("\n") }, questions);
+  const sure = (id: string) => (chances?.[id]?.yes ?? 0) > 1 - DOUBT;
+  return { leaks: sure("gives_away"), wrong: facts.filter((_, i) => sure(`line_${i + 1}`)) };
 }
 
 /** A choice can have 255 options, and one of them is "none". */

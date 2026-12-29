@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Reading } from "@/lib/bee/prepare";
-import { givesAway } from "@/lib/check";
+import { checkEpisode } from "@/lib/check";
 import { chatJson } from "@/lib/sarvam/client";
 import { TONES, type Tone } from "@/lib/sarvam/expression";
 import type { Guide, Level } from "@/lib/talk/guide";
@@ -87,20 +87,25 @@ export function copied(lines: PodcastLine[], paragraphs: string[]): number {
 /** More than this, and the hosts are reading the book out instead of talking about it. */
 const MOST_COPIED = 0.12;
 
-/** Writes a short episode to hear before the chapter. If it gives a story away, or only retells it, it is written once more. */
+/** Writes a short episode to hear before the chapter. If it gives a story away, gets it wrong, or only retells it, it is written once more. */
 export async function writeScript(supabase: SupabaseClient, episode: Episode): Promise<PodcastLine[]> {
   const lines = await write(episode);
   if (!isStory(episode.book.genre)) return lines;
-  const { opening, rest } = splitOpening(episode.paragraphs);
-  const own = lines.slice(0, -1);
+  const parts = splitOpening(episode.paragraphs);
   // The last line is the chapter's question, which isn't the writer's.
-  const leaks = rest.length > 0 && await givesAway(supabase, rest, own.map((l) => l.text).join("\n"));
-  const retold = copied(own, opening) > MOST_COPIED;
-  if (!leaks && !retold) return lines;
-  return write(episode, [
+  const check = (script: PodcastLine[]) => checkEpisode(supabase, parts, script.slice(0, -1).map((l) => l.text));
+  const { leaks, wrong } = await check(lines);
+  const retold = copied(lines.slice(0, -1), parts.opening) > MOST_COPIED;
+  if (!leaks && !retold && !wrong.length) return lines;
+  const again = await write(episode, [
     ...(leaks ? ["Your last script gave the story away. This time, say nothing about how things change or turn out."] : []),
     ...(retold ? ["Your last script read the book out. This time, use your own words, and spend most of the episode on what the hosts think, remember and guess."] : []),
+    ...(wrong.length ? [`Your last script got the story wrong in these lines: ${wrong.slice(0, 5).map((l) => `"${l}"`).join(" ")} Read the notes again, and say only what they say about who did what.`] : []),
   ].join(" "));
+  if (!wrong.length) return again;
+  // A line that is still wrong is left out, if the episode holds together without it.
+  const still = new Set((await check(again)).wrong);
+  return (still.size && tidyScript(again.slice(0, -1).filter((l) => !still.has(l.text)), episode.guide.question, episode.language)) || again;
 }
 
 /** Books of ideas have nothing to give away. */

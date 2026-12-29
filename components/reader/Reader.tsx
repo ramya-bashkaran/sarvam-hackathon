@@ -364,6 +364,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
             setKeptCard(id);
             setTour((now) => now && nextStep(now, "kept a card"));
           }}
+          onUsed={() => setTour((now) => now && nextStep(now, "used the card"))}
           onClose={(waiting, spoken) => {
             setPanel(null);
             if (spoken) setTour((now) => now && nextStep(now, "talked"));

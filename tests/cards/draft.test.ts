@@ -26,6 +26,9 @@ describe("the reader's example and next step", () => {
   it("replaces reworded text with what the reader really said", () => {
     expect(check({ example: { line: 1, words: "I won a veena contest by practising" } }).fields.my_example).toBe(context.lines[1].content);
   });
+  it("finds the line when the words are right and the number is wrong", () => {
+    expect(check({ example: { line: 0, words: "I practise veena ten minutes a day" } }).fields.my_example).toBe("I practise veena ten minutes a day");
+  });
   it.each([
     ["a line BookieBee said", { line: 0, words: "you once rushed an exam" }],
     ["a line that doesn't exist", { line: 9, words: "I once ran a marathon" }],
