@@ -39,60 +39,77 @@ function shuffled<T>(items: T[], random: () => number): T[] {
 /** The shortest quote that proves anything, in letters. */
 const MIN_PROOF = 12;
 
+type Passage = { paragraph: number; text: string };
+
 /**
- * Whether the question is really about its passage: they share at least one telling word.
- * A question in another language about an English book shares none, so there the quoted proof has to be in the passage.
+ * The passage a question is really about, and whether that is sure. Null when none shows it.
+ * A question in another language than the book shares no words with it, so there the quote decides, even when the number beside it is wrong.
+ * When such a quote isn't in the book, often because it was translated too, the question isn't sure, and Prism has to agree with it.
+ * Otherwise the question and its passage share at least one telling word.
  */
-function grounded(raw: RawQuestion, passage: string): boolean {
-  const proof = compact(raw.proof ?? "");
-  if (proof.length >= MIN_PROOF && compact(passage).includes(proof)) return true;
-  const text = passage.normalize("NFC").toLowerCase();
-  return keywords(`${raw.answer} ${raw.question} ${raw.why}`).some((word) => text.includes(word));
+function groundedIn(raw: RawQuestion, passages: Map<number, Passage>): { passage: Passage; sure: boolean } | null {
+  const named = passages.get(raw.passage);
+  const quotes = (raw.proof ?? "").split(/\.{3}|…/).map(compact).filter((quote) => quote.length >= MIN_PROOF);
+  const holds = (p: Passage | undefined) => Boolean(p && quotes.some((quote) => compact(p.text).includes(quote)));
+  const quoted = holds(named) ? named : [...passages.values()].find(holds);
+  if (quoted) return { passage: quoted, sure: true };
+  if (!named) return null;
+  const text = named.text.normalize("NFC").toLowerCase();
+  if (keywords(`${raw.answer} ${raw.question} ${raw.why}`).some((word) => text.includes(word))) return { passage: named, sure: true };
+  return raw.proof === undefined ? null : { passage: named, sure: false };
 }
 
-/** Checks one question a model wrote. Anything doubtful is dropped, because a wrong mark costs a life. */
-export function checkQuestion(raw: RawQuestion, passages: Map<number, { paragraph: number; text: string }>, language: Language, random = Math.random): { question: Question; key: Key } | null {
-  const passage = passages.get(raw.passage);
+/** Checks one question a model wrote. Anything doubtful is dropped, because a wrong mark costs a life. `dropped` hears why. */
+export function checkQuestion(raw: RawQuestion, passages: Map<number, Passage>, language: Language, random = Math.random, dropped: string[] = []): Good | null {
+  const drop = (reason: string) => {
+    dropped.push(reason);
+    return null;
+  };
+  const found = groundedIn(raw, passages);
   const question = tidy(raw.question, 300).replace(/_{2,}|\.{4,}|…{2,}/g, GAP);
   const why = tidy(raw.why, 500);
-  if (!passage || question.length < 8 || !why || !grounded(raw, passage.text)) return null;
+  if (!found) return drop("passage");
+  if (question.length < 8 || !why) return drop("empty");
+  const { passage, sure } = found;
   const key = (answer: number): Key => ({ answer, why, paragraph: passage.paragraph });
 
   if (raw.type === "truth") {
     const said = raw.answer.trim().toLowerCase().normalize("NFC").replace(/[.!।]$/, "");
-    if (!YES.has(said) && !NO.has(said)) return null;
-    return { question: { type: "truth", question, options: TRUTH[language] }, key: key(YES.has(said) ? 0 : 1) };
+    if (!YES.has(said) && !NO.has(said)) return drop("truth");
+    return { question: { type: "truth", question, options: TRUTH[language] }, key: key(YES.has(said) ? 0 : 1), sure };
   }
 
   const options = raw.options.map(tidyOption).filter(Boolean);
   const names = options.map(compact);
   const right = names.indexOf(compact(tidyOption(raw.answer)));
-  if (right < 0 || options.length < 3 || options.length > 4 || new Set(names).size !== names.length || names.includes("") || options.some((o) => LAZY.test(o))) return null;
+  if (right < 0) return drop("answer");
+  if (options.length < 3 || options.length > 4 || new Set(names).size !== names.length || names.includes("") || options.some((o) => LAZY.test(o))) return drop("options");
   const answer = options[right];
 
   const gaps = question.split(GAP).length - 1;
   if (raw.type === "blank") {
     // The missing words must be in the book, so there is one answer the reader could have read.
-    if (gaps !== 1 || !compact(passage.text).includes(names[right])) return null;
-    if (options.some((o, i) => i !== right && compact(question).includes(names[i]) && o.length > 3)) return null;
-  } else if (gaps > 0) return null;
-  if (answer.length > 3 && compact(question).includes(names[right])) return null;
+    if (gaps !== 1 || !compact(passage.text).includes(names[right])) return drop("gap");
+    if (options.some((o, i) => i !== right && compact(question).includes(names[i]) && o.length > 3)) return drop("gap");
+  } else if (gaps > 0) return drop("gap");
+  if (answer.length > 3 && compact(question).includes(names[right])) return drop("given away");
 
   const mixed = shuffled(options, random);
-  return { question: { type: raw.type, question, options: mixed }, key: key(mixed.indexOf(answer)) };
+  return { question: { type: raw.type, question, options: mixed }, key: key(mixed.indexOf(answer)), sure };
 }
 
 const ORDER: QuestionType[] = ["choice", "blank", "truth", "choice", "choice", "blank", "truth"];
 export const MIN_QUESTIONS = 3;
 const MAX_QUESTIONS = 5;
 
-export type Good = { question: Question; key: Key };
+/** `sure` is false when only Prism can say whether the chapter shows it. */
+export type Good = { question: Question; key: Key; sure: boolean };
 
 /** The questions that pass every check, without repeats. */
-export function goodQuestions(raw: RawQuestion[], passages: Map<number, { paragraph: number; text: string }>, language: Language, random = Math.random): Good[] {
+export function goodQuestions(raw: RawQuestion[], passages: Map<number, Passage>, language: Language, random = Math.random, dropped: string[] = []): Good[] {
   const seen = new Set<string>();
   return raw.flatMap((q) => {
-    const checked = checkQuestion(q, passages, language, random);
+    const checked = checkQuestion(q, passages, language, random, dropped);
     if (!checked || seen.has(compact(checked.question.question))) return [];
     seen.add(compact(checked.question.question));
     return [checked];
