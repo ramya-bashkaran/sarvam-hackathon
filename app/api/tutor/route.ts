@@ -8,13 +8,13 @@ import { bookPassages, createSession, findSession, loadHistory, recordProgress, 
 import { streamTutor } from "@/lib/tutor/stream";
 import { tutorRequestSchema } from "@/lib/tutor/types";
 
-/** A lesson with searches and thinking can take over a minute. */
+/** A lesson with thinking and looking things up can take over a minute. */
 export const maxDuration = 120;
 
 /** Books with no plot to give away. */
 const FACTUAL = new Set(["study", "history"]);
 
-/** Teaches one turn of a lesson, as server-sent events: session, stage, text, tool, sources, then done. A signed-in reader or guest. */
+/** Teaches one turn of a lesson, as server-sent events: session, stage, text, tool, then done. A signed-in reader or guest. */
 export async function POST(httpRequest: Request) {
   const { supabase, reader } = await getReader();
   if (!reader) return problem(401, "Sign in to learn with Professor Bee.");
@@ -31,17 +31,15 @@ export async function POST(httpRequest: Request) {
     // Spoilers are stopped here: Professor Bee only sees chapters the reader has reached.
     let book: TutorPromptInput["book"];
     let lastChapter = 0;
-    let unfinishedStory = false;
     if (lesson.mode === "book") {
       if (!lesson.bookId) return problem(400, "Choose a book for this lesson.");
       const reading = await checkReading(supabase, reader.id, { bookId: lesson.bookId, chapter: lesson.chapterPosition ?? 0, wholeBook: false });
       lastChapter = reading.furthest;
-      // The web gives endings away, so there is no web search for a story the reader hasn't finished.
-      unfinishedStory = !FACTUAL.has(reading.book.genre) && lastChapter < reading.book.chapter_count - 1;
-      const chapter = lesson.chapterPosition == null
-        ? null
-        : (await supabase.from("chapters").select("title").eq("book_id", lesson.bookId).eq("position", lesson.chapterPosition).maybeSingle()).data as { title: string } | null;
-      book = { ...reading.book, chapterTitle: chapter?.title, reached: lastChapter + 1, unfinishedStory };
+      const unfinishedStory = !FACTUAL.has(reading.book.genre) && lastChapter < reading.book.chapter_count - 1;
+      // Named, not numbered: a title page counts as a chapter here, but not to the reader.
+      const { data } = await supabase.from("chapters").select("position, title").eq("book_id", lesson.bookId).in("position", [lesson.chapterPosition ?? lastChapter, lastChapter]);
+      const titleOf = (position?: number | null) => (data as { position: number; title: string }[] | null)?.find((c) => c.position === position)?.title;
+      book = { ...reading.book, chapterTitle: titleOf(lesson.chapterPosition), reached: titleOf(lastChapter) ?? `chapter ${lastChapter + 1}`, unfinishedStory };
     }
     const bookId = lesson.mode === "book" ? lesson.bookId : null;
     const search = bookId ? (query: string) => bookPassages(supabase, bookId, lastChapter, query) : undefined;
@@ -59,19 +57,18 @@ export async function POST(httpRequest: Request) {
     return streamTutor(httpRequest.signal, async (send, signal) => {
       send({ type: "session", sessionId: session.id });
       if (request.stage) send({ type: "stage", stage: request.stage });
-      const { answer, cut, sources } = await runTutor(
+      const { answer, cut } = await runTutor(
         { model: request.think ? "sarvam-105b" : "sarvam-105b-conversations", think: request.think, maxTokens: request.think ? MOST_TOKENS : lesson.language === "ta" ? 2000 : 1000, messages },
         signal,
-        { bookPassages: search, noWeb: unfinishedStory },
+        { bookPassages: search },
         {
           onText: (text) => send({ type: "text", text }),
           onTool: (tool) => send({ type: "tool", tool }),
-          onSources: (found) => send({ type: "sources", sources: found }),
         },
       );
       const taught = answer.trim().slice(0, 8000);
       if (!taught) throw new SarvamError("invalid");
-      await saveTurn(supabase, session, { question: request.message, answer: taught, stage: request.stage ?? null, sources });
+      await saveTurn(supabase, session, { question: request.message, answer: taught, stage: request.stage ?? null });
       await recordProgress(supabase, reader.id, session.subject, request.level, request.stage === "quiz" && Boolean(request.message));
       send({ type: "done", cut });
     });

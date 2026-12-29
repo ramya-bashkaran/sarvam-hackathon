@@ -98,8 +98,8 @@
   animation: riseAndFade 2s ease-in-out infinite;
 }
 
-/* Action: Searching Web */
-.root[data-action="searching_web"] .holoGlobe {
+/* Action: Looking something up */
+.root[data-action="looking"] .holoGlobe {
   animation: globeFastSpin 1.2s ease-in-out infinite alternate !important;
 }
 
@@ -109,8 +109,8 @@
   animation: radarPulse 1.4s linear infinite;
 }
 
-.root[data-action="searching_web"] .wingLeft,
-.root[data-action="searching_web"] .wingRight {
+.root[data-action="looking"] .wingLeft,
+.root[data-action="looking"] .wingRight {
   animation-duration: 0.08s !important;
 }
 

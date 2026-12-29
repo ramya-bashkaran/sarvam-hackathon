@@ -24,8 +24,7 @@ vi.mock("@/lib/sarvam/client", async (original) => ({
 }));
 
 const chat = { model: "sarvam-105b" as const, messages: [{ role: "user" as const, content: "Why is the sky blue?" }], maxTokens: 500 };
-const search = (query: string): Round => ({ call: { name: "search_web", arguments: JSON.stringify({ query }) } });
-const result = { title: "Sky", url: "https://example.com/sky", snippet: "Rayleigh scattering." };
+const look = (query: string): Round => ({ call: { name: "get_book_passage", arguments: JSON.stringify({ query }) } });
 
 beforeEach(() => {
   rounds = [];
@@ -35,9 +34,9 @@ beforeEach(() => {
 
 describe("tutor tool calls", () => {
   it("accepts only known tools with arguments that fit", () => {
-    expect(readCall({ id: "1", name: "search_web", arguments: '{"query":"bees"}' })).toEqual({ name: "search_web", args: { query: "bees" } });
-    expect(readCall({ id: "1", name: "search_web", arguments: '{"query":""}' })).toBeNull();
-    expect(readCall({ id: "1", name: "search_web", arguments: "not json" })).toBeNull();
+    expect(readCall({ id: "1", name: "get_book_passage", arguments: '{"query":"bees"}' })).toEqual({ name: "get_book_passage", args: { query: "bees" } });
+    expect(readCall({ id: "1", name: "get_book_passage", arguments: '{"query":""}' })).toBeNull();
+    expect(readCall({ id: "1", name: "get_book_passage", arguments: "not json" })).toBeNull();
     expect(readCall({ id: "1", name: "toString", arguments: "{}" })).toBeNull();
     expect(readCall({ id: "1", name: "evaluate_answer", arguments: '{"answer":"x","key_points":[]}' })).toBeNull();
   });
@@ -51,30 +50,16 @@ describe("runTutor", () => {
     rounds = [{ text: "Because of scattering." }];
     const text: string[] = [];
     const out = await runTutor(chat, new AbortController().signal, {}, { onText: (t) => text.push(t) });
-    expect(out).toEqual({ answer: "Because of scattering.", cut: false, sources: [] });
+    expect(out).toEqual({ answer: "Because of scattering.", cut: false });
     expect(text).toEqual(["Because of scattering."]);
-    expect(seen[0].tools).toEqual(["search_web", "evaluate_answer"]);
-  });
-  it("searches the web, passes results back and collects sources", async () => {
-    rounds = [search("why is the sky blue"), { text: "Light scatters [1]." }];
-    const searched = vi.fn().mockResolvedValue([result]);
-    const tools: string[] = [];
-    const sources: unknown[] = [];
-    const out = await runTutor(chat, new AbortController().signal, { searchWeb: searched }, { onTool: (n) => tools.push(n), onSources: (s) => sources.push(s) });
-    expect(searched).toHaveBeenCalledWith("why is the sky blue", expect.any(AbortSignal));
-    expect(tools).toEqual(["search_web"]);
-    expect(out.answer).toBe("Light scatters [1].");
-    expect(out.sources).toEqual([{ title: "Sky", url: result.url }]);
-    expect(sources).toEqual([[{ title: "Sky", url: result.url }]]);
-    const turn = seen[1].turns?.[0];
-    expect(turn?.call.name).toBe("search_web");
-    expect(turn?.answer).toContain("<web_results>");
-    expect(turn?.answer).toContain("[1] Sky\nhttps://example.com/sky");
+    expect(seen[0].tools).toEqual(["evaluate_answer"]);
   });
   it("looks in the book only when a book is given", async () => {
-    rounds = [{ call: { name: "get_book_passage", arguments: '{"query":"bell"}' } }, { text: "The bell rings at noon." }];
+    rounds = [look("bell"), { text: "The bell rings at noon." }];
     const bookPassages = vi.fn().mockResolvedValue("The bell rang.");
-    await runTutor(chat, new AbortController().signal, { bookPassages });
+    const tools: string[] = [];
+    await runTutor(chat, new AbortController().signal, { bookPassages }, { onTool: (n) => tools.push(n) });
+    expect(tools).toEqual(["get_book_passage"]);
     expect(seen[0].tools).toContain("get_book_passage");
     expect(bookPassages).toHaveBeenCalledWith("bell");
     expect(seen[1].turns?.[0].answer).toBe("<passages>\nThe bell rang.\n</passages>");
@@ -91,17 +76,17 @@ describe("runTutor", () => {
     expect(seen[1].turns?.[0].answer).toContain("couldn't be used");
   });
   it("tells the model when a tool fails", async () => {
-    rounds = [search("sky"), { text: "From memory." }];
-    const out = await runTutor(chat, new AbortController().signal, { searchWeb: vi.fn().mockRejectedValue(new Error("boom")) });
+    rounds = [look("sky"), { text: "From memory." }];
+    const out = await runTutor(chat, new AbortController().signal, { bookPassages: vi.fn().mockRejectedValue(new Error("boom")) });
     expect(out.answer).toBe("From memory.");
     expect(seen[1].turns?.[0].answer).toContain("couldn't be used");
   });
   it("stops asking for tools after the limit", async () => {
-    rounds = Array.from({ length: MOST_CALLS + 1 }, (_, i) => search(`q${i}`));
+    rounds = Array.from({ length: MOST_CALLS + 1 }, (_, i) => look(`page ${i}`));
     rounds[MOST_CALLS] = { text: "Enough." };
-    const searched = vi.fn().mockResolvedValue([]);
-    const out = await runTutor(chat, new AbortController().signal, { searchWeb: searched });
-    expect(searched).toHaveBeenCalledTimes(MOST_CALLS);
+    const bookPassages = vi.fn().mockResolvedValue("");
+    const out = await runTutor(chat, new AbortController().signal, { bookPassages });
+    expect(bookPassages).toHaveBeenCalledTimes(MOST_CALLS);
     expect(seen.at(-1)?.mayCall).toBe(false);
     expect(out.answer).toBe("Enough.");
   });
