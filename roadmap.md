@@ -124,7 +124,7 @@ smart bee with glasses and books.
 -   Let the reader explicitly request a full-book discussion.
 -   Keep each user's books, notes and reading progress private.
 
-## 6. Professor Bee --- AI Tutor & Web-Assisted Teaching
+## 6. Professor Bee --- AI Tutor
 
 Professor Bee is Readora's independent AI tutor agent, distinct from BookieBee. While BookieBee guides readers through their current book, Professor Bee teaches any subject, concept or curiosity from scratch, with or without an uploaded book.
 
@@ -134,25 +134,24 @@ A cute robotic bee professor with a graduation cap, tiny holographic globe, glow
 
 ### Key capabilities
 
--   **Web-assisted research:** Uses Sarvam 105B tool calling with real-time web search to find current discoveries, historical context and authoritative references.
 -   **Multi-stage Socratic pedagogy:** Teaches topics in structured, digestible stages rather than dumping long answers:
     1. *Concept Intro:* Intuitive, everyday explanation.
     2. *Real-world Analogy:* Memorable metaphor.
     3. *Technical Breakdown:* Exact mechanisms and principles.
     4. *Example / Diagram:* Concrete step-by-step walkthrough.
     5. *Knowledge Check:* Reflection question testing intuition.
-    6. *Quiz & Challenge:* Interactive multiple-choice or open-ended exercise.
-    7. *Verified Sources:* Clickable external source citations.
+    6. *Quiz & Challenge:* A multiple-choice question answered with a tap, checked in code first.
+    7. *What next:* The main ideas again, and what to explore next.
 -   **Proficiency adaptation:** Tailors explanations and questions for beginner, intermediate and advanced learners.
 -   **Bilingual teaching:** Full conversational teaching and voice in English and Tamil.
--   **Citation integrity:** Clearly cites real retrieved sources with domain badges and never hallucinates references.
+-   **Honesty:** Can't search the web. Says so when a fact may have changed or it isn't sure, and never makes up a source.
 
 ### The four tutor modes
 
 1.  **Teach me anything:** Explore any subject, science, math, history, programming or general knowledge from zero.
-2.  **Teach from my book:** Combines selected book chapters with live external research while strictly respecting spoiler boundaries.
-3.  **Research a topic:** Deep exploration of recent discoveries, multi-perspective analysis and verifiable references.
-4.  **Voice classroom:** Live hands-free spoken classroom powered by Sarvam Saaras speech recognition and Bulbul natural voice synthesis.
+2.  **Teach from my book:** Teaches from the chapters the reader has reached, and looks passages up in them.
+3.  **Research a topic:** How a subject was discovered, what is agreed, and where people differ, from what Sarvam's model knows.
+4.  **Voice classroom:** A spoken classroom powered by Sarvam Saaras speech recognition and Bulbul natural voice synthesis.
 
 ## 7. Interactive learning tools
 
@@ -348,7 +347,7 @@ Primary navigation:
     status.
 3.  **Community:** Groups, reading rooms, discussions, friends and challenges.
 4.  **Leaderboard:** Rankings, achievements and competitions.
-5.  **Tutor:** Professor Bee AI Tutor with web-assisted learning, 4 modes and voice classroom.
+5.  **Tutor:** Professor Bee AI Tutor with 4 modes and voice classroom.
 6.  **Practise:** Flashcards, mental model cards and spaced recall.
 7.  **Games:** Arcade mini-games to recover lives and earn bonus XP.
 8.  **Profile & Settings:** Reading stats, avatar customisation and preferences.
@@ -399,7 +398,7 @@ BookieBee is accessible directly from the reader screen for in-book questions.
 ### Phase 3 --- Advanced AI and personalisation
 
 -   Voice-enabled BookieBee.
--   Professor Bee --- AI Tutor with web-assisted tool calling and 4 modes.
+-   Professor Bee --- AI Tutor with 4 modes.
 -   Bilingual Voice Classroom with Sarvam Saaras STT and Bulbul TTS.
 -   Podcast mode with dual-host discussions.
 -   Mental model cards and cross-book concept linking.

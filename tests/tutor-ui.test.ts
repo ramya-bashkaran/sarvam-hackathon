@@ -227,6 +227,7 @@ describe("Tutor UI Components", () => {
         messages,
         isStreaming: false,
         onSendMessage,
+        onQuiz: vi.fn(),
         language: "en",
       });
 

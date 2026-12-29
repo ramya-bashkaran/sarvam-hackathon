@@ -126,6 +126,14 @@ export async function clearSession(supabase: SupabaseClient, readerId: string, s
   return Boolean(gone?.length);
 }
 
+/** How much of a chapter a quiz question is written from. */
+const MOST_CHAPTER = 12_000;
+/** A chapter's own text, for a quiz about it. The caller makes sure the reader has reached it. */
+export async function chapterText(supabase: SupabaseClient, bookId: string, chapter: number): Promise<string> {
+  const row = must(await supabase.from("chapters").select("paragraphs").eq("book_id", bookId).eq("position", chapter).maybeSingle()) as { paragraphs: string[] } | null;
+  return row?.paragraphs.join("\n").slice(0, MOST_CHAPTER) ?? "";
+}
+
 /** Passages of the reader's book that match some words, only from chapters up to `lastChapter`, so nothing is spoiled. */
 export async function bookPassages(supabase: SupabaseClient, bookId: string, lastChapter: number, query: string): Promise<string> {
   const words = keywords(query);

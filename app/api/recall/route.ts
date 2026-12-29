@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { BeeProblem, must } from "@/lib/bee/prepare";
 import { mix, pickOthers } from "@/lib/recall/check";
 import { today, type Recall, type RecallCard } from "@/lib/recall/types";
@@ -8,13 +9,18 @@ import { explain, problem } from "@/lib/talk/answer";
 
 export const maxDuration = 70;
 
-/** The next situation to practise. Cards that are due come first, then the ones practised longest ago. */
-export async function POST() {
+const input = z.object({ cardId: z.uuid().optional() });
+
+/** The next situation to practise: about the card asked for, or else one that is due, or the one practised longest ago. */
+export async function POST(request: Request) {
   const { supabase, reader } = await getReader();
   if (!reader) return problem(401, "Sign in to practise.");
+  const asks = input.safeParse(await request.json().catch(() => ({})));
+  if (!asks.success) return problem(400, "We couldn't find that card.");
+  const { cardId } = asks.data;
   try {
     // One that was made but never answered is used first, so it isn't paid for twice.
-    const waiting = must(await supabase.from("recalls").select("id, language, situation, options").is("answered_at", null).order("created_at").limit(1)) as Recall[];
+    const waiting = cardId ? [] : must(await supabase.from("recalls").select("id, language, situation, options").is("answered_at", null).order("created_at").limit(1)) as Recall[];
     if (waiting[0]) return Response.json(waiting[0]);
 
     const [cardRows, reviewRows] = await Promise.all([
@@ -24,7 +30,8 @@ export async function POST() {
     const cards = must(cardRows) as RecallCard[];
     const reviews = must(reviewRows) as { card_id: string; due: string | null }[];
     const next = reviews.find((r) => r.due && r.due <= today()) ?? reviews[0];
-    const card = cards.find((c) => c.id === next?.card_id);
+    const card = cards.find((c) => c.id === (cardId ?? next?.card_id));
+    if (!card && cardId) throw new BeeProblem(404, "We couldn't find that card.");
     if (!card) throw new BeeProblem(409, "Keep a card first. Finish a chapter and talk it through with BookieBee.");
 
     const others = pickOthers(card, cards);

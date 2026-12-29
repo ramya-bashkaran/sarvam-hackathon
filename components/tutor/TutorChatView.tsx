@@ -46,6 +46,8 @@ export interface TutorChatViewProps {
   isStreaming: boolean;
   currentTool?: string | null;
   onSendMessage: (text: string, stage?: TutorStage, think?: boolean) => void;
+  /** Asks for a question to answer with a tap. */
+  onQuiz: () => void;
   onStopStreaming?: () => void;
   currentStage?: TutorStage | null;
   onStageSelect?: (stage: TutorStage) => void;
@@ -68,6 +70,7 @@ export function TutorChatView({
   isStreaming,
   currentTool,
   onSendMessage,
+  onQuiz,
   onStopStreaming,
   currentStage,
   onStageSelect,
@@ -79,10 +82,13 @@ export function TutorChatView({
   const [thinkDeeper, setThinkDeeper] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const quizRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // A quiz is taller than a line of chat, so its question goes to the middle of the screen.
+    if (messages.at(-1)?.quiz) quizRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    else messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, currentTool, isStreaming]);
 
   const handleSubmit = (e?: FormEvent) => {
@@ -103,7 +109,8 @@ export function TutorChatView({
 
   const handleChipClick = (chip: (typeof DEFAULT_CHIPS)[0]) => {
     if (isStreaming) return;
-    onSendMessage(chip.text, chip.stage, thinkDeeper);
+    if (chip.stage === "quiz") onQuiz();
+    else onSendMessage(chip.text, chip.stage, thinkDeeper);
   };
 
   const dictation = useRecorder({
@@ -141,7 +148,10 @@ export function TutorChatView({
                 <span className={styles.beeName}>Professor Bee</span>
               </div>
 
-              {m.stage ? (
+              {m.quiz ? (
+                // It marks itself, so nothing is sent and nothing keeps the learner waiting.
+                <div ref={quizRef}><QuizCard quiz={m.quiz} /></div>
+              ) : m.stage ? (
                 <StageCard
                   stage={m.stage}
                   onNextStage={(next) => onStageSelect?.(next)}
@@ -150,14 +160,6 @@ export function TutorChatView({
                 </StageCard>
               ) : (
                 <div className={styles.bubble}>{m.content}</div>
-              )}
-
-              {m.quiz && (
-                <QuizCard
-                  quiz={m.quiz}
-                  evaluation={m.evaluation}
-                  onAnswer={(answer) => onSendMessage(answer, "quiz", thinkDeeper)}
-                />
               )}
 
               {m.error && <div className={styles.errorBanner}>{m.error}</div>}
@@ -186,7 +188,7 @@ export function TutorChatView({
         <div ref={messagesEndRef} />
       </div>
 
-      {!isStreaming && (
+      {!isStreaming && messages.length > 0 && (
         <div className={styles.chipsSection}>
           <span className={styles.chipsLabel}>Suggested next steps:</span>
           <div className={styles.chipsList}>
@@ -209,7 +211,8 @@ export function TutorChatView({
       )}
 
       <form className={styles.inputArea} onSubmit={handleSubmit}>
-        <div className={styles.stageBar} role="group" aria-label="Select stage focus">
+        {/* The stages belong to a lesson, so they wait until there is one. */}
+        {messages.length > 0 && <div className={styles.stageBar} role="group" aria-label="Select stage focus">
           {TUTOR_STAGES.map((s) => {
             const info = TUTOR_STAGE_INFO[s];
             const isSelected = selectedStage === s;
@@ -218,7 +221,9 @@ export function TutorChatView({
                 key={s}
                 type="button"
                 className={`${styles.stagePill} ${isSelected ? styles.activeStage : ""}`}
+                disabled={isStreaming}
                 onClick={() => {
+                  if (s === "quiz") return onQuiz();
                   const nextStage = isSelected ? undefined : s;
                   setSelectedStage(nextStage);
                   if (nextStage) onStageSelect?.(nextStage);
@@ -229,7 +234,7 @@ export function TutorChatView({
               </button>
             );
           })}
-        </div>
+        </div>}
 
         <div className={styles.inputRow}>
           <textarea

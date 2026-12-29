@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { EMPTY_CARD, type CardDraft, type CardFields } from "@/lib/cards/types";
+import { CardRecall } from "@/components/practise/CardRecall";
 import { CardFieldsForm } from "./CardFieldsForm";
 
 const BLANK: CardDraft = { fields: EMPTY_CARD, source: null, links: [] };
@@ -14,15 +15,18 @@ interface Props {
   saved?: CardDraft;
   /** Hears the new card's id, or null when the reader chose not to keep one. */
   onDone?: (cardId: string | null) => void;
+  /** Hears that the reader tried the new card. */
+  onUsed?: () => void;
 }
 
 /** Shows BookieBee's draft. It becomes a card only when the reader keeps it. */
-export function CardMaker({ talkId, language, saved, onDone }: Props) {
+export function CardMaker({ talkId, language, saved, onDone, onUsed }: Props) {
   const [draft, setDraft] = useState<CardDraft | null>(saved ?? null);
   const [dropped, setDropped] = useState<string[]>([]);
   const [problem, setProblem] = useState("");
   const [ended, setEnded] = useState<{ id: string } | "discarded" | null>(null);
 
+  const [trying, setTrying] = useState(false);
   const top = useRef<HTMLElement>(null);
 
   /** Returns the draft, or a message to show. */
@@ -83,7 +87,16 @@ export function CardMaker({ talkId, language, saved, onDone }: Props) {
   if (ended === "discarded") return <p className="notice" role="status">No card this time. Your conversation is still saved.</p>;
   if (ended) {
     return (
-      <p className="notice" role="status">Card kept. <Link href={`/library/cards/${ended.id}`}>See your card</Link></p>
+      <div className="stack">
+        <div className="notice stack tight">
+          <p role="status"><strong>Card kept.</strong> BookieBee will bring it back tomorrow, then less and less often, so you remember it.</p>
+          <div className="row">
+            {!trying && <button className="button" onClick={() => setTrying(true)}>Try it now</button>}
+            <Link href={`/library/cards/${ended.id}`}>See your card</Link>
+          </div>
+        </div>
+        {trying && <CardRecall cardId={ended.id} onAnswered={() => onUsed?.()} />}
+      </div>
     );
   }
   if (!draft) {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 import { CardRecall } from "@/components/practise/CardRecall";
 import { WordCards } from "@/components/practise/WordCards";
 import { WordSource } from "@/components/games/WordSource";
@@ -10,7 +11,7 @@ import { requireReader } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Practise" };
 
-export default async function PractisePage({ searchParams }: { searchParams: Promise<{ book?: string; chapter?: string }> }) {
+export default async function PractisePage({ searchParams }: { searchParams: Promise<{ book?: string; chapter?: string; card?: string }> }) {
   const { supabase, reader } = await requireReader();
   const day = today();
   const [asked, library, cards, dueCards, words, profile] = await Promise.all([
@@ -24,10 +25,12 @@ export default async function PractisePage({ searchParams }: { searchParams: Pro
   if (problem) throw new Error(`Could not load practice: ${problem.message}`);
   const { item, at, chapters } = await wordChapters(supabase, library, asked);
 
+  const card = z.uuid().safeParse(asked.card).data;
+
   return (
     <>
       <h1>Practise</h1>
-      <CardRecall due={dueCards.count ?? 0} total={cards.count ?? 0} />
+      <CardRecall key={card} cardId={card} due={dueCards.count ?? 0} total={cards.count ?? 0} />
       <section className="card stack">
         <h2>Words from your books</h2>
         {(item && at) || words.data?.length

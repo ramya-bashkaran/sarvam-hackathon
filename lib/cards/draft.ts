@@ -125,9 +125,12 @@ export function checkDraft(result: Answer, { chapter, guide, lines, others }: Pi
 
 /** Always the reader's own words: the part pointed at, or their whole line when the copy isn't exact. */
 function readersWords({ line, words }: z.infer<typeof said>, lines: TalkLine[]): string {
-  const spoken = lines.find((l) => l.position === line && l.role === "reader")?.content;
   const part = words.trim();
-  if (!spoken || !part) return "";
+  if (!part) return "";
+  const readers = lines.filter((l) => l.role === "reader");
+  // The number is sometimes wrong when the words are right.
+  const spoken = (readers.find((l) => l.position === line) ?? readers.find((l) => part.length >= 10 && l.content.includes(part)))?.content;
+  if (!spoken) return "";
   return (spoken.includes(part) ? part : spoken).slice(0, MAX_FIELD);
 }
 
