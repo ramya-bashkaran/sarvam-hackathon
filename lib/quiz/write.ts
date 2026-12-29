@@ -42,6 +42,7 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
       model: "sarvam-105b",
       maxTokens: language === "ta" ? 4000 : 2600,
       temperature: 0.5,
+      fewerWillDo: true,
       messages: [
         {
           role: "system",
