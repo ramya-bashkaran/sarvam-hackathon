@@ -12,6 +12,12 @@
   min-height: 220px;
 }
 
+/* Before a lesson, the question box comes straight after the examples. */
+.messagesList:empty,
+.messagesList:not(:has(.messageRow)) {
+  min-height: 0;
+}
+
 .messageRow {
   display: flex;
   flex-direction: column;
@@ -278,4 +284,11 @@
 @keyframes pulseGlow {
   from { opacity: 0.85; }
   to { opacity: 1; }
+}
+
+/* Phones have no Shift+Enter. */
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
 }

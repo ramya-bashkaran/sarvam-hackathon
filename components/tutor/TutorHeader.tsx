@@ -92,13 +92,13 @@ export function TutorHeader({
             title="Start a new lesson topic"
           >
             <SparklesIcon size={18} />
-            <span>New Lesson</span>
+            <span>New lesson</span>
           </button>
         </div>
       </div>
 
       <div className={styles.controlsRow}>
-        <nav className={styles.modePills} aria-label="Learning Modes">
+        <nav className={styles.modePills} aria-label="Ways to learn">
           {TUTOR_MODES.map((mode) => {
             const info = TUTOR_MODE_INFO[mode];
             const isActive = mode === currentMode;
@@ -122,7 +122,7 @@ export function TutorHeader({
             className={styles.levelSelect}
             value={level}
             onChange={(e) => onLevelChange(e.target.value as TutorLevel)}
-            aria-label="Learner Proficiency Level"
+            aria-label="Your level"
           >
             <option value="beginner">{LEVEL_LABELS.beginner}</option>
             <option value="intermediate">{LEVEL_LABELS.intermediate}</option>
@@ -155,7 +155,7 @@ export function TutorHeader({
       {historyOpen && (
         <div className={styles.historyDrawer} role="region" aria-label="Lesson history">
           <div className={styles.historyHeader}>
-            <h2 className={styles.historyTitle}>Your Learning Lessons</h2>
+            <h2 className={styles.historyTitle}>Your lessons</h2>
             <button
               type="button"
               className="button quiet"

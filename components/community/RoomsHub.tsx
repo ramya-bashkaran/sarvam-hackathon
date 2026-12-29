@@ -26,7 +26,7 @@ export function RoomsHub({ initialRooms, weeklyStreak, myBooks, myGroups }: Prop
     : rooms.filter((r) => r.genre === selectedGenre);
 
   const genreList: { key: string; label: string }[] = [
-    { key: "all", label: "All Genres" },
+    { key: "all", label: "All genres" },
     ...Object.entries(THEMES).map(([k, t]) => ({ key: k, label: t.name })),
   ];
 
@@ -34,9 +34,9 @@ export function RoomsHub({ initialRooms, weeklyStreak, myBooks, myGroups }: Prop
     <div className={styles.container}>
       <header className={styles.header}>
         <div>
-          <h1>Virtual Reading Rooms</h1>
+          <h1>Reading rooms</h1>
           <p className="muted">
-            Shared quiet reading sprints with real-time presence, countdown timers, and weekly streak rewards.
+            Read quietly together. Set a timer, see who&apos;s here, and come back each week to keep a streak.
           </p>
         </div>
         <button
@@ -44,7 +44,7 @@ export function RoomsHub({ initialRooms, weeklyStreak, myBooks, myGroups }: Prop
           className="button primary"
           onClick={() => setShowCreateModal(true)}
         >
-          <Glyph name="plus" size={16} /> Create Room
+          <Glyph name="plus" size={16} /> Open a room
         </button>
       </header>
 
@@ -55,13 +55,13 @@ export function RoomsHub({ initialRooms, weeklyStreak, myBooks, myGroups }: Prop
           <div className={styles.streakText}>
             <h3>
               {weeklyStreak > 0
-                ? `${weeklyStreak}-Week Reading Sprint Streak!`
-                : "Start Your Reading Sprint Streak"}
+                ? `${weeklyStreak}-week reading streak`
+                : "Start a weekly reading streak"}
             </h3>
             <p>
               {weeklyStreak >= 2
-                ? "You've unlocked the Scholar's Cap! Keep sprinting to maintain your streak."
-                : "Attend sprints across 2 consecutive weeks to unlock BookieBee's Scholar Cap costume & badge."}
+                ? "You've won the Scholar Cap for your bee. Join a room each week to keep your streak."
+                : "Join a room two weeks in a row to win a badge and a Scholar Cap for your bee."}
             </p>
           </div>
         </div>
@@ -90,8 +90,8 @@ export function RoomsHub({ initialRooms, weeklyStreak, myBooks, myGroups }: Prop
           title="No reading rooms right now"
           description={
             selectedGenre === "all"
-              ? "Be the first to open a quiet reading sprint for fellow readers!"
-              : `No rooms found in ${selectedGenre}. Create one or select another genre.`
+              ? "Open the first one, and others can join you."
+              : `No rooms for ${THEMES[selectedGenre as keyof typeof THEMES]?.name.toLowerCase()} books yet. Open one, or pick another genre.`
           }
           action={
             <button
@@ -99,7 +99,7 @@ export function RoomsHub({ initialRooms, weeklyStreak, myBooks, myGroups }: Prop
               className="button primary"
               onClick={() => setShowCreateModal(true)}
             >
-              <Glyph name="plus" size={16} /> Create Room
+              <Glyph name="plus" size={16} /> Open a room
             </button>
           }
         />

@@ -59,12 +59,6 @@ export function TutorHub({
     setCurrentStage(null);
   }, []);
 
-  const handleSelectSample = (selectedMode: TutorMode, topic: string) => {
-    setMode(selectedMode);
-    startNewLesson();
-    void sendMessage(topic, undefined, false, selectedMode);
-  };
-
   const handleLoadSession = async (targetSessionId: string) => {
     try {
       const res = await fetch(`/api/tutor/session?sessionId=${targetSessionId}`);
@@ -320,11 +314,7 @@ export function TutorHub({
       )}
 
       {messages.length === 0 && (
-        <ModeSelector
-          selectedMode={mode}
-          onSelectMode={setMode}
-          onSelectSampleTopic={handleSelectSample}
-        />
+        <ModeSelector mode={mode} language={language} onAsk={(question) => void sendMessage(question)} />
       )}
 
       <div className={styles.mainStage}>

@@ -207,7 +207,7 @@ export function CreateRoomModal({ books, groups, onClose }: Props) {
               Cancel
             </button>
             <button type="submit" className="button primary" disabled={saving || !name.trim()}>
-              {saving ? "Creating..." : "Create Room"}
+              {saving ? "Opening…" : "Open the room"}
             </button>
           </div>
         </form>
