@@ -1115,7 +1115,6 @@ a.model-card:hover { border-color: var(--accent); box-shadow: 0 12px 28px -14px 
 .side-lines > div { display: grid; gap: 0.35rem; }
 .side-lines > [data-reading] { margin-inline: -0.6rem; padding: 0.4rem 0.6rem; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .tabs.languages { flex-wrap: wrap; overflow: visible; }
-.languages .new { margin-left: 0.35rem; font-size: 0.7rem; font-weight: 600; opacity: 0.75; }
 .talk-start .languages { justify-content: center; }
 .side-original { padding-left: 0.75rem; border-left: 3px solid var(--line); font-size: 0.9375rem; color: var(--muted); }
 /* Beside the page on wide screens, the book itself is the other side. */
