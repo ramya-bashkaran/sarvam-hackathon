@@ -109,9 +109,16 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
     end.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
-  /** Asks the same thing again, with more time to think. */
-  function deeper({ action, content, quote, paragraph }: Message) {
-    void send(action, action === "ask" ? content : "", quote ? { quote, paragraph: paragraph ?? place.current } : null, true);
+  /** Asks the same thing again: with more time to think, or because the first try failed. */
+  function again({ action, content, quote, paragraph }: Message, think: boolean) {
+    void send(action, action === "ask" ? content : "", quote ? { quote, paragraph: paragraph ?? place.current } : null, think);
+  }
+
+  /** A question that got no answer isn't saved, so the new try takes its place. */
+  function retry(at: number) {
+    const [asked, failed] = messages!.slice(at - 1, at + 1);
+    setMessages((all) => (all ?? []).filter((m) => m.key !== asked.key && m.key !== failed.key));
+    again(asked, failed.deep ?? false);
   }
 
   async function clear() {
@@ -160,8 +167,9 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
                 </p>
                 {m.note && <p className="muted small">{m.note}</p>}
                 {m.error && <p className="error" role="alert">{m.error}</p>}
+                {m.error && !busy && at === messages.length - 1 && messages[at - 1]?.role === "reader" && <button className="link small" onClick={() => retry(at)}>Try again</button>}
                 {!busy && at === messages.length - 1 && !m.error && !m.deep && (m.action === "ask" || m.action === "explain") && messages[at - 1]?.role === "reader" && (
-                  <button className="link small deeper" onClick={() => deeper(messages[at - 1])}>Go deeper</button>
+                  <button className="link small deeper" onClick={() => again(messages[at - 1], true)}>Go deeper</button>
                 )}
               </>
             )}

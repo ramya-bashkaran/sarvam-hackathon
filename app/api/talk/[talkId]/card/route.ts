@@ -73,7 +73,11 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/tal
     ]);
     const draft = { ...drafted, fields, source };
     const { error } = await supabase.from("card_drafts").insert({ talk_id: talkId, content: draft });
-    if (error) console.error("Could not save the card draft", error.message);
+    // Another tab drafted one at the same time. The saved one is the one that will be there next time.
+    if (error?.code === "23505") {
+      const first = must(await supabase.from("card_drafts").select("content").eq("talk_id", talkId).maybeSingle()) as { content: CardDraft } | null;
+      if (first) return Response.json(first.content);
+    } else if (error) console.error("Could not save the card draft", error.message);
     // A conversation left open is over once it becomes a card, so typing starts a new one next time.
     await supabase.from("talks").update({ finished_at: new Date().toISOString() }).eq("id", talkId).is("finished_at", null);
     after(() => rateTalk(supabase, { id: talkId, voice: talk.voice_at !== null, language: talk.language, lines, paragraphs: chapter.paragraphs }));

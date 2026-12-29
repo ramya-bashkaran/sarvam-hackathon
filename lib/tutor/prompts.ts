@@ -110,7 +110,7 @@ export function buildTutorSystemPrompt(input: TutorPromptInput): string {
     "## Teaching Guidelines",
     MODE_INSTRUCTIONS[mode],
     LEVEL_INSTRUCTIONS[level],
-    LANGUAGE_INSTRUCTIONS[language],
+    `${LANGUAGE_INSTRUCTIONS[language]} Answer in this language even when earlier lines or the passages are in another.`,
     "",
     "## 7-Stage Learning Journey",
     "When guiding a full lesson or moving through stages, follow these 7 pedagogical milestones:",

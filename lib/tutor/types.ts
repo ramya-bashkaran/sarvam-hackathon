@@ -98,7 +98,6 @@ export type TutorLanguage = (typeof TUTOR_LANGUAGES)[number];
 
 /** Message roles */
 export const TUTOR_ROLES = ["reader", "bee"] as const;
-export type TutorRole = (typeof TUTOR_ROLES)[number];
 
 /** A verified source citation */
 export const tutorSourceSchema = z.object({
@@ -158,7 +157,6 @@ export const tutorRequestSchema = z
     message: "bookId is required when mode is 'book'",
     path: ["bookId"],
   });
-export type TutorRequest = z.infer<typeof tutorRequestSchema>;
 
 /** Stored tutor session (matches database table tutor_sessions) */
 export const tutorSessionSchema = z.object({
@@ -187,18 +185,6 @@ export const tutorMessageSchema = z.object({
   createdAt: z.string(),
 });
 export type TutorMessage = z.infer<typeof tutorMessageSchema>;
-
-/** Stored tutor progress (matches database table tutor_progress) */
-export const tutorProgressSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
-  topic: z.string().min(1).max(200),
-  level: z.enum(TUTOR_LEVELS),
-  masteryScore: z.number().int().min(0).max(100),
-  quizzesTaken: z.number().int().min(0).max(10000),
-  updatedAt: z.string(),
-});
-export type TutorProgress = z.infer<typeof tutorProgressSchema>;
 
 /** Server-sent event types for tutor lesson streaming */
 export type TutorEvent =

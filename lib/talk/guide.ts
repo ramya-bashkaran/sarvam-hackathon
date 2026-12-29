@@ -46,8 +46,9 @@ export async function getGuide(
   spend: () => Promise<void>,
 ): Promise<Guide> {
   const key = { book_id: where.bookId, chapter_position: where.chapter, language: where.language, level };
+  const find = () => supabase.from("chapter_guides").select("question, notes, ideas").match(key).or(`user_id.eq.${readerId},user_id.is.null`).limit(1).maybeSingle();
   const [savedRow, chapterRow] = await Promise.all([
-    supabase.from("chapter_guides").select("question, notes, ideas").match(key).or(`user_id.eq.${readerId},user_id.is.null`).limit(1).maybeSingle(),
+    find(),
     supabase.from("chapters").select("title, paragraphs").eq("book_id", where.bookId).eq("position", where.chapter).maybeSingle(),
   ]);
   const saved = must(savedRow) as Guide | null;
@@ -59,7 +60,11 @@ export async function getGuide(
   try {
     const guide = await writeGuide(supabase, reading.book, chapter, where.language, level);
     const { error } = await supabase.from("chapter_guides").insert({ ...key, ...guide });
-    if (error) console.error("Could not save the chapter guide", error.message);
+    if (error?.code === "23505") {
+      // The podcast or a talk made one at the same time. Both use the first, so the question is the same everywhere.
+      const first = must(await find()) as Guide | null;
+      if (first) return { ...first, ideas: readIdeas(first.ideas) };
+    } else if (error) console.error("Could not save the chapter guide", error.message);
     return guide;
   } catch (error) {
     if (!(error instanceof SarvamError) || error.code !== "invalid") throw error;

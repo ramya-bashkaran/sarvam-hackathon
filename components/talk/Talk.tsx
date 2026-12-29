@@ -57,6 +57,8 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
   const [message, setMessage] = useState("");
   const now = useRef<{ talkId: string; lines: TalkLine[] }>({ talkId: "", lines: [] });
   const saves = useRef(new Map<number, Promise<void>>());
+  /** The talk that is finished, or being finished. */
+  const settled = useRef("");
   const work = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const callBar = useRef<HTMLDivElement>(null);
@@ -80,14 +82,20 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
     }));
   }, []);
 
-  /** Saves the last words, then moves on to the card. */
+  /** Saves the last words, then moves on to the card. Once for each talk, or the card would start again under the reader's hands. */
   async function settle() {
+    const id = now.current.talkId;
+    if (settled.current === id) return;
+    settled.current = id;
     setBusy("finish");
     setPhase("typing");
     await Promise.all(saves.current.values());
-    const { error } = await createClient().from("talks").update({ finished_at: new Date().toISOString() }).eq("id", now.current.talkId);
+    const { error } = await createClient().from("talks").update({ finished_at: new Date().toISOString() }).eq("id", id);
     setBusy(null);
-    if (error) return setMessage("We couldn't finish the conversation. Try again.");
+    if (error) {
+      settled.current = "";
+      return setMessage("We couldn't finish the conversation. Try again.");
+    }
     setMessage("");
     setPhase("done");
   }
@@ -100,6 +108,8 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
       save(changed);
     }, [save, show]),
     (why) => {
+      // BookieBee's goodbye takes a few seconds. By now the reader may have finished or deleted this talk themselves.
+      if (!now.current.talkId || settled.current === now.current.talkId) return;
       // BookieBee says goodbye once there is an idea to keep, so go straight to the card.
       if (why === "bee" && now.current.lines.some((l) => l.role === "reader")) return void settle();
       setMessage(ENDED[why]);
@@ -167,6 +177,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
     if (!text || busy) return;
     const controller = new AbortController();
     work.current = controller;
+    const position = (now.current.lines.at(-1)?.position ?? -1) + 1;
     setBusy("reply");
     setMessage("");
     setDraft("");
@@ -176,7 +187,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
     try {
       await Promise.all(saves.current.values());
       const response = await fetch(`/api/talk/${talkId}/reply`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal, body: JSON.stringify({ text }),
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal, body: JSON.stringify({ text, position }),
       });
       if (!response.ok || !response.body) {
         problem = (await response.json().catch(() => ({}))).message || "Something went wrong. Try again.";
@@ -196,8 +207,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
       setMessage(problem);
       setDraft(text);
     } else {
-      const from = (now.current.lines.at(-1)?.position ?? -1) + 1;
-      show([...now.current.lines, { position: from, role: "reader", content: text }, { position: from + 1, role: "bee", content: said.trim() }]);
+      show([...now.current.lines, { position, role: "reader", content: text }, { position: position + 1, role: "bee", content: said.trim() }]);
     }
     setAnswer(null);
     setBusy(null);
@@ -213,6 +223,7 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
     if (voice.state !== "off") await voice.stop();
     const { error } = await createClient().from("talks").delete().eq("id", talkId);
     if (error) return setMessage("We couldn't delete the conversation. Try again.");
+    now.current.talkId = "";
     show([]);
     setMessage("Conversation deleted.");
     setPhase("start");

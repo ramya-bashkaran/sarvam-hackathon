@@ -76,26 +76,6 @@ export interface Costume {
   created_at: string;
 }
 
-export interface UserCostume {
-  user_id: string;
-  costume_id: CostumeKey | string;
-  unlocked_at: string;
-}
-
-export interface CommunityBadge {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  created_at: string;
-}
-
-export interface UserCommunityBadge {
-  user_id: string;
-  badge_id: string;
-  awarded_at: string;
-}
-
 export interface CommunityProfile {
   user_id: string;
   xp: number;
@@ -111,55 +91,6 @@ export interface CommunityProfile {
   badges?: { id: string; awarded_at: string }[];
   created_at: string;
   updated_at: string;
-}
-
-export interface CommunityLedgerEntry {
-  id: number;
-  user_id: string;
-  kind: "quest" | "mystery" | "room" | "competition" | "discussion" | "general" | string;
-  source_key: string;
-  xp: number;
-  points: number;
-  day: string;
-  created_at: string;
-}
-
-export interface UserBlock {
-  blocker_id: string;
-  blocked_id: string;
-  created_at: string;
-}
-
-export interface CommunityReport {
-  id: number;
-  reporter_id: string;
-  target_type: "post" | "message" | "user" | "room" | "club";
-  target_id: string;
-  reason: string;
-  status: "pending" | "resolved" | "dismissed";
-  created_at: string;
-}
-
-export type GroupRole = "member" | "admin";
-
-export interface GroupBook {
-  group_id: string;
-  book_id: string;
-  added_by: string;
-  rights_confirmed: boolean;
-  added_at: string;
-  book?: Book;
-}
-
-export type ChatChannelKind = "group" | "book" | "room" | "dm";
-
-export interface ChatChannel {
-  id: string;
-  kind: ChatChannelKind;
-  group_id: string | null;
-  book_id: string | null;
-  room_id: string | null;
-  created_at: string;
 }
 
 /** One message as `chat_messages_page` returns it. */
@@ -191,80 +122,6 @@ export interface ChatPoll {
   myVote: string | null;
   totalVotes: number;
   options: { id: string; position: number; text: string; votes: number }[];
-}
-
-export interface ChatReaction {
-  message_id: number;
-  user_id: string;
-  emoji: string;
-  created_at: string;
-}
-
-export interface ReadingRoom {
-  id: string;
-  owner_id: string;
-  name: string;
-  is_public: boolean;
-  capacity: number;
-  book_id: string | null;
-  group_id: string | null;
-  genre: ThemeKey;
-  invite_code: string;
-  created_at: string;
-}
-
-export interface RoomSession {
-  id: string;
-  room_id: string;
-  host_id: string;
-  state: "waiting" | "running" | "paused" | "completed";
-  started_at: string | null;
-  paused_at: string | null;
-  elapsed_seconds: number;
-  target_seconds: number;
-  completed_at: string | null;
-}
-
-export interface RoomAttendance {
-  session_id: string;
-  user_id: string;
-  joined_at: string;
-  last_seen: string;
-  seconds_present: number;
-  counted: boolean;
-}
-
-export type QuestScope = "daily" | "weekly" | "team";
-
-export interface QuestTemplate {
-  id: string;
-  scope: QuestScope;
-  event_type: string;
-  target_count: number;
-  title: string;
-  description: string;
-  reward_xp: number;
-  reward_points: number;
-  reward_costume: CostumeKey | string | null;
-  reward_badge: string | null;
-}
-
-export interface QuestInstance {
-  id: string;
-  template_id: string;
-  user_id: string | null;
-  group_id: string | null;
-  period_key: string;
-  progress: number;
-  target_count: number;
-  title: string;
-  description: string;
-  reward_xp: number;
-  reward_points: number;
-  reward_costume: CostumeKey | string | null;
-  reward_badge: string | null;
-  completed_at: string | null;
-  claimed_at: string | null;
 }
 
 export type MysteryType = "character" | "clue" | "word" | "riddle" | "ordering" | "prediction";
