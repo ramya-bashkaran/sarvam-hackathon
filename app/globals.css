@@ -330,6 +330,8 @@ dialog[aria-labelledby="drive-modal-title"] input[type="url"] { width: 100%; }
 }
 .cover { position: relative; aspect-ratio: 2 / 3; display: flex; flex-direction: column; gap: 0.4rem; padding: 1rem 0.9rem; border-radius: 6px 14px 14px 6px; border-left: 7px solid var(--accent); background-color: var(--surface); color: var(--ink); overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px -8px rgb(0 0 0 / 0.4); }
 .cover-title { font-size: 1.2rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* So "Wonderland" stays on one line. */
+.cover-title[data-long] { font-size: 1.05rem; }
 .cover-author { font-size: 0.875rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cover .bee { position: absolute; right: 0.5rem; bottom: 0.5rem; }
 

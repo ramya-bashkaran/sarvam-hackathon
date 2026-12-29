@@ -16,7 +16,7 @@ import { addDays } from "@/lib/groups/types";
 import { getDays, getStrengths, getWeek } from "@/lib/insights/load";
 import { recommend } from "@/lib/insights/recommend";
 import { ENOUGH, fill, monday } from "@/lib/insights/report";
-import { getLibrary, getReadyBooks, notIn } from "@/lib/library";
+import { firstBooks, getLibrary, getReadyBooks, notIn } from "@/lib/library";
 import { today } from "@/lib/recall/types";
 import { NEW_DAY, type PlayStatus } from "@/lib/play/types";
 import { requireReader } from "@/lib/supabase/server";
@@ -135,7 +135,7 @@ export default async function HomePage() {
         </aside>
       </section>
 
-      {!hasBooks && <ReadyBooks books={ready} />}
+      {!hasBooks && <ReadyBooks books={firstBooks(ready, profile?.favourite_genres ?? [])} all={ready.length} />}
 
       <section aria-labelledby="insights-title">
         <div className={styles.sectionHead}>

@@ -7,7 +7,7 @@
 
 <h3 align="center"><a href="https://sarvam-hackathon-five.vercel.app">Try it live</a></h3>
 
-<p align="center">No sign-up needed. Four free classics are ready to open.<br>Built on <a href="https://docs.sarvam.ai">Sarvam AI</a>, in English and Tamil, for the "Read More Books" track of the Sarvam Year-End Hackathon.</p>
+<p align="center">No sign-up needed. Ten free classics are ready to open.<br>Built on <a href="https://docs.sarvam.ai">Sarvam AI</a>, in English and Tamil, for the "Read More Books" track of the Sarvam Year-End Hackathon.</p>
 
 <!-- When the demo video is ready, add its link under "Try it live". -->
 
@@ -23,7 +23,7 @@ We forget most of what we read. A summary doesn't help much, because somebody el
 
 In Readora you finish a chapter and talk it through with **BookieBee**, a bee who has read it too. The conversation becomes a **mental model card**: the idea, when to use it, when it fails, and an example from your own life. Later, BookieBee describes a real situation and asks which of your cards fits.
 
-When you want to learn something new from scratch or explore beyond a book, meet **Professor Bee** — an independent robotic AI tutor with web-assisted research and a spoken bilingual classroom.
+**Short on time?** Tap "Try it in a minute" on the first screen. It opens a five-minute fairy tale and takes you through the heart of Readora in four steps: listen, talk, keep a card, use it.
 
 ## What you can do
 
@@ -50,19 +50,25 @@ When you want to learn something new from scratch or explore beyond a book, meet
   </tr>
 </table>
 
-There is more inside: cards and words that come back after 1, 3, 7 and 21 days, streaks, eight badges, weekly rankings, a weekly reading report, and a suggestion for your next book.
+There is more inside:
 
-## Professor Bee — AI Tutor & Web-Assisted Teaching
+- **Remember.** Cards and words come back after 1, 3, 7 and 21 days. You can also try a new card at once, in a situation BookieBee describes.
+- **Explain it back.** Put a chapter in your own words, and see which of its ideas came across.
+- **Hear the book.** Any chapter can be read aloud while the page follows and each word lights up. With their agreement, it can even be in the voice of someone you love.
+- **Search by meaning.** "The part where he forgives his friend" finds the passage, and never one you haven't reached.
+- **Read side by side** in Tamil and English, or see Tamil in English letters.
+- **Ask on WhatsApp.** BookieBee answers questions about your book there too, by text or voice note.
+- **Read with others.** Groups with chat and polls, quiet reading rooms, quiz battles, quests, and a mystery to solve together.
+- **Keep going.** Streaks, badges, weekly rankings, a weekly reading report, and a suggestion for your next book.
 
-Professor Bee is Readora's AI tutor with a graduation cap, tiny holographic globe, glowing cyber wings and a magical teaching book. It teaches any concept, subject or book chapter from zero using Sarvam AI and server-side web research.
+## Professor Bee
 
-- **Four learning modes:**
-  1. *Teach me anything:* General concepts, science, math, history and programming across beginner, intermediate and advanced levels.
-  2. *Teach from my book:* Deepen reading with live external research while strictly respecting chapter spoiler boundaries.
-  3. *Research a topic:* Explore current discoveries, multi-perspective insights and verifiable web citations.
-  4. *Voice classroom:* Talk with Professor Bee hands-free in English and Tamil with live audio waveforms.
-- **7-stage Socratic learning journey:** Concept Intro → Real-world Analogy → Technical Breakdown → Concrete Example / Diagram → Knowledge Check → Quiz & Challenge → Verified Sources.
-- **Source citations:** Cites real retrieved web references with domain badges and never invents sources.
+When a book makes you curious about something bigger, ask **Professor Bee**, a tutor for any subject, in English and Tamil.
+
+- **Four ways to learn:** teach me anything, teach from my book, research a topic, and a voice classroom where you talk and listen.
+- **Seven steps:** the idea, an everyday comparison, how it works, an example, a question to think about, a quiz you answer with a tap, and what to learn next.
+- **No spoilers.** "Teach from my book" only sees the chapters you have reached.
+- **Honest about its limits.** Professor Bee can't search the web, so it says when it isn't sure and never makes up a source.
 
 ## Eight genres, eight looks
 
@@ -79,8 +85,8 @@ Every AI feature in Readora runs on Sarvam.
 | Talking out loud with BookieBee | Voice Agents | [`components/talk/useVoice.ts`](components/talk/useVoice.ts), [setup](docs/voice-agent.md) |
 | BookieBee on WhatsApp, by text or voice note | Chat, `saaras:v4` and `bulbul:v4-flash`, through Twilio | [`lib/whatsapp`](lib/whatsapp), [setup](docs/whatsapp.md) |
 | Chat, and talking by typing | `sarvam-105b-conversations` | [`lib/bee`](lib/bee), [`lib/talk`](lib/talk) |
-| Professor Bee AI Tutor reasoning & web tool calling | `sarvam-105b` | [`lib/tutor`](lib/tutor), [`app/api/tutor`](app/api/tutor), [`components/tutor`](components/tutor) |
-| Professor Bee Voice Classroom (STT & TTS) | `saaras:v4` and `bulbul:v4-flash` | [`app/api/tutor/voice`](app/api/tutor/voice), [`components/tutor/VoiceClassroom.tsx`](components/tutor/VoiceClassroom.tsx) |
+| Professor Bee's lessons and quiz questions | `sarvam-105b-conversations` and `sarvam-105b` | [`lib/tutor`](lib/tutor), [`app/api/tutor`](app/api/tutor), [`components/tutor`](components/tutor) |
+| Professor Bee's voice classroom | `saaras:v4` and `bulbul:v4-flash` | [`app/api/tutor/voice`](app/api/tutor/voice), [`components/tutor/VoiceClassroom.tsx`](components/tutor/VoiceClassroom.tsx) |
 | Genre, summaries, cards, quizzes, word games, recall, podcast scripts, avatar suggestions | `sarvam-105b` | [`lib/cards`](lib/cards), [`lib/quiz`](lib/quiz), [`lib/podcast`](lib/podcast) |
 | Reading jumbled PDFs, scans and photos of pages | Document AI | [`lib/sarvam/documents.ts`](lib/sarvam/documents.ts) |
 | The two podcast voices, and books read aloud | `bulbul:v4-flash` | [`lib/sarvam/speech.ts`](lib/sarvam/speech.ts) |
@@ -88,10 +94,10 @@ Every AI feature in Readora runs on Sarvam.
 | Spoken notes, tidied up | Dictate | [`lib/sarvam/dictate.ts`](lib/sarvam/dictate.ts) |
 | Books read aloud in a voice you love | Instant voice cloning | [`lib/sarvam/voices.ts`](lib/sarvam/voices.ts) |
 | Translating a passage, and reading side by side | `mayura:v1` and Transliterate | [`lib/sarvam/translate.ts`](lib/sarvam/translate.ts) |
-| Paper that follows the mood of a scene, and marking "Explain it back" | `sarvam-prism`, the Decisions API | [`lib/sarvam/decide.ts`](lib/sarvam/decide.ts) |
+| Paper that follows the mood of a scene, marking "Explain it back", and checking what we write | `sarvam-prism`, the Decisions API | [`lib/sarvam/decide.ts`](lib/sarvam/decide.ts) |
 | Finding a passage by what it means | `embeddinggemma-2` | [`lib/sarvam/embed.ts`](lib/sarvam/embed.ts) |
 
-We don't trust the model blindly. Code checks every quiz question before a reader sees it, and Sarvam Prism takes the quiz too, so questions it answers differently are left out. If the first passages don't answer a question, BookieBee searches the book again. The server leaves out later chapters to avoid spoilers, and BookieBee says so when the book doesn't have the answer.
+We don't trust the model blindly. Code checks every quiz question before a reader sees it, and Sarvam Prism takes the quiz too, so questions it answers differently are left out. Prism also reads each podcast before you hear it, and lines that get the story wrong are written again. If the first passages don't answer a question, BookieBee searches the book again. The server leaves out later chapters to avoid spoilers, and BookieBee says so when the book doesn't have the answer.
 
 ## How it works
 
@@ -132,7 +138,7 @@ Voice needs one more step, in [`docs/voice-agent.md`](docs/voice-agent.md). What
 
 | Command | What it checks |
 |---|---|
-| `npm test` | Book reading, quizzes, games, cards, recall and groups |
+| `npm test` | Book reading, quizzes, games, cards, recall, Professor Bee and groups |
 | `npm run typecheck` and `npm run lint` | Types and code style |
 | `npm run test:db` | That one reader can't see another's books |
 
@@ -148,4 +154,4 @@ Voice needs one more step, in [`docs/voice-agent.md`](docs/voice-agent.md). What
 
 Built by [@ramya-bashkaran](https://github.com/ramya-bashkaran) and [@shankartce](https://github.com/shankartce).
 
-The free classics are out of copyright. Thank you to [Project Madurai](https://www.projectmadurai.org/) for the Thirukkural, and to [Project Gutenberg](https://www.gutenberg.org/) for Sherlock Holmes, The Happy Prince and As a Man Thinketh. Our notes on each text are in [`supabase/ready-books`](supabase/ready-books/README.md).
+The free classics are out of copyright. Thank you to [Project Madurai](https://www.projectmadurai.org/) for the Thirukkural, and to [Project Gutenberg](https://www.gutenberg.org/) for the other nine. Our notes on each text are in [`supabase/ready-books`](supabase/ready-books/README.md).
