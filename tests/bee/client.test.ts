@@ -58,6 +58,17 @@ describe("JSON answers", () => {
     await expect(chatJson({ ...chat, maxTokens: 4000 }, "x", shape)).rejects.toMatchObject({ code: "invalid" });
     expect(limits()).toEqual([4000, 4096]);
   });
+  it("tries a third time, not calmer, when an answer got stuck on empty lines", async () => {
+    const stuck = () => Response.json({ choices: [{ message: { content: `{"ok": "half a sen${"\n    ".repeat(300)}` }, finish_reason: "length" }] });
+    const words = z.object({ ok: z.string() });
+    fetchMock.mockResolvedValueOnce(stuck()).mockResolvedValueOnce(stuck()).mockResolvedValueOnce(answer('{"ok": "whole"}'));
+    await expect(chatJson({ ...chat, maxTokens: 500 }, "check", words)).resolves.toEqual({ ok: "whole" });
+    const sent = fetchMock.mock.calls.map(([, options]) => JSON.parse(String(options!.body)));
+    expect(new Set(sent.map((body) => `${body.temperature} ${body.max_tokens}`)).size).toBe(1);
+    fetchMock.mockReset().mockImplementation(async () => stuck());
+    await expect(chatJson({ ...chat, maxTokens: 500 }, "check", words)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
   it("keeps the finished items of a list that ran out of room, without asking again", async () => {
     const list = z.object({ ideas: z.array(z.object({ idea: z.string(), passage: z.number() })).min(1) });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
