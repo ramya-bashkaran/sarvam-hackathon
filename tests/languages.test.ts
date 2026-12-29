@@ -5,7 +5,7 @@ import { buildMessages } from "@/lib/bee/prompts";
 import { splitAtNumbers } from "@/lib/books/frame";
 import { detectLanguage, isChapterHeading } from "@/lib/books/text";
 import { letters } from "@/lib/games/puzzles";
-import { ABOUT, asLanguage, type IndianLanguage, isIndian, LANGUAGES, lettersOf, UNCHECKED } from "@/lib/languages";
+import { ABOUT, asLanguage, type IndianLanguage, isIndian, LANGUAGES, lettersOf } from "@/lib/languages";
 import { APPROVED, asSpoken, heardConsent, passage, pickWords } from "@/lib/loved/consent";
 import { clipsOf } from "@/lib/narrate";
 import { tidyScript } from "@/lib/podcast/script";
@@ -129,7 +129,7 @@ describe("Languages", () => {
     expect(heardConsent("ನನ್ನ ವಯಸ್ಸು ಹದಿನೆಂಟು. ಇದು ನನ್ನ ಧ್ವನಿ. ನಾನು ಒಪ್ಪುವುದಿಲ್ಲ. ತೋಟ", "kn", ["ತೋಟ"])).toBe("no_consent");
   });
   it("opens voice copying only in approved languages", () => {
-    for (const language of UNCHECKED) expect(APPROVED.includes(language)).toBe(false);
+    expect(APPROVED).toEqual(["en", "ta"]);
     expect(asSpoken("hi")).toBe("en");
     expect(asSpoken("ta")).toBe("ta");
   });

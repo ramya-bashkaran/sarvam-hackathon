@@ -20,8 +20,6 @@ export const ABOUT: Record<Language, About> = {
   kn: { name: "Kannada", own: "ಕನ್ನಡ", script: "Kannada" },
 };
 
-/** Languages that no fluent speaker has checked yet. The pickers mark them "New". Take one out once it is checked. */
-export const UNCHECKED: readonly Language[] = ["hi", "te", "kn"];
 /** The languages our voice agent at Sarvam speaks on a live call. Keep in step with docs/voice-agent.md. */
 export const ON_CALLS: readonly Language[] = LANGUAGES;
 

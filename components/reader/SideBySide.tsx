@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MOST_LINES, SIDE_NAMES, sidesFor, type Side, type SideAnswer } from "@/lib/side";
 import { Panel } from "./Panel";
-import { type Language, UNCHECKED } from "@/lib/languages";
+import type { Language } from "@/lib/languages";
 
 interface Props {
   bookId: string;
@@ -94,7 +94,7 @@ export function SideBySide({ bookId, chapter, paragraphs, lang, language, showin
     <Panel title="Side by side" className="side" onClose={onClose}>
       {sides.length > 1 && (
         <div className="tabs languages" role="group" aria-label="Show this page in">
-          {sides.map((s) => <button key={s} aria-pressed={into === s} onClick={() => { stop(); setInto(s); }}>{SIDE_NAMES[s]}{s !== "letters" && UNCHECKED.includes(s) && <small className="new">New</small>}</button>)}
+          {sides.map((s) => <button key={s} aria-pressed={into === s} onClick={() => { stop(); setInto(s); }}>{SIDE_NAMES[s]}</button>)}
         </div>
       )}
       <div className="side-lines" aria-live="polite" aria-busy={Boolean(missing) && !stuck}>
