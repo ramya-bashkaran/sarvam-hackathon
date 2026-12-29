@@ -116,6 +116,7 @@ export function TutorHub({
     stage?: TutorStage,
     think = false,
     overrideMode?: TutorMode,
+    quizCard = false,
   ) => {
     const activeMode = overrideMode ?? mode;
     const activeSubject = subject || text;
@@ -141,7 +142,9 @@ export function TutorHub({
         mode: activeMode,
         subject: activeSubject,
         message: text,
-        stage: stage ?? currentStage ?? undefined,
+        // A quiz is over once it is answered. What the reader types next is about the lesson.
+        stage: stage ?? (currentStage === "quiz" ? undefined : (currentStage ?? undefined)),
+        quizCard,
         bookId: activeMode === "book" ? selectedBookId ?? undefined : undefined,
         chapterPosition: activeMode === "book" ? selectedChapter ?? undefined : undefined,
         language,
@@ -262,6 +265,8 @@ export function TutorHub({
     }
   };
 
+  const quizMe = () => void sendMessage(language === "ta" ? "என்னை ஒரு கேள்வி கேளுங்கள்." : "Quiz me on this.", "quiz", false, undefined, true);
+
   const latestBeeMessage = [...messages].reverse().find((m) => m.role === "bee")?.content ?? null;
 
   return (
@@ -337,9 +342,11 @@ export function TutorHub({
           isStreaming={isStreaming}
           currentTool={currentTool}
           onSendMessage={(t, st, th) => void sendMessage(t, st, th)}
+          onQuiz={quizMe}
           onStopStreaming={() => abortControllerRef.current?.abort()}
           currentStage={currentStage}
           onStageSelect={(st) => {
+            if (st === "quiz") return quizMe();
             setCurrentStage(st);
             void sendMessage(`Let's focus on the ${st} stage now.`, st);
           }}

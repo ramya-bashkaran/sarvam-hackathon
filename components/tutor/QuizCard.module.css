@@ -71,6 +71,11 @@
   transform: translateX(2px);
 }
 
+.optionButton.correct:disabled,
+.optionButton.incorrect:disabled {
+  opacity: 1;
+}
+
 .optionLetter {
   display: flex;
   align-items: center;
