@@ -12,12 +12,6 @@
   min-height: 220px;
 }
 
-/* Before a lesson, the question box comes straight after the examples. */
-.messagesList:empty,
-.messagesList:not(:has(.messageRow)) {
-  min-height: 0;
-}
-
 .messageRow {
   display: flex;
   flex-direction: column;

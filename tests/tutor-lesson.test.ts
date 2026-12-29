@@ -16,4 +16,11 @@ describe("Professor Bee's lessons", () => {
   it("leaves ordinary sentences, sums and Tamil alone", () => {
     expect(shown("2 * 3 = 6\nமின்னல் ஒரு **மின்சாரம்**.")).toEqual(["text:2 * 3 = 6", "text:மின்னல் ஒரு <மின்சாரம்>."]);
   });
+  it("keeps the shape of diagrams, tables and code", () => {
+    expect(shown("Look:\n```\nSun --> Air\n         |\n       Eye\n```\nDone.")).toEqual(["text:Look:", "drawn:Sun --> Air\n         |\n       Eye", "text:Done."]);
+    expect(shown("Sun ---> Air\n         |\n         v\n        Blue\n\nSo the sky is blue.")).toEqual(["drawn:Sun ---> Air\n         |\n         v\n        Blue", "text:So the sky is blue."]);
+    expect(shown("| Colour | **Wave** |\n|---|---|\n| Blue | short |")).toEqual(["drawn:| Colour | Wave |\n|---|---|\n| Blue | short |"]);
+    // Still arriving, so the closing marks aren't there yet.
+    expect(shown("```\na -> b")).toEqual(["drawn:a -> b"]);
+  });
 });

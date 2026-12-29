@@ -7,7 +7,7 @@ export type TutorMode = (typeof TUTOR_MODES)[number];
 export const TUTOR_MODE_INFO: Record<TutorMode, { title: string; description: string; icon: string }> = {
   teach: {
     title: "Teach me anything",
-    description: "Pick any subject. Professor Bee explains it step by step, starting with something you already know.",
+    description: "Explore any concept, subject, or curiosity with intuitive analogies and deep technical clarity.",
     icon: "teach",
   },
   book: {
@@ -22,7 +22,7 @@ export const TUTOR_MODE_INFO: Record<TutorMode, { title: string; description: st
   },
   voice: {
     title: "Voice classroom",
-    description: "Ask out loud, and hear the answer, in English or Tamil.",
+    description: "Live spoken interactive classroom in English and Tamil with speech recognition and natural voice feedback.",
     icon: "voice",
   },
 };

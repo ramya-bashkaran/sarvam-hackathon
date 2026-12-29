@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TutorLanguage } from "@/lib/tutor/types";
 import { useRecorder } from "@/components/voice/useRecorder";
 import { hearQuestion } from "@/lib/tutor/hear";
@@ -29,8 +29,11 @@ export function VoiceClassroom({
   const [spokenQuestions, setSpokenQuestions] = useState<string[]>([]);
 
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  /** Goes up at every stop, so sound that arrives after one isn't played. */
+  const stopsRef = useRef(0);
 
   const stopAudioPlayback = useCallback(() => {
+    stopsRef.current += 1;
     if (currentAudioRef.current) {
       currentAudioRef.current.pause();
       currentAudioRef.current = null;
@@ -38,10 +41,14 @@ export function VoiceClassroom({
     setSpeaking(false);
   }, []);
 
+  // Leaving the page, or starting another lesson, ends the voice too.
+  useEffect(() => stopAudioPlayback, [stopAudioPlayback]);
+
   const speakText = useCallback(
     async (textToSpeak: string) => {
       if (!textToSpeak.trim()) return;
       stopAudioPlayback();
+      const stops = stopsRef.current;
       setSpeaking(true);
       setErrorText(null);
 
@@ -58,6 +65,7 @@ export function VoiceClassroom({
         }
 
         const audioBlob = await response.blob();
+        if (stops !== stopsRef.current) return;
         const audioUrl = URL.createObjectURL(audioBlob);
         const audio = new Audio(audioUrl);
         currentAudioRef.current = audio;
@@ -75,6 +83,8 @@ export function VoiceClassroom({
 
         await audio.play();
       } catch (err) {
+        // Stopping in the middle isn't a problem to tell about.
+        if (stops !== stopsRef.current) return;
         setSpeaking(false);
         setErrorText((err as Error).message || "Could not play voice response");
       }

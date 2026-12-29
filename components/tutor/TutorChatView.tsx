@@ -10,6 +10,7 @@ import {
   type TutorStage,
 } from "@/lib/tutor/types";
 import { useRecorder } from "@/components/voice/useRecorder";
+import { stageAsk } from "@/lib/tutor/asks";
 import { hearQuestion } from "@/lib/tutor/hear";
 import { MAX_SECONDS } from "@/lib/voice";
 import { LessonText } from "./LessonText";
@@ -46,11 +47,11 @@ export interface TutorChatViewProps {
   messages: ChatMessage[];
   isStreaming: boolean;
   currentTool?: string | null;
-  onSendMessage: (text: string, stage?: TutorStage, think?: boolean) => void;
+  /** False when it can't be sent, so the reader's words stay in the box. */
+  onSendMessage: (text: string, stage?: TutorStage, think?: boolean) => boolean;
   /** Asks for a question to answer with a tap. */
   onQuiz: () => void;
   onStopStreaming?: () => void;
-  currentStage?: TutorStage | null;
   onStageSelect?: (stage: TutorStage) => void;
   language: TutorLanguage;
   className?: string;
@@ -73,13 +74,11 @@ export function TutorChatView({
   onSendMessage,
   onQuiz,
   onStopStreaming,
-  currentStage,
   onStageSelect,
   language,
   className,
 }: TutorChatViewProps) {
   const [inputText, setInputText] = useState("");
-  const [selectedStage, setSelectedStage] = useState<TutorStage | undefined>(currentStage ?? undefined);
   const [thinkDeeper, setThinkDeeper] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -96,7 +95,8 @@ export function TutorChatView({
     e?.preventDefault();
     const trimmed = inputText.trim();
     if (!trimmed || isStreaming) return;
-    onSendMessage(trimmed, selectedStage, thinkDeeper);
+    // No step goes along: a step belongs to one answer, and this may be the reply to a question Professor Bee asked.
+    if (!onSendMessage(trimmed, undefined, thinkDeeper)) return;
     setInputText("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   };
@@ -111,7 +111,7 @@ export function TutorChatView({
   const handleChipClick = (chip: (typeof DEFAULT_CHIPS)[0]) => {
     if (isStreaming) return;
     if (chip.stage === "quiz") onQuiz();
-    else onSendMessage(chip.text, chip.stage, thinkDeeper);
+    else onSendMessage(stageAsk(chip.stage, language, chip.text), chip.stage, thinkDeeper);
   };
 
   const dictation = useRecorder({
@@ -216,7 +216,7 @@ export function TutorChatView({
         {messages.length > 0 && <div className={styles.stageBar} role="group" aria-label="Select stage focus">
           {TUTOR_STAGES.map((s) => {
             const info = TUTOR_STAGE_INFO[s];
-            const isSelected = selectedStage === s;
+            const isSelected = messages.at(-1)?.stage === s;
             return (
               <button
                 key={s}
@@ -224,10 +224,8 @@ export function TutorChatView({
                 className={`${styles.stagePill} ${isSelected ? styles.activeStage : ""}`}
                 disabled={isStreaming}
                 onClick={() => {
-                  if (s === "quiz") return onQuiz();
-                  const nextStage = isSelected ? undefined : s;
-                  setSelectedStage(nextStage);
-                  if (nextStage) onStageSelect?.(nextStage);
+                  if (s === "quiz") onQuiz();
+                  else onStageSelect?.(s);
                 }}
               >
                 <TutorStageIcon stage={s} size={16} />
