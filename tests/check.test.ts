@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { draftCard } from "@/lib/cards/draft";
-import { findOwnWords } from "@/lib/cards/own";
+import { findOwnWords, findPassage } from "@/lib/cards/own";
 import { evidence, fits, supported } from "@/lib/check";
 import { agrees, askWhich } from "@/lib/quiz/check";
 import { writeQuiz } from "@/lib/quiz/write";
@@ -150,5 +150,22 @@ describe("the reader's own words on a card", () => {
     expect(await findOwnWords(supabase, lines, full)).toEqual(full);
     expect(await findOwnWords(supabase, lines.slice(0, 2), empty)).toEqual(empty);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("the passage behind a card", () => {
+  const paragraphs = ["The Giant built a wall.", "Snow covered the garden.", "The children came back."];
+  const ideas = [{ text: "Walls keep others out", paragraph: 0 }, { text: "Not in the chapter", paragraph: null }, { text: "Welcoming others brings spring", paragraph: 2 }];
+  const card = { name: "Open up", idea: "Sharing brings joy back." };
+  it("is the book's own words, from the idea Prism picked", async () => {
+    fetchMock.mockResolvedValueOnce(prism({ from: { probabilities: { idea_1: 0.1, idea_2: 0.8, none: 0.1 } } }));
+    expect(await findPassage(supabase, card, ideas, paragraphs)).toEqual({ paragraph: 2, quote: "The children came back." });
+  });
+  it("stays empty when nothing fits, or Prism can't answer", async () => {
+    fetchMock.mockResolvedValueOnce(prism({ from: { probabilities: { idea_1: 0.3, idea_2: 0.3, none: 0.4 } } }));
+    expect(await findPassage(supabase, card, ideas, paragraphs)).toBeNull();
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    expect(await findPassage(supabase, card, ideas, paragraphs)).toBeNull();
+    expect(await findPassage(supabase, card, [ideas[1]], paragraphs)).toBeNull();
   });
 });

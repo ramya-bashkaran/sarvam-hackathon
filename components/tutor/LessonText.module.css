@@ -1,0 +1,6 @@
+.lesson { display: grid; gap: 0.6rem; white-space: normal; }
+.lesson p { margin: 0; }
+.heading { margin-top: 0.4rem; font-weight: 700; }
+.item { display: flex; gap: 0.5rem; }
+.mark { flex: none; min-width: 1.1rem; font-weight: 700; color: var(--accent); }
+.text { font-weight: inherit; }

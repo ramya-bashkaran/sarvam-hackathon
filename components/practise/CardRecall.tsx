@@ -29,11 +29,17 @@ export function CardRecall({ due = 0, total = 0, cardId, onAnswered }: Props) {
   const [busy, setBusy] = useState<"next" | "answer" | "reply" | "voice" | null>(null);
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+  const section = useRef<HTMLElement>(null);
   const verdict = useRef<HTMLParagraphElement>(null);
   const work = useRef<AbortController | null>(null);
 
   useEffect(() => () => work.current?.abort(), []);
-  useEffect(() => { if (recall) heading.current?.focus(); }, [recall]);
+  useEffect(() => {
+    if (!recall) return;
+    heading.current?.focus({ preventScroll: true });
+    // The situation is above the question, and has to be read first.
+    section.current?.scrollIntoView({ block: "start" });
+  }, [recall]);
   useEffect(() => { if (result) verdict.current?.focus(); }, [result]);
 
   const send = useCallback(async (path: string, body?: unknown) => {
@@ -132,7 +138,7 @@ export function CardRecall({ due = 0, total = 0, cardId, onAnswered }: Props) {
 
   const back = result && comesBack(result.due);
   return (
-    <section className="card stack recall" aria-busy={busy !== null}>
+    <section ref={section} className="card stack recall" aria-busy={busy !== null}>
       <div className="recall-ask">
         <Bee outfit={card?.books?.genre ?? "general"} size={84} />
         <p className="situation" lang={recall.language}>{recall.situation}</p>

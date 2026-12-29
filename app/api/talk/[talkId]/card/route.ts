@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { BeeProblem, checkReading, must } from "@/lib/bee/prepare";
 import { draftCard, type OtherCard } from "@/lib/cards/draft";
-import { findOwnWords } from "@/lib/cards/own";
+import { findOwnWords, findPassage } from "@/lib/cards/own";
 import { ask, doubtful } from "@/lib/check";
 import type { CardDraft } from "@/lib/cards/types";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
@@ -66,7 +66,11 @@ export async function POST(_request: Request, { params }: RouteContext<"/api/tal
         return !doubtful(chances?.holds);
       },
     });
-    const draft = { ...drafted, fields: await findOwnWords(supabase, lines, drafted.fields) };
+    const [fields, source] = await Promise.all([
+      findOwnWords(supabase, lines, drafted.fields),
+      drafted.source ?? findPassage(supabase, drafted.fields, guide.ideas, chapter.paragraphs),
+    ]);
+    const draft = { ...drafted, fields, source };
     const { error } = await supabase.from("card_drafts").insert({ talk_id: talkId, content: draft });
     if (error) console.error("Could not save the card draft", error.message);
     // A conversation left open is over once it becomes a card, so typing starts a new one next time.
