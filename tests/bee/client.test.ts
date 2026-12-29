@@ -68,6 +68,11 @@ describe("JSON answers", () => {
     expect(warn.mock.calls.join()).not.toMatch(/Share|kind/);
     await expect(chatJson(chat, "x", list)).rejects.toMatchObject({ code: "invalid" });
   });
+  it("asks for numbers as text, and reads the first one", async () => {
+    fetchMock.mockImplementation(async () => answer('{"idea": "Share.", "passage": "8, 9 and 10"}'));
+    expect(await chatJson(chat, "x", z.object({ idea: z.string(), passage: z.number() }))).toEqual({ idea: "Share.", passage: 8 });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).response_format.json_schema.schema.properties.passage).toEqual({ type: "string" });
+  });
   it("keeps the same room when the answer was only the wrong shape", async () => {
     fetchMock.mockImplementationOnce(async () => answer("nonsense")).mockImplementationOnce(async () => answer('{"ok": true}'));
     await chatJson({ ...chat, maxTokens: 700 }, "x", shape);

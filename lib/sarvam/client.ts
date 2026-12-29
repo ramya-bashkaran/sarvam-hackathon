@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { around, faultIn, finished, readJson, salvage, type Shape } from "./json";
+import { around, faultIn, finished, numbersAsText, readJson, salvage, withNumbers, type Shape } from "./json";
 
 /** The only place that talks to Sarvam. Documentation: https://docs.sarvam.ai */
 
@@ -146,10 +146,10 @@ export const MOST_TOKENS = 4096;
 
 /** Asks for JSON in a fixed shape and checks it. Tries twice, then gives up. */
 export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: string, schema: T, timeoutMs = 25_000): Promise<z.infer<T>> {
-  const shape = z.toJSONSchema(schema);
+  const shape = z.toJSONSchema(schema) as Shape;
   const body = {
     ...chatBody(request),
-    response_format: { type: "json_schema", json_schema: { name, strict: true, schema: shape } },
+    response_format: { type: "json_schema", json_schema: { name, strict: true, schema: numbersAsText(shape) } },
   };
   let room = request.maxTokens;
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -163,14 +163,14 @@ export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: 
       cut = data.choices[0].finish_reason === "length";
       if (cut) room = Math.max(room, Math.min(MOST_TOKENS, room * 2));
       written = data.choices[0].message.content;
-      return schema.parse(readJson(written));
+      return schema.parse(withNumbers(readJson(written), shape));
     } catch (error) {
       // Only broken JSON is worth saving. Good JSON with a wrong answer in it is asked for again.
       const fault = written && !cut ? faultIn(written) : null;
       if (written && cut) {
         const kept = request.fewerWillDo ? finished(written).flatMap((text) => {
           try {
-            const read = schema.safeParse(JSON.parse(text));
+            const read = schema.safeParse(withNumbers(JSON.parse(text), shape));
             return read.success ? [read.data] : [];
           } catch {
             return [];
@@ -180,7 +180,7 @@ export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: 
         if (kept) return kept;
       }
       if (fault) {
-        const saved = schema.safeParse(attemptToSave(written, shape as Shape));
+        const saved = schema.safeParse(attemptToSave(written, shape));
         console.warn(`Sarvam's JSON for ${name} was broken, and ${saved.success ? "saved" : "lost"}.`, fault);
         if (saved.success) return saved.data;
       }

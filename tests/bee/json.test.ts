@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { around, faultIn, finished, readJson, salvage, type Shape } from "@/lib/sarvam/json";
+import { around, faultIn, finished, numbersAsText, readJson, salvage, withNumbers, type Shape } from "@/lib/sarvam/json";
 
 describe("Reading a model's JSON", () => {
   it("leaves good JSON alone", () => {
@@ -36,6 +36,20 @@ describe("Keeping what was finished when an answer runs out of room", () => {
   });
   it("keeps nothing when no item was finished", () => {
     expect(finished('{"question": "Why?", "summary": "She sa')).toEqual([]);
+  });
+});
+
+describe("Numbers asked for as text", () => {
+  const shape: Shape = { type: "object", properties: { type: { type: "string" }, ideas: { type: "array", items: { type: "object", properties: { idea: { type: "string" }, passage: { type: "number" }, line: { type: "integer" } } } } } };
+  it("changes only the numbers in the shape", () => {
+    const sent = numbersAsText(shape);
+    expect(sent.properties!.ideas.items!.properties).toEqual({ idea: { type: "string" }, passage: { type: "string" }, line: { type: "string" } });
+    expect(sent.properties!.type).toEqual({ type: "string" });
+    expect(shape.properties!.ideas.items!.properties!.passage).toEqual({ type: "number" });
+  });
+  it("reads the first number back, and leaves words alone", () => {
+    expect(withNumbers({ type: "4 stars", ideas: [{ idea: "12 trees", passage: "26, 27, 28", line: "[3]" }, { idea: "None", passage: "none", line: 5 }] }, shape))
+      .toEqual({ type: "4 stars", ideas: [{ idea: "12 trees", passage: 26, line: 3 }, { idea: "None", passage: 0, line: 5 }] });
   });
 });
 
