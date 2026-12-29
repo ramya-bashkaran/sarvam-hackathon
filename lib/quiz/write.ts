@@ -56,7 +56,7 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
             ...(across ? [] : [`blank: one sentence from the passage with one important word or name replaced by ${GAP}, and 4 options of the same kind. Copy the right word exactly from the passage.`]),
             `truth: a statement that is clearly true or clearly false according to the passage. Leave options empty. answer is ${language === "ta" ? "சரி or தவறு" : "True or False"}. Make one true and one false.`,
             "answer: the right option, copied exactly.",
-            "passage: the number of the passage that proves the answer.",
+            "passage: the number of the one passage that proves the answer.",
             ...(across ? ["proof: 5 to 15 words in a row that prove the answer, copied letter by letter from that passage in the book's own language. Never translate them."] : []),
             "why: one or two kind sentences that explain the answer from the passage. Don't mention passage numbers.",
             HOW_HARD[difficulty],

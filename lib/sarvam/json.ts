@@ -92,6 +92,28 @@ export interface Shape {
 }
 
 /**
+ * The same shape, asking for every number as text. Where a model wants to list several numbers and only one is allowed,
+ * it writes digits without end until its room runs out, because a comma isn't allowed there. Text can hold the list, and end.
+ */
+export function numbersAsText<T>(shape: T): T {
+  if (Array.isArray(shape)) return shape.map(numbersAsText) as T;
+  if (!shape || typeof shape !== "object") return shape;
+  const { type } = shape as Shape;
+  if (type === "number" || type === "integer") return { type: "string" } as T;
+  return Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, numbersAsText(value)])) as T;
+}
+
+/** Turns those texts back into numbers: the first one named, or 0 when there is none. */
+export function withNumbers(value: unknown, shape: Shape): unknown {
+  if (Array.isArray(value)) return shape.items ? value.map((item) => withNumbers(item, shape.items!)) : value;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape.properties?.[key] ? withNumbers(inner, shape.properties[key]) : inner]));
+  }
+  if (typeof value === "string" && (shape.type === "number" || shape.type === "integer")) return Number(/-?\d+(\.\d+)?/.exec(value)?.[0] ?? 0);
+  return value;
+}
+
+/**
  * The last resort for JSON too broken to repair: finds each field by its name and takes what stands between two names.
  * It survives missing commas, curly quotation marks and "8-10" in place of a number. The caller checks the result like any other.
  */
