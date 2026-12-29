@@ -1,5 +1,5 @@
 "use client";
-import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 
 export function channelForChat(channelId: string) {
   return `community:chat:${channelId}`;
@@ -36,28 +36,4 @@ export interface PresenceUser {
 
 export async function trackPresence(channel: RealtimeChannel, user: PresenceUser) {
   return channel.track(user);
-}
-
-export function subscribeToMessages(
-  supabase: SupabaseClient,
-  channelId: string,
-  onMessage: (message: Record<string, unknown>) => void
-) {
-  return supabase
-    .channel(channelForChat(channelId))
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "chat_messages",
-        filter: `channel_id=eq.${channelId}`,
-      },
-      (payload) => {
-        if (payload.new) {
-          onMessage(payload.new as Record<string, unknown>);
-        }
-      }
-    )
-    .subscribe();
 }

@@ -96,6 +96,28 @@ describe("a lesson with Professor Bee", () => {
     expect(sent[1].sessionId).toBe("s1");
   });
 
+  it("asks again after a failure, without repeating the question on the page", async () => {
+    await open();
+    const answer = fetch;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: "BookieBee is busy." }, { status: 503 })));
+    await type("Why is the sky blue?");
+    expect(box.textContent).toContain("Professor Bee is busy.");
+    vi.stubGlobal("fetch", answer);
+    await press("Try again");
+    expect(sent).toMatchObject([{ message: "Why is the sky blue?" }]);
+    expect(box.textContent).toContain("An answer");
+    expect(box.textContent).not.toContain("is busy");
+    expect(box.querySelector("[role=log]")!.textContent!.match(/Why is the sky blue\?/g)).toHaveLength(1);
+  });
+
+  it("says so when an old lesson can't be opened", async () => {
+    await open({ initialSessions: [old] });
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    await press("Lessons");
+    await press("Resume");
+    expect(box.querySelector("[role=alert]")!.textContent).toContain("We couldn't open that lesson");
+  });
+
   it("opens an old lesson with its own book and chapter", async () => {
     await open({ initialSessions: [old] });
     await way("book");

@@ -79,10 +79,6 @@ export function battlePoints(scoring: Scoring, correct: boolean, ms: number): nu
   return (scoring.battle ?? 0) + Math.round(bonus);
 }
 
-/** The most one reader can earn from each kind of event per day in one competition. */
-export const DAILY_CAPS: Partial<Record<EventKind, number>> = { chapter: 20, quiz: 5, mystery: 1, room: 4 };
-export const CHAPTER_GAP_SECONDS = 60;
-
 export interface Entry {
   id: string;
   points: number;
@@ -129,7 +125,6 @@ export const createCompetition = z.object({
   chapter: z.int().min(0).max(599).optional(),
   language: z.enum(LANGUAGES).default("en"),
 });
-export type CreateCompetition = z.infer<typeof createCompetition>;
 
 export type Phase = "upcoming" | "live" | "ended";
 

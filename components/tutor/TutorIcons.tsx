@@ -381,28 +381,6 @@ export function GlobeIcon({ size = 20, className, strokeWidth = 1.8 }: IconProps
   );
 }
 
-export function RefreshIcon({ size = 20, className, strokeWidth = 1.8 }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-      <path d="M21 3v5h-5" />
-      <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-      <path d="M3 21v-5h5" />
-    </svg>
-  );
-}
-
 export function CheckIcon({ size = 18, className, strokeWidth = 2 }: IconProps) {
   return (
     <svg
@@ -457,88 +435,6 @@ export function LockIcon({ size = 16, className, strokeWidth = 1.8 }: IconProps)
     >
       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  );
-}
-
-export function LinkIcon({ size = 16, className, strokeWidth = 1.8 }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-    </svg>
-  );
-}
-
-export function SproutIcon({ size = 16, className, strokeWidth = 1.8 }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M7 20h10" />
-      <path d="M12 20v-8" />
-      <path d="M12 12a5 5 0 0 1 5-5h2v2a5 5 0 0 1-5 5h-2" />
-      <path d="M12 15a4 4 0 0 0-4-4H6v2a4 4 0 0 0 4 4h2" />
-    </svg>
-  );
-}
-
-export function LeafIcon({ size = 16, className, strokeWidth = 1.8 }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-      <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-    </svg>
-  );
-}
-
-export function TreeIcon({ size = 16, className, strokeWidth = 1.8 }: IconProps) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M12 22v-6" />
-      <path d="M12 16a6 6 0 1 0-6-6c0 1.2.35 2.31.95 3.25L4 16h16l-2.95-2.75c.6-.94.95-2.05.95-3.25a6 6 0 0 0-6-6Z" />
     </svg>
   );
 }

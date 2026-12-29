@@ -17,6 +17,14 @@ interface ShelfBook {
   addedByName: string;
 }
 
+const PROBLEMS: Record<string, string> = {
+  not_allowed: "Only this group's admins can change the shelf.",
+  rights_must_be_confirmed: "Confirm that you may share this book first.",
+  book_not_found: "We couldn't find that book. It may have been removed from your library.",
+  shelf_full: "The shelf is full at 12 books. Remove one to add another.",
+};
+const inWords = (err: unknown) => PROBLEMS[(err as { message?: string })?.message ?? ""] ?? "That didn't work. Check your connection and try again.";
+
 interface Props {
   groupId: string;
   isAdmin: boolean;
@@ -101,7 +109,7 @@ export function GroupShelf({ groupId, isAdmin }: Props) {
       setShowAddModal(false);
       loadShelf();
     } catch (err) {
-      setError((err as Error).message);
+      setError(inWords(err));
     } finally {
       setSaving(false);
     }
@@ -109,6 +117,7 @@ export function GroupShelf({ groupId, isAdmin }: Props) {
 
   const handleRemoveBook = async (bookId: string) => {
     if (!confirm("Remove this book from the group shelf?")) return;
+    setError(null);
     try {
       const supabase = createClient();
       const { error } = await supabase.rpc("remove_group_book", {
@@ -118,7 +127,7 @@ export function GroupShelf({ groupId, isAdmin }: Props) {
       if (error) throw error;
       loadShelf();
     } catch (err) {
-      alert((err as Error).message);
+      setError(inWords(err));
     }
   };
 
@@ -138,6 +147,7 @@ export function GroupShelf({ groupId, isAdmin }: Props) {
         )}
       </div>
 
+      {error && !showAddModal && <p className="error" role="alert">{error}</p>}
       {shelf.length === 0 ? (
         <div className={styles.emptyShelf}>
           <p className="muted">No additional books on the shelf yet.</p>
@@ -147,14 +157,14 @@ export function GroupShelf({ groupId, isAdmin }: Props) {
           {shelf.map((book) => (
             <li key={book.id} className={styles.bookCard}>
               <div className={styles.bookInfo}>
-                <Link href={`/read/${book.id}/0`} className={styles.bookTitle}>
+                <Link href={`/read/${book.id}`} className={styles.bookTitle}>
                   {book.title}
                 </Link>
                 <small className="muted">by {book.author || "Unknown"}</small>
                 <span className={styles.genreBadge}>{book.genre}</span>
               </div>
               <div className={styles.bookActions}>
-                <Link href={`/read/${book.id}/0`} className="button quiet">
+                <Link href={`/read/${book.id}`} className="button quiet">
                   <Glyph name="book" size={16} /> Read
                 </Link>
                 {isAdmin && (
@@ -183,7 +193,7 @@ export function GroupShelf({ groupId, isAdmin }: Props) {
               </button>
             </header>
 
-            {error && <div className={styles.error}>{error}</div>}
+            {error && <div className={styles.error} role="alert">{error}</div>}
 
             <form onSubmit={handleAddBook} className={styles.form}>
               <label>

@@ -49,6 +49,8 @@ export interface TutorChatViewProps {
   onSendMessage: (text: string, stage?: TutorStage, think?: boolean) => boolean;
   /** Asks for a question to answer with a tap. */
   onQuiz: () => void;
+  /** Asks the last question again, after it failed. */
+  onRetry?: () => void;
   onStopStreaming?: () => void;
   onStageSelect?: (stage: TutorStage) => void;
   mode: TutorMode;
@@ -66,6 +68,7 @@ export function TutorChatView({
   currentTool,
   onSendMessage,
   onQuiz,
+  onRetry,
   onStopStreaming,
   onStageSelect,
   mode,
@@ -155,7 +158,12 @@ export function TutorChatView({
                 <div className={styles.bubble}><LessonText>{m.content}</LessonText></div>
               )}
 
-              {m.error && <div className={styles.errorBanner}>{m.error.replace("BookieBee", "Professor Bee")}</div>}
+              {m.error && (
+                <div className={styles.errorBanner} role="alert">
+                  {m.error.replace("BookieBee", "Professor Bee")}
+                  {onRetry && !isStreaming && m === messages.at(-1) && <button type="button" className="link small" onClick={onRetry}>Try again</button>}
+                </div>
+              )}
               {m.note && <div className="notice small">{m.note}</div>}
             </div>
           );

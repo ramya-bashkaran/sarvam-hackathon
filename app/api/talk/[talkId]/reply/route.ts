@@ -34,6 +34,14 @@ export async function POST(httpRequest: Request, { params }: RouteContext<"/api/
       .eq("id", talkId).eq("user_id", reader.id).maybeSingle()) as Talk | null;
     if (!talk) throw new BeeProblem(404, "We couldn't find that conversation.");
     const lines = talk.talk_lines.sort((a, b) => a.position - b.position);
+    // The connection dropped after this reply was saved, and the reader sent it again. They get the answer that is already there.
+    const at = lines.findIndex((l) => l.position === parsed.data.position);
+    if (at >= 0 && lines[at].role === "reader" && lines[at].content === parsed.data.text && lines[at + 1]?.role === "bee") {
+      return streamEvents(httpRequest.signal, async (send) => {
+        send({ type: "text", text: lines[at + 1].content });
+        send({ type: "done", cut: false, partial: false });
+      });
+    }
     if (talk.finished_at || lines.length >= MAX_LINES) throw new BeeProblem(409, "This conversation is finished. Start a new one to keep talking.");
     if (!sarvamIsReady()) throw new SarvamError("setup");
 

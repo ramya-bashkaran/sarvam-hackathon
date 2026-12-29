@@ -21,8 +21,12 @@ export const maxDuration = 60;
 const audio = (body: Blob | Uint8Array<ArrayBuffer>, narration: string) =>
   new Response(body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600", "X-Narration": narration } });
 
+/** Sarvam can time the words of 30 seconds of sound. Its MP3s hold 16,000 bytes a second. */
+const MOST_TIMED = 30 * 16_000;
+
 /** Works out when each word is said, after the sound has gone out. The page follows the voice by guesswork until this is saved, or if it fails. */
 async function saveTimes(narration: string, clip: number, text: string, language: Language, sound: Uint8Array<ArrayBuffer>) {
+  if (sound.byteLength > MOST_TIMED) return;
   try {
     const places = timeWords(text, await hearWords(new Blob([sound], { type: "audio/mpeg" }), language));
     if (places) must(await createAdminClient().from("narration_words").insert({ narration_id: narration, clip, places }));

@@ -47,6 +47,8 @@ interface Props {
 export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, canModerate = false, canPoll = false }: Props) {
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [loading, setLoading] = useState(true);
+  /** The messages couldn't be fetched, so an empty chat may not be empty. */
+  const [missed, setMissed] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessageType | null>(null);
@@ -81,8 +83,10 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
       });
       if (error) throw error;
       setMessages((data ?? []) as ChatMessageType[]);
+      setMissed(false);
     } catch (err) {
       console.error("Failed to load messages:", err);
+      setMissed(true);
     } finally {
       setLoading(false);
     }
@@ -105,6 +109,7 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
         }
       } catch (err) {
         console.error("Failed to load messages:", err);
+        if (active) setMissed(true);
       } finally {
         if (active) setLoading(false);
       }
@@ -329,6 +334,7 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
       else setNotice(data.error === "limit" ? "BookieBee has helped enough for today. Try again tomorrow." : "BookieBee could not help just now.");
     } catch (err) {
       console.error("Starter questions error:", err);
+      setNotice("BookieBee could not help just now. Check your connection and try again.");
     } finally {
       setAiLoading(false);
     }
@@ -349,6 +355,7 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
       else setNotice(data.error === "limit" ? "BookieBee has helped enough for today. Try again tomorrow." : "BookieBee could not help just now.");
     } catch (err) {
       console.error("Summarize error:", err);
+      setNotice("BookieBee could not help just now. Check your connection and try again.");
     } finally {
       setAiLoading(false);
     }
@@ -454,7 +461,9 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
         {messages.length === 0 ? (
           <div className={styles.emptyMessages}>
             <Bee outfit="general" size={80} action="dance" />
-            <p>No messages yet. Be the first to start the conversation!</p>
+            {loading ? <p role="status">Opening the chat…</p> : missed ? (
+              <p role="alert">We couldn&apos;t load the messages. <button type="button" className="link" onClick={() => void loadMessages()}>Try again</button></p>
+            ) : <p>No messages yet. Be the first to start the conversation!</p>}
           </div>
         ) : (
           messages.map((m) => {

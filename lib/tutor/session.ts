@@ -84,14 +84,14 @@ export async function loadHistory(supabase: SupabaseClient, readerId: string, se
 /** Saves what the reader asked and what Professor Bee answered, and moves the lesson to the top of the list. A failure is logged, since the reader has the answer already. */
 export async function saveTurn(
   supabase: SupabaseClient,
-  session: Pick<TutorSessionSummary, "id" | "subject">,
+  session: Pick<TutorSessionSummary, "id" | "subject" | "language">,
   turn: { question: string; answer: string; stage: TutorStage | null },
 ): Promise<void> {
   const kept = ({ error }: { error: { message: string } | null }) => error && console.error("Could not save Professor Bee's lesson", error.message);
   // Two statements, so the reader's line is always older than the answer.
   if (turn.question) kept(await supabase.from("tutor_messages").insert({ session_id: session.id, role: "reader", content: turn.question, sources: [] }));
   kept(await supabase.from("tutor_messages").insert({ session_id: session.id, role: "bee", stage: turn.stage, content: turn.answer, sources: [] }));
-  kept(await supabase.from("tutor_sessions").update({ subject: session.subject }).eq("id", session.id));
+  kept(await supabase.from("tutor_sessions").update({ subject: session.subject, language: session.language }).eq("id", session.id));
 }
 
 /** Notes that the reader studied a topic, and counts a quiz answer. */

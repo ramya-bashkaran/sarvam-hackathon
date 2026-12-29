@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TutorLanguage } from "@/lib/tutor/types";
 import { useRecorder } from "@/components/voice/useRecorder";
 import { hearQuestion } from "@/lib/tutor/hear";
+import { mostlyIn } from "@/lib/languages";
 import { MAX_SECONDS } from "@/lib/voice";
 import { ProfessorBee, type ProfessorBeeAction } from "./ProfessorBee";
 import { MicrophoneIcon, PauseIcon, SpeakerIcon, StopIcon } from "./TutorIcons";
@@ -59,7 +60,8 @@ export function VoiceClassroom({
         const response = await fetch("/api/tutor/voice", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: textToSpeak, language }),
+          // An answer from before the reader changed the language keeps the voice it was written for.
+          body: JSON.stringify({ text: textToSpeak, language: mostlyIn(textToSpeak) }),
         });
 
         if (!response.ok) {
@@ -93,7 +95,7 @@ export function VoiceClassroom({
         setErrorText((err as Error).name === "NotAllowedError" ? "Tap Listen to Lesson to hear Professor Bee." : (err as Error).message || "Could not play voice response");
       }
     },
-    [language, stopAudioPlayback],
+    [stopAudioPlayback],
   );
 
   // Each new answer is read aloud as soon as it is complete. An answer that was already there when this opened is not.

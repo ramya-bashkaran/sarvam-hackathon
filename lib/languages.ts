@@ -42,6 +42,12 @@ export function lettersOf(text: string): Language {
   return (Object.keys(SCRIPTS) as IndianLanguage[]).reduce((most, next) => (countIn(text, next) > countIn(text, most) ? next : most));
 }
 
+/** The language a text is mostly written in. An English lesson may quote a Tamil word, and a Tamil one may use English terms. */
+export function mostlyIn(text: string): Language {
+  const letters = lettersOf(text);
+  return letters !== "en" && countIn(text, letters) < (text.match(/[a-z]/gi)?.length ?? 0) ? "en" : letters;
+}
+
 /** What a chapter is called when a book only numbers them. */
 export const CHAPTER_WORD: Record<Language, string> = { en: "Chapter", ta: "அத்தியாயம்", hi: "अध्याय", te: "అధ్యాయం", kn: "ಅಧ್ಯಾಯ" };
 /** Common letters, mixed in with a word's own in the games. */

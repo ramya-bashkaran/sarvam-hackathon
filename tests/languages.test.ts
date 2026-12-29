@@ -5,7 +5,7 @@ import { buildMessages } from "@/lib/bee/prompts";
 import { splitAtNumbers } from "@/lib/books/frame";
 import { detectLanguage, isChapterHeading } from "@/lib/books/text";
 import { letters } from "@/lib/games/puzzles";
-import { ABOUT, asLanguage, type IndianLanguage, isIndian, LANGUAGES, lettersOf } from "@/lib/languages";
+import { ABOUT, asLanguage, type IndianLanguage, isIndian, LANGUAGES, lettersOf, mostlyIn } from "@/lib/languages";
 import { APPROVED, asSpoken, heardConsent, passage, pickWords } from "@/lib/loved/consent";
 import { clipsOf } from "@/lib/narrate";
 import { tidyScript } from "@/lib/podcast/script";
@@ -138,4 +138,11 @@ describe("Languages", () => {
     for (const word of ["नमस्ते", "నమస్తే", "ನಮಸ್ಕಾರ"]) expect(parseCommand(word).kind).toBe("help");
     for (const word of ["जवाब", "సమాధానం", "ಉತ್ತರ"]) expect(parseCommand(word).kind).toBe("answer");
   });
+});
+
+it("tells what a text is mostly written in, whatever it quotes", () => {
+  expect(mostlyIn("The word தமிழ் is written with three letters.")).toBe("en");
+  expect(mostlyIn("வானம் நீலமாகத் தெரிய Rayleigh scattering காரணம்.")).toBe("ta");
+  expect(mostlyIn("ఆకాశం నీలంగా ఎందుకు ఉంటుంది?")).toBe("te");
+  expect(mostlyIn("42")).toBe("en");
 });

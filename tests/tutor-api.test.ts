@@ -157,6 +157,13 @@ describe("a lesson", () => {
     expect(saved("tutor_sessions", "update")[0].filters.id).toBe(SESSION);
   });
 
+  it("teaches in the language the reader has just picked, and remembers it", async () => {
+    await teach({ sessionId: SESSION, message: "Go on", language: "ta" });
+    expect(prompt()).toContain("Answer in this language even when earlier lines");
+    expect(prompt()).toMatch(/Tamil/);
+    expect(saved("tutor_sessions", "update")[0].payload).toEqual({ subject: "Why the sky is blue", language: "ta" });
+  });
+
   it("counts an answer to a quiz", async () => {
     h.tables.tutor_progress = { id: "p1", quizzes_taken: 2 };
     await teach({ message: "B", stage: "quiz" });
