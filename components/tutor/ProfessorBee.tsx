@@ -6,7 +6,7 @@ import styles from "./ProfessorBee.module.css";
 export type ProfessorBeeAction =
   | "idle"
   | "thinking"
-  | "searching_web"
+  | "looking"
   | "explaining"
   | "quizzing"
   | "celebrating"
@@ -26,7 +26,7 @@ export interface ProfessorBeeProps {
 
 const DEFAULT_BUBBLES: Partial<Record<ProfessorBeeAction, string>> = {
   thinking: "Pondering the concept...",
-  searching_web: "Looking it up...",
+  looking: "Looking it up...",
   explaining: "Let's break this down!",
   quizzing: "Quick knowledge check!",
   celebrating: "Brilliant answer!",
@@ -138,8 +138,8 @@ export function ProfessorBee({
           </g>
         )}
 
-        {/* --- SEARCHING WEB RADAR WAVES --- */}
-        {action === "searching_web" && (
+        {/* --- LOOKING WAVES --- */}
+        {action === "looking" && (
           <g className={styles.searchRays} stroke="#38bdf8" strokeWidth="1.5" fill="none">
             <circle cx="28" cy="74" r="16" strokeDasharray="4 3" opacity="0.8" />
             <circle cx="28" cy="74" r="22" strokeDasharray="2 4" opacity="0.5" />

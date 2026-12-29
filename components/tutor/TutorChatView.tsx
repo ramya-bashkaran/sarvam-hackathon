@@ -7,7 +7,6 @@ import {
   type TutorLanguage,
   type TutorQuizEvaluation,
   type TutorQuizQuestion,
-  type TutorSource,
   type TutorStage,
 } from "@/lib/tutor/types";
 import { useRecorder } from "@/components/voice/useRecorder";
@@ -15,7 +14,6 @@ import { hearQuestion } from "@/lib/tutor/hear";
 import { MAX_SECONDS } from "@/lib/voice";
 import { ProfessorBee, type ProfessorBeeAction } from "./ProfessorBee";
 import { QuizCard } from "./QuizCard";
-import { SourceBadges } from "./SourceBadges";
 import { StageCard } from "./StageCard";
 import {
   BrainIcon,
@@ -37,7 +35,6 @@ export interface ChatMessage {
   role: "reader" | "bee";
   stage?: TutorStage | null;
   content: string;
-  sources?: TutorSource[];
   quiz?: TutorQuizQuestion | null;
   evaluation?: TutorQuizEvaluation | null;
   note?: string;
@@ -62,7 +59,7 @@ const DEFAULT_CHIPS = [
   { label: "Concrete example", text: "Give me a step-by-step concrete example.", stage: "example" as TutorStage, Icon: RulerIcon },
   { label: "Knowledge check", text: "Give me a reflection question to test my understanding.", stage: "check" as TutorStage, Icon: HelpCircleIcon },
   { label: "Quiz me", text: "Test my mastery with a challenge question.", stage: "quiz" as TutorStage, Icon: TargetIcon },
-  { label: "Sources", text: "Where can I read more about this?", stage: "sources" as TutorStage, Icon: GlobeIcon },
+  { label: "What next", text: "What should I learn next?", stage: "sources" as TutorStage, Icon: GlobeIcon },
   { label: "Simplify", text: "Can you explain that more simply?", stage: "intro" as TutorStage, Icon: RefreshIcon },
 ];
 
@@ -121,7 +118,7 @@ export function TutorChatView({
 
   const beeAction: ProfessorBeeAction = isStreaming
     ? currentTool
-      ? "searching_web"
+      ? "looking"
       : "explaining"
     : "idle";
 
@@ -161,10 +158,6 @@ export function TutorChatView({
                   evaluation={m.evaluation}
                   onAnswer={(answer) => onSendMessage(answer, "quiz", thinkDeeper)}
                 />
-              )}
-
-              {m.sources && m.sources.length > 0 && (
-                <SourceBadges sources={m.sources} />
               )}
 
               {m.error && <div className={styles.errorBanner}>{m.error}</div>}
@@ -300,7 +293,7 @@ export function TutorChatView({
               </span>
             </label>
           </div>
-          <span className="small muted">Press Enter to send, Shift+Enter for a new line. Professor Bee may search the web for your question.</span>
+          <span className="small muted">Press Enter to send, Shift+Enter for a new line. Professor Bee can make mistakes, so check important facts.</span>
         </div>
       </form>
     </div>
