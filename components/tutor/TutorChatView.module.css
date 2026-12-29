@@ -279,3 +279,10 @@
   from { opacity: 0.85; }
   to { opacity: 1; }
 }
+
+/* Phones have no Shift+Enter. */
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+}

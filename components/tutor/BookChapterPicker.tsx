@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { LibraryItem } from "@/lib/types";
 import { BookOpenIcon, LockIcon } from "./TutorIcons";
 import styles from "./BookChapterPicker.module.css";
@@ -30,11 +31,11 @@ export function BookChapterPicker({
         <div className={styles.header}>
           <h3 className={styles.title}>
             <BookOpenIcon size={20} />
-            <span>Teach from my book</span>
+            <span>Add a book first</span>
           </h3>
         </div>
         <p className={styles.emptyLibrary}>
-          No books found in your library yet. Add a book from the Library tab to start book-based lessons!
+          Your library is empty. <Link href="/library">Pick a free book or add your own</Link>, then come back.
         </p>
       </div>
     );
@@ -45,11 +46,11 @@ export function BookChapterPicker({
       <div className={styles.header}>
         <h3 className={styles.title}>
           <BookOpenIcon size={20} />
-          <span>Teach from my book</span>
+          <span>Pick a chapter</span>
         </h3>
         <span className={styles.spoilerBadge}>
           <LockIcon size={14} />
-          <span>Spoiler-Safe</span>
+          <span>No spoilers</span>
         </span>
       </div>
 

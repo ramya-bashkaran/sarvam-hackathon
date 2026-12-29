@@ -63,7 +63,7 @@ export function QuizCard({ quiz, evaluation, onAnswer, className, disabled = fal
       <div className={styles.header}>
         <span className={styles.badge}>
           <TargetIcon size={16} />
-          <span>Knowledge Challenge</span>
+          <span>Quick question</span>
         </span>
       </div>
 

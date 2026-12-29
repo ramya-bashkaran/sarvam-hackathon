@@ -40,7 +40,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <SettingsPanels first={reset === "1" ? "account" : undefined} panels={[
         {
           id: "display", label: "Display", icon: ICONS.display,
-          content: <SettingsSection id="display" icon={ICONS.display} title="Display" subtitle="Customize how Readora looks."><DeviceSettings /></SettingsSection>,
+          content: <SettingsSection id="display" icon={ICONS.display} title="Display" subtitle="Choose how Readora looks."><DeviceSettings /></SettingsSection>,
         },
         {
           id: "language", label: "Language", icon: ICONS.language,

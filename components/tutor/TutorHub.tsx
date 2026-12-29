@@ -11,6 +11,7 @@ import {
   type TutorSessionSummary,
   type TutorStage,
 } from "@/lib/tutor/types";
+import { stageAsk } from "@/lib/tutor/asks";
 import { BookChapterPicker } from "./BookChapterPicker";
 import { ModeSelector } from "./ModeSelector";
 import { TutorChatView, type ChatMessage } from "./TutorChatView";
@@ -44,10 +45,12 @@ export function TutorHub({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [currentTool, setCurrentTool] = useState<string | null>(null);
-  const [currentStage, setCurrentStage] = useState<TutorStage | null>(null);
+  /** Goes up with every new lesson, so the voice classroom starts afresh. */
+  const [lesson, setLesson] = useState(0);
   const [sessions, setSessions] = useState<TutorSessionSummary[]>(initialSessions);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
 
   const startNewLesson = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -56,13 +59,39 @@ export function TutorHub({
     setMessages([]);
     setIsStreaming(false);
     setCurrentTool(null);
-    setCurrentStage(null);
+    setLesson((n) => n + 1);
   }, []);
+
+  // A lesson keeps the way it was started, so another way, book or chapter is a new one. The old lesson stays under "Lessons".
+  const changeMode = (next: TutorMode) => {
+    if (next === mode) return;
+    startNewLesson();
+    setMode(next);
+  };
+  const changeBook = (bookId: string) => {
+    startNewLesson();
+    setSelectedBookId(bookId);
+    setSelectedChapter(null);
+  };
+  const changeChapter = (chapter: number | null) => {
+    startNewLesson();
+    setSelectedChapter(chapter);
+  };
+
+  /** Sends nothing when the lesson needs a book and there is none. The reader is shown where to get one. */
+  const ask = (text: string, stage?: TutorStage, think = false, inMode = mode, quizCard = false): boolean => {
+    if (inMode === "book" && !selectedBookId) {
+      setMode("book");
+      requestAnimationFrame(() => pickerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      return false;
+    }
+    void sendMessage(text, stage, think, inMode, quizCard);
+    return true;
+  };
 
   const handleSelectSample = (selectedMode: TutorMode, topic: string) => {
     setMode(selectedMode);
-    startNewLesson();
-    void sendMessage(topic, undefined, false, selectedMode);
+    ask(topic, undefined, false, selectedMode);
   };
 
   const handleLoadSession = async (targetSessionId: string) => {
@@ -71,14 +100,13 @@ export function TutorHub({
       if (!res.ok) return;
       const data = await res.json();
       if (data.session) {
+        startNewLesson();
         setSessionId(data.session.id);
         setMode(data.session.mode);
         setSubject(data.session.subject);
         setLanguage(data.session.language);
         if (data.session.bookId) setSelectedBookId(data.session.bookId);
-        if (data.session.chapterPosition != null) {
-          setSelectedChapter(data.session.chapterPosition);
-        }
+        setSelectedChapter(data.session.chapterPosition ?? null);
       }
       if (Array.isArray(data.messages)) {
         setMessages(
@@ -142,8 +170,7 @@ export function TutorHub({
         mode: activeMode,
         subject: activeSubject,
         message: text,
-        // A quiz is over once it is answered. What the reader types next is about the lesson.
-        stage: stage ?? (currentStage === "quiz" ? undefined : (currentStage ?? undefined)),
+        stage,
         quizCard,
         bookId: activeMode === "book" ? selectedBookId ?? undefined : undefined,
         chapterPosition: activeMode === "book" ? selectedChapter ?? undefined : undefined,
@@ -210,7 +237,6 @@ export function TutorHub({
                 ];
               });
             } else if (event.type === "stage") {
-              setCurrentStage(event.stage);
               setMessages((prev) =>
                 prev.map((m) => (m.id === beeMsgId ? { ...m, stage: event.stage } : m)),
               );
@@ -265,7 +291,7 @@ export function TutorHub({
     }
   };
 
-  const quizMe = () => void sendMessage(language === "ta" ? "என்னை ஒரு கேள்வி கேளுங்கள்." : "Quiz me on this.", "quiz", false, undefined, true);
+  const quizMe = () => void ask(stageAsk("quiz", language), "quiz", false, mode, true);
 
   const latestBeeMessage = [...messages].reverse().find((m) => m.role === "bee")?.content ?? null;
 
@@ -273,10 +299,7 @@ export function TutorHub({
     <div className={styles.hub}>
       <TutorHeader
         currentMode={mode}
-        onModeChange={(newMode) => {
-          setMode(newMode);
-          if (messages.length === 0) startNewLesson();
-        }}
+        onModeChange={changeMode}
         level={level}
         onLevelChange={setLevel}
         language={language}
@@ -310,13 +333,15 @@ export function TutorHub({
       )}
 
       {mode === "book" && (
-        <BookChapterPicker
-          library={library}
-          selectedBookId={selectedBookId}
-          selectedChapter={selectedChapter}
-          onSelectBook={setSelectedBookId}
-          onSelectChapter={setSelectedChapter}
-        />
+        <div ref={pickerRef}>
+          <BookChapterPicker
+            library={library}
+            selectedBookId={selectedBookId}
+            selectedChapter={selectedChapter}
+            onSelectBook={changeBook}
+            onSelectChapter={changeChapter}
+          />
+        </div>
       )}
 
       {messages.length === 0 && (
@@ -330,9 +355,10 @@ export function TutorHub({
       <div className={styles.mainStage}>
         {mode === "voice" && (
           <VoiceClassroom
+            key={lesson}
             language={language}
             latestAnswer={latestBeeMessage}
-            onSpokenQuestion={(q) => void sendMessage(q)}
+            onSpokenQuestion={(q) => void ask(q)}
             isBusy={isStreaming}
           />
         )}
@@ -341,14 +367,12 @@ export function TutorHub({
           messages={messages}
           isStreaming={isStreaming}
           currentTool={currentTool}
-          onSendMessage={(t, st, th) => void sendMessage(t, st, th)}
+          onSendMessage={ask}
           onQuiz={quizMe}
           onStopStreaming={() => abortControllerRef.current?.abort()}
-          currentStage={currentStage}
           onStageSelect={(st) => {
             if (st === "quiz") return quizMe();
-            setCurrentStage(st);
-            void sendMessage(`Let's focus on the ${st} stage now.`, st);
+            ask(stageAsk(st, language), st);
           }}
           language={language}
         />

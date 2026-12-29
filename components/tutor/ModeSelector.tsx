@@ -68,6 +68,8 @@ export function ModeSelector({
                 tabIndex={0}
                 aria-pressed={isSelected}
                 onKeyDown={(e) => {
+                  // The example questions are buttons of their own.
+                  if (e.target !== e.currentTarget) return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     onSelectMode(mode);

@@ -24,7 +24,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.6; }
 .button {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.4rem 1.15rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0.4rem 1.15rem;
   border: 2px solid var(--accent); border-radius: 12px; background: var(--accent); color: var(--on-accent);
   font-weight: 600; text-decoration: none;
 }
@@ -1456,3 +1456,8 @@ p.spread { max-width: none; }
   .loved .lv-saved { gap: 0.6rem; padding: 0.7rem; }
   .loved .lv-buttons .lv-btn { flex: 1 1 8rem; }
 }
+
+/* The situation stays clear of the bar at the top, and gets the width on a phone. */
+.recall { scroll-margin-top: 5rem; }
+.panel .recall { scroll-margin-top: 0.5rem; }
+@media (max-width: 30rem) { .recall-ask .bee { width: 3.25rem; height: auto; } }
