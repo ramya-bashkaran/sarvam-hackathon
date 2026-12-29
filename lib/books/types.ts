@@ -1,7 +1,8 @@
 import type { PageBlock } from "./layout";
+import type { Language } from "@/lib/languages";
 
 export type BookFormat = "pdf" | "epub" | "txt" | "docx" | "photo";
-export type BookLanguage = "en" | "ta" | "other";
+export type BookLanguage = Language | "other";
 
 /** How a paragraph looks. Ordinary text has no style. */
 export type ParagraphStyle = "heading" | "quote" | "list" | "row" | "verse";

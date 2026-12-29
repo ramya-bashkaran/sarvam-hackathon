@@ -1,5 +1,6 @@
 import "server-only";
 import { call, SarvamError } from "./client";
+import type { Language } from "@/lib/languages";
 
 /** Sarvam's instant voice cloning, which is in beta. https://docs.sarvam.ai/api/api-guides-tutorials/voice-cloning/overview */
 
@@ -20,7 +21,7 @@ const FIXES: Record<string, string> = {
 };
 
 /** Copies the voice in a recording, and gives Sarvam's id for it. It is tried once only, because a second try could leave a copy nobody knows about. */
-export async function createVoice(audio: Blob, name: string, language: "en" | "ta"): Promise<string> {
+export async function createVoice(audio: Blob, name: string, language: Language): Promise<string> {
   const form = new FormData();
   form.set("file", new Blob([audio], { type: "audio/wav" }), "voice.wav");
   form.set("name", name);
@@ -42,7 +43,7 @@ export async function createVoice(audio: Blob, name: string, language: "en" | "t
 }
 
 /** Reads up to 1,000 characters in a copied voice, as an MP3. It speaks the way the recording did, so only the pace can change. */
-export async function speakAs(voice: string, text: string, language: "en" | "ta", pace: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function speakAs(voice: string, text: string, language: Language, pace: number): Promise<Uint8Array<ArrayBuffer>> {
   const form = new FormData();
   form.set("voice_id", voice);
   form.set("text", text);

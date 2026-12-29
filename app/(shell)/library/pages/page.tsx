@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AddPages } from "@/components/library/AddPages";
 import { requireReader } from "@/lib/supabase/server";
 import type { Book } from "@/lib/types";
+import { asLanguage } from "@/lib/languages";
 
 export const metadata: Metadata = { title: "Add pages" };
 
@@ -21,6 +22,6 @@ export default async function PagesPage({ searchParams }: PageProps<"/library/pa
     if (!found.data) notFound();
     book = found.data;
   }
-  const language = book && book.language !== "other" ? book.language : profile.data?.language === "ta" ? "ta" : "en";
+  const language = book && book.language !== "other" ? book.language : asLanguage(profile.data?.language);
   return <AddPages book={book} language={language} />;
 }

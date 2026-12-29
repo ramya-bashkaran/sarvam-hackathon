@@ -4,9 +4,10 @@ import { WORD_COLUMNS, type WordReview } from "@/lib/recall/types";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 import { getWords } from "@/lib/words/write";
+import { LANGUAGES } from "@/lib/languages";
 
 export const maxDuration = 100;
-const body = z.object({ bookId: z.uuid(), chapter: z.number().int().min(0).max(599), language: z.enum(["en", "ta"]) });
+const body = z.object({ bookId: z.uuid(), chapter: z.number().int().min(0).max(599), language: z.enum(LANGUAGES) });
 
 /** Adds a chapter's words to the reader's flashcards. */
 export async function POST(httpRequest: Request) {

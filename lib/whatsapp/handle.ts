@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { MAX_NOTE_SECONDS, oggSeconds } from "./audio";
 import { bookListText, cutForWhatsApp, helpText, parseCommand, plainAnswer, reply, replyLanguage, switchedText, type ReplyLanguage } from "./messages";
 import { downloadMedia, MediaError, sendWhatsApp, why } from "./twilio";
+import { asLanguage } from "@/lib/languages";
 
 export interface Incoming {
   /** Twilio's id for the message. */
@@ -70,7 +71,7 @@ function currentBook(entries: Entry[], chosen: string | null): Entry {
 
 async function profileOf(admin: Admin, readerId: string): Promise<{ level: "beginner" | "experienced"; language: ReplyLanguage }> {
   const row = must(await admin.from("profiles").select("level, language").eq("id", readerId).maybeSingle()) as { level: string; language: string } | null;
-  return { level: row?.level === "experienced" ? "experienced" : "beginner", language: row?.language === "ta" ? "ta" : "en" };
+  return { level: row?.level === "experienced" ? "experienced" : "beginner", language: asLanguage(row?.language) };
 }
 
 /** Reads one WhatsApp message from a reader and sends the reply as its own message. Never throws. */

@@ -1,9 +1,10 @@
 import type { Card } from "@/lib/cards/types";
+import type { Language } from "@/lib/languages";
 
 /** A situation, and the cards to choose from. Which one is right stays in the database until the reader answers. */
 export interface Recall {
   id: string;
-  language: "en" | "ta";
+  language: Language;
   situation: string;
   options: string[];
 }
@@ -21,7 +22,7 @@ export interface WordReview {
   word: string;
   meaning: string;
   clue: string;
-  language: "en" | "ta";
+  language: Language;
 }
 export type RecallCard = Pick<Card, "id" | "name" | "idea" | "use_when" | "fails_when" | "my_example" | "language">;
 

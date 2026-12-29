@@ -6,6 +6,7 @@ import { Drafts, type WaitingDraft } from "@/components/cards/Drafts";
 import { LibraryHero, LibraryIntro, LibraryStats } from "@/components/library/LibraryIntro";
 import { CARD_COLUMNS, type Card, type CardDraft } from "@/lib/cards/types";
 import { requireReader } from "@/lib/supabase/server";
+import type { Language } from "@/lib/languages";
 
 export const metadata: Metadata = { title: "Cards" };
 
@@ -20,7 +21,7 @@ export default async function CardsPage() {
   const problem = cardRows.error ?? talkRows.error;
   if (problem) throw new Error(`Could not load the cards: ${problem.message}`);
   const cards = cardRows.data as unknown as Card[];
-  const drafts = (talkRows.data as unknown as { id: string; language: "en" | "ta"; chapter_position: number; books: { title: string } | null; card_drafts: { content: CardDraft } | null }[])
+  const drafts = (talkRows.data as unknown as { id: string; language: Language; chapter_position: number; books: { title: string } | null; card_drafts: { content: CardDraft } | null }[])
     .map((t): WaitingDraft => ({ talkId: t.id, language: t.language, bookTitle: t.books?.title ?? "", chapter: t.chapter_position, draft: t.card_drafts?.content ?? null }));
 
   return (

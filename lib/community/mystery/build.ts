@@ -2,10 +2,10 @@ import { keywords } from "@/lib/bee/context";
 import { letters, shuffled } from "@/lib/games/puzzles";
 import { GAP } from "@/lib/quiz/types";
 import type { BuiltMystery, MysteryDifficulty } from "./types";
+import { EXTRA_LETTERS, lettersOf } from "@/lib/languages";
 
 /** Challenges that need no model. They come straight from the chapter, so they are always real and always solvable. */
 
-const EXTRA_LETTERS = { en: "aeinorstl", ta: "கதபமரலனயவ" };
 const TILES_EXTRA: Record<MysteryDifficulty, number> = { easy: 0, medium: 2, hard: 4 };
 const WORD_LENGTH: Record<MysteryDifficulty, [number, number]> = { easy: [5, 7], medium: [6, 8], hard: [7, 10] };
 const EVENTS: Record<MysteryDifficulty, number> = { easy: 3, medium: 4, hard: 5 };
@@ -39,7 +39,7 @@ export function buildWord(paragraphs: string[], difficulty: MysteryDifficulty, r
 
   const { sentence, word } = candidates[Math.floor(random() * candidates.length)];
   const own = letters(word.normalize("NFC").toLowerCase());
-  const pool = [...(/\p{Script=Tamil}/u.test(word) ? EXTRA_LETTERS.ta : EXTRA_LETTERS.en)].filter((l) => !own.includes(l));
+  const pool = [...EXTRA_LETTERS[lettersOf(word)]].filter((l) => !own.includes(l));
   const bag = [...own, ...shuffled(pool, random).slice(0, TILES_EXTRA[difficulty])];
   let tiles = shuffled(bag, random);
   for (let tries = 0; tries < 5 && tiles.join("") === own.join(""); tries++) tiles = shuffled(bag, random);

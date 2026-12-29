@@ -2,8 +2,10 @@ import "server-only";
 import { z } from "zod";
 import { chatJson, type ChatMessage } from "@/lib/sarvam/client";
 import type { TutorLanguage, TutorQuizQuestion } from "./types";
+import { ABOUT, lettersOf } from "@/lib/languages";
 
 const OPTIONS = 4;
+const RIGHT: Record<TutorLanguage, string> = { en: "Answer", ta: "சரியான விடை", hi: "सही जवाब", te: "సరైన సమాధానం", kn: "ಸರಿಯಾದ ಉತ್ತರ" };
 const answer = z.object({ question: z.string(), options: z.array(z.string()), answer: z.string(), explanation: z.string() });
 
 const tidy = (text: string, max: number) => text.replace(/[*#_`]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -20,8 +22,8 @@ export function checkTutorQuiz(raw: z.infer<typeof answer>, language: TutorLangu
   if (question.length < 8 || !explanation || options.length !== OPTIONS) return null;
   if (new Set(options.map((o) => o.toLocaleLowerCase())).size !== OPTIONS || !options.some((o) => same(o, right))) return null;
   // "All of these" stops making sense once the options are mixed.
-  if (options.some((o) => /^(all|none|both) of (the|these)|^(மேற்கண்ட|இவை) (அனைத்தும்|எல்லாம்|எதுவும்)/i.test(o))) return null;
-  if (/\p{Script=Tamil}/u.test(question) !== (language === "ta")) return null;
+  if (options.some((o) => /^(all|none|both) of (the|these)|^(மேற்கண்ட|இவை) (அனைத்தும்|எல்லாம்|எதுவும்)|^(उपरोक्त|ऊपर के|ये) सभी|^इनमें से कोई|^పైవన్నీ|^పైవేవీ|^ఇవన్నీ|^ಮೇಲಿನ (ಎಲ್ಲ|ಯಾವುದೂ)|^ಇವೆಲ್ಲವೂ/i.test(o))) return null;
+  if (lettersOf(question) !== language) return null;
   // The model likes to put the right answer first.
   const mixed = options.map((o) => ({ o, at: random() })).sort((a, b) => a.at - b.at).map(({ o }) => o);
   return { question, options: mixed, correctIndex: mixed.findIndex((o) => same(o, right)), explanation };
@@ -32,7 +34,7 @@ export async function writeTutorQuiz(messages: ChatMessage[], language: TutorLan
   const raw = await chatJson(
     {
       model: "sarvam-105b",
-      maxTokens: language === "ta" ? 1500 : 700,
+      maxTokens: language !== "en" ? 1500 : 700,
       temperature: 0.5,
       signal,
       messages: [...messages.slice(0, -1), {
@@ -44,7 +46,7 @@ export async function writeTutorQuiz(messages: ChatMessage[], language: TutorLan
           "answer: the right option, copied exactly.",
           "explanation: one or two sentences on why it's right.",
           "If there are book passages, ask only about what they say.",
-          language === "ta" ? "Write all of it in Tamil script." : "Write all of it in English.",
+          language === "en" ? "Write all of it in English." : `Write all of it in ${language === "hi" ? "Hindi, in Devanagari" : ABOUT[language].script} script.`,
         ].join("\n"),
       }],
     },
@@ -57,5 +59,5 @@ export async function writeTutorQuiz(messages: ChatMessage[], language: TutorLan
 /** The question as text, for the saved lesson. Professor Bee reads it when the learner asks more. */
 export function quizAsText({ question, options = [], correctIndex = 0, explanation }: TutorQuizQuestion, language: TutorLanguage): string {
   const list = options.map((o, i) => `${"ABCD"[i]}. ${o}`).join("\n");
-  return `${question}\n\n${list}\n\n${language === "ta" ? "சரியான விடை" : "Answer"}: ${"ABCD"[correctIndex]}. ${explanation}`;
+  return `${question}\n\n${list}\n\n${RIGHT[language]}: ${"ABCD"[correctIndex]}. ${explanation}`;
 }

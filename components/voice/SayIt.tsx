@@ -2,9 +2,10 @@
 import { useState } from "react";
 import { MAX_SECONDS } from "@/lib/voice";
 import { useRecorder } from "./useRecorder";
+import type { Language } from "@/lib/languages";
 
 interface Props {
-  language: "en" | "ta";
+  language: Language;
   disabled?: boolean;
   /** The chapter being talked about, so its names are heard well. */
   about?: { bookId: string; chapter: number };

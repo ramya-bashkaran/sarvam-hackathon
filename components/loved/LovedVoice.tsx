@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { Icon } from "@/components/account/SettingsSection";
 import { useSettings } from "@/components/reader/useSettings";
 import { useRecorder } from "@/components/voice/useRecorder";
-import { passage, type SpokenIn } from "@/lib/loved/consent";
+import { APPROVED, passage, RECORD, type SpokenIn } from "@/lib/loved/consent";
 import { MAX_SECONDS } from "@/lib/voice";
 import { recordingToWav } from "@/lib/wav";
+import { ABOUT } from "@/lib/languages";
 
 /** A reader may keep this many copied voices. */
 const MOST_VOICES = 3;
@@ -197,8 +198,9 @@ export function LovedVoice({ voices, isGuest, language: first }: Props) {
             <div className="lv-gap" role="group" aria-labelledby="lv-language">
               <span className="lv-label" id="lv-language">Choose the language</span>
               <div className="lv-languages">
-                <button type="button" className="lv-language" aria-pressed={language === "en"} onClick={() => pick("en")}>English<small>Record in English</small></button>
-                <button type="button" className="lv-language" aria-pressed={language === "ta"} onClick={() => pick("ta")}>தமிழ் Tamil<small lang="ta">தமிழில் பதிவு செய்யவும்</small></button>
+                {APPROVED.map((l) => (
+                  <button key={l} type="button" className="lv-language" aria-pressed={language === l} onClick={() => pick(l)}>{l === "en" ? "English" : `${ABOUT[l].own} ${ABOUT[l].name}`}<small lang={l}>{RECORD[l]}</small></button>
+                ))}
               </div>
             </div>
             <label className="lv-consent">
@@ -217,7 +219,7 @@ export function LovedVoice({ voices, isGuest, language: first }: Props) {
             {!words && <button type="button" className="lv-btn" disabled={busy || !name.trim() || !agreed} onClick={() => void newWords(language)}><Icon d={GLYPHS.book} size={18} />{busy ? "Getting ready…" : "Show the passage"}</button>}
             {words && (
               <div className="lv-passage">
-                <div className="lv-passage-top"><strong>Ask {name.trim()} to read this aloud</strong><span>{language === "ta" ? "TAMIL" : "ENGLISH"}</span></div>
+                <div className="lv-passage-top"><strong>Ask {name.trim()} to read this aloud</strong><span>{ABOUT[language].name.toUpperCase()}</span></div>
                 <blockquote className="lv-passage-text" lang={language}>{passage(language, words)}</blockquote>
                 <p className="lv-passage-note">Read slowly and warmly, as if telling a story. The last four words change every time, so nobody can use an old recording.</p>
               </div>

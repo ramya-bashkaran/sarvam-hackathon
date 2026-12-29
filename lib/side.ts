@@ -1,13 +1,18 @@
 import { z } from "zod";
 import { detectLanguage } from "@/lib/books/text";
+import { LANGUAGES, isLanguage, type Language } from "@/lib/languages";
 
-/** What the panel shows beside the book: Tamil, English, or Tamil written in English letters. */
-export const SIDES = ["ta", "en", "letters"] as const;
+/** What the panel shows beside the book: another language, or the book's own language written in English letters. */
+export const SIDES = [...LANGUAGES, "letters"] as const;
 export type Side = (typeof SIDES)[number];
-export const SIDE_NAMES: Record<Side, string> = { ta: "Tamil", en: "English", letters: "English letters" };
+export const SIDE_NAMES: Record<Side, string> = { en: "English", ta: "Tamil", hi: "Hindi", te: "Telugu", kn: "Kannada", letters: "English letters" };
 
-/** What makes sense for a book in this language. */
-export const sidesFor = (language: string | undefined): Side[] => (language === "ta" ? ["en", "letters"] : language === "en" ? ["ta"] : []);
+/** What makes sense for a book in this language. The reader's own language comes first. */
+export function sidesFor(language: string | undefined, reader: Language = "en"): Side[] {
+  if (!isLanguage(language)) return [];
+  const others = LANGUAGES.filter((l) => l !== language).sort((a, b) => Number(b === reader) - Number(a === reader));
+  return language === "en" ? others : [others[0], "letters", ...others.slice(1)];
+}
 
 export const MOST_LINES = 12;
 export const sideRequest = z.object({
@@ -31,5 +36,5 @@ export interface SideAnswer {
 export function needsWork(text: string, into: Side): boolean {
   const language = detectLanguage(text);
   if (language === "other") return /\p{L}/u.test(text);
-  return into === "letters" ? language === "ta" : language !== into;
+  return into === "letters" ? language !== "en" : language !== into;
 }

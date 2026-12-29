@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConversationAgent as Agent } from "@sarvam/voice-agents-sdk/browser";
 import { CALL_SECONDS, type TalkStart } from "@/lib/talk/types";
+import { ABOUT } from "@/lib/languages";
 
 export type VoiceState = "off" | "connecting" | "listening" | "speaking" | "ending";
 /** Why a call ended: the reader or BookieBee finished it, time ran out, or the connection dropped. */
@@ -83,7 +84,7 @@ export function useVoice(onHeard: (role: "reader" | "bee", text: string) => void
           user_identifier: talk.talkId, user_identifier_type: "custom",
           interaction_type: InteractionType.CALL, input_sample_rate: 16000, output_sample_rate: 16000,
           agent_variables: talk.variables ?? {},
-          initial_language_name: (talk.language === "ta" ? "Tamil" : "English") as Language,
+          initial_language_name: ABOUT[talk.language].name as Language,
           initial_bot_message: talk.lines[0].content,
         },
         // Phones play this quietly, and Sarvam suggests a boost there.

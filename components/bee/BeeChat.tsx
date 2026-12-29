@@ -7,6 +7,8 @@ import { SayIt } from "@/components/voice/SayIt";
 import { createClient } from "@/lib/supabase/client";
 import type { ThemeKey } from "@/lib/themes";
 import { Bee } from "./Bee";
+import type { Language } from "@/lib/languages";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 /** Text the reader selected before opening BookieBee. With an action, it runs at once. */
 export interface BeeAsk {
@@ -19,7 +21,7 @@ interface Props {
   bookId: string;
   chapter: number;
   place: React.RefObject<number>;
-  language: "en" | "ta";
+  language: Language;
   isStudy: boolean;
   outfit: ThemeKey;
   ask: BeeAsk | null;
@@ -129,10 +131,7 @@ export function BeeChat({ bookId, chapter, place, language: preferred, isStudy, 
   return (
     <Panel title="BookieBee" onClose={onClose}>
       <div className="bee-options">
-        <div className="tabs" role="group" aria-label="BookieBee answers in">
-          <button aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button>
-          <button aria-pressed={language === "ta"} lang="ta" onClick={() => setLanguage("ta")}>தமிழ்</button>
-        </div>
+        <label><span className="sr-only">BookieBee answers in</span><LanguageOptions value={language} onChange={setLanguage} /></label>
         <label className="check"><input type="checkbox" checked={wholeBook} onChange={(e) => setWholeBook(e.target.checked)} />Allow spoilers</label>
       </div>
       {isStudy && <p className="muted small">BookieBee explains this book. It doesn&apos;t give medical advice.</p>}

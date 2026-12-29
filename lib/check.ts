@@ -2,9 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { must } from "@/lib/must";
 import { decide, type Question } from "@/lib/sarvam/decide";
+import { isIndian } from "@/lib/languages";
 
-/** How many characters of a chapter Prism reads. Tamil uses more tokens for each character than English. */
-const MOST = { en: 60_000, ta: 14_000 };
+/** How many characters of a chapter Prism reads. Indian languages use more tokens for each character than English. */
+const MOST = { english: 60_000, indian: 14_000 };
 /** Paragraphs read on each side of the one that matters, when a chapter is too long to read whole. */
 const NEARBY = 3;
 /** Below this, Prism is fairly sure the answer is no. Anything less certain gets the benefit of the doubt. */
@@ -12,7 +13,7 @@ export const DOUBT = 0.35;
 
 /** The part of a chapter that a check needs: all of it if it fits, or the paragraphs around `places`. */
 export function evidence(paragraphs: string[], places: number[] = []): string | null {
-  const limit = paragraphs.slice(0, 20).some((p) => /\p{Script=Tamil}/u.test(p)) ? MOST.ta : MOST.en;
+  const limit = paragraphs.slice(0, 20).some(isIndian) ? MOST.indian : MOST.english;
   const whole = paragraphs.join("\n");
   if (whole.length <= limit) return whole;
   const near = paragraphs.filter((_, i) => places.some((place) => Math.abs(i - place) <= NEARBY)).join("\n…\n");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES } from "@/lib/languages";
 
 /** Mirrors the scoring functions in the competitions migration. Change both together. */
 export const COMPETITION_TYPES = ["individual", "club", "quiz_battle", "weekly_league", "marathon", "mystery_tournament"] as const;
@@ -126,7 +127,7 @@ export const createCompetition = z.object({
   /** A quiz battle is about one chapter of a book in the creator's library. */
   bookId: z.uuid().optional(),
   chapter: z.int().min(0).max(599).optional(),
-  language: z.enum(["en", "ta"]).default("en"),
+  language: z.enum(LANGUAGES).default("en"),
 });
 export type CreateCompetition = z.infer<typeof createCompetition>;
 

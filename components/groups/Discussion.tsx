@@ -5,6 +5,7 @@ import { SayIt } from "@/components/voice/SayIt";
 import { toTraits } from "@/lib/avatar/traits";
 import { MAX_POST, type Post } from "@/lib/groups/types";
 import { createClient } from "@/lib/supabase/client";
+import type { Language } from "@/lib/languages";
 
 interface Props {
   groupId: string;
@@ -12,7 +13,7 @@ interface Props {
   initial: Post[];
   cards: { id: string; name: string }[];
   isAdmin: boolean;
-  language: "en" | "ta";
+  language: Language;
 }
 
 const EMOJIS = ["❤️", "✨", "💡", "👏"];

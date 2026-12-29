@@ -7,6 +7,7 @@ import { transcribe } from "@/lib/sarvam/listen";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 import { MAX_RECORDING } from "@/lib/voice";
+import { isLanguage } from "@/lib/languages";
 
 export const maxDuration = 60;
 
@@ -22,7 +23,7 @@ export async function POST(httpRequest: Request) {
   const form = await httpRequest.formData().catch(() => null);
   const audio = form?.get("audio");
   const language = form?.get("language");
-  if (!(audio instanceof Blob) || !/^audio\/(webm|mp4|ogg|mpeg|wav|aac)\b/.test(audio.type) || audio.size < 500 || (language !== "en" && language !== "ta")) return problem(400, "We didn't hear anything. Try again, or type instead.");
+  if (!(audio instanceof Blob) || !/^audio\/(webm|mp4|ogg|mpeg|wav|aac)\b/.test(audio.type) || audio.size < 500 || !isLanguage(language)) return problem(400, "We didn't hear anything. Try again, or type instead.");
   if (audio.size > MAX_RECORDING) return tooLong();
   try {
     if (!sarvamIsReady()) throw new SarvamError("setup");

@@ -9,6 +9,7 @@ import { spendTutor } from "@/lib/tutor/session";
 import { PROFESSOR_EXPRESSION, PROFESSOR_VOICE, speakable } from "@/lib/tutor/voice";
 import { TUTOR_LANGUAGES } from "@/lib/tutor/types";
 import { MAX_RECORDING } from "@/lib/voice";
+import { type Language, isLanguage } from "@/lib/languages";
 
 export const maxDuration = 60;
 
@@ -27,13 +28,13 @@ export async function POST(httpRequest: Request) {
   try {
     if (listening && Number(httpRequest.headers.get("content-length")) > MAX_RECORDING + 2000) return tooLong();
     let audio: Blob | null = null;
-    let language: "en" | "ta";
+    let language: Language;
     let text = "";
     if (listening) {
       const form = await httpRequest.formData().catch(() => null);
       const clip = form?.get("audio");
       const said = form?.get("language");
-      if (!(clip instanceof Blob) || !/^audio\/(webm|mp4|ogg|mpeg|wav|aac)\b/.test(clip.type) || clip.size < 500 || (said !== "en" && said !== "ta")) return problem(400, "We didn't hear anything. Try again, or type instead.");
+      if (!(clip instanceof Blob) || !/^audio\/(webm|mp4|ogg|mpeg|wav|aac)\b/.test(clip.type) || clip.size < 500 || !isLanguage(said)) return problem(400, "We didn't hear anything. Try again, or type instead.");
       if (clip.size > MAX_RECORDING) return tooLong();
       audio = clip;
       language = said;

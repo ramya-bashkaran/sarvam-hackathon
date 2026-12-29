@@ -6,12 +6,14 @@ import { FRIEND, type Podcast } from "@/lib/podcast/types";
 import { createClient } from "@/lib/supabase/client";
 import type { ThemeKey } from "@/lib/themes";
 import { usePlayer } from "./usePlayer";
+import type { Language } from "@/lib/languages";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 interface Props {
   bookId: string;
   chapter: number;
   chapterTitle: string;
-  language: "en" | "ta";
+  language: Language;
   outfit: ThemeKey;
   /** Goes straight to the player when the episode has already been made. */
   openSaved?: boolean;
@@ -22,12 +24,12 @@ interface Props {
 export function Listen({ bookId, chapter, chapterTitle, language: preferred, outfit, openSaved = false, onClose }: Props) {
   const [language, setLanguage] = useState(preferred);
   const [podcast, setPodcast] = useState<Podcast | null>(null);
-  const [saved, setSaved] = useState<("en" | "ta")[]>([]);
+  const [saved, setSaved] = useState<(Language)[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const work = useRef<AbortController | null>(null);
 
-  const open = useCallback(async (language: "en" | "ta") => {
+  const open = useCallback(async (language: Language) => {
     setBusy(true);
     setProblem("");
     work.current = new AbortController();
@@ -49,7 +51,7 @@ export function Listen({ bookId, chapter, chapterTitle, language: preferred, out
     let current = true;
     void createClient().from("podcasts").select("language").eq("book_id", bookId).eq("chapter_position", chapter).then(({ data }) => {
       if (!current) return;
-      const made = (data ?? []).map((row) => row.language as "en" | "ta");
+      const made = (data ?? []).map((row) => row.language as Language);
       setSaved(made);
       if (openSaved && made.includes(preferred)) void open(preferred);
     });
@@ -67,10 +69,7 @@ export function Listen({ bookId, chapter, chapterTitle, language: preferred, out
           <p>BookieBee and {FRIEND.en} talk about <strong>{chapterTitle}</strong> for a few minutes, without giving away what happens. They leave you with one question to carry into the chapter.</p>
           <label>
             Language
-            <select value={language} disabled={busy} onChange={(e) => setLanguage(e.target.value as "en" | "ta")}>
-              <option value="en">English</option>
-              <option value="ta" lang="ta">தமிழ் (Tamil)</option>
-            </select>
+            <LanguageOptions value={language} disabled={busy} onChange={setLanguage} />
           </label>
           {problem && <p className="error" role="alert">{problem}</p>}
           <button className="button" disabled={busy} onClick={() => void open(language)}>{busy ? (saved.includes(language) ? "Opening…" : "Writing the episode…") : saved.includes(language) ? "Open the episode" : "Make the episode"}</button>

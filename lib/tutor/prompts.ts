@@ -1,5 +1,4 @@
 import type { ChatMessage } from "@/lib/sarvam/client";
-import { tamilStyle } from "@/lib/tamil";
 import type {
   TutorLanguage,
   TutorLevel,
@@ -7,6 +6,8 @@ import type {
   TutorMode,
   TutorStage,
 } from "./types";
+import { everyday } from "@/lib/style";
+import { ABOUT, type IndianLanguage } from "@/lib/languages";
 
 export interface TutorPromptInput {
   mode: TutorMode;
@@ -50,9 +51,14 @@ const MODE_INSTRUCTIONS: Record<TutorMode, string> = {
     "Mode: Voice classroom. You are speaking directly to the learner in a live spoken classroom. Use short, punchy sentences, natural spoken cadence, warm verbal prompts ('Notice how...', 'Think about this:'), and conversational pacing suitable for text-to-speech voice output. Avoid heavy markdown tables or symbols that cannot be spoken aloud.",
 };
 
+const teachIn = (language: IndianLanguage) => `Teach in ${everyday(language)} Keep essential modern technical terms transliterated in ${ABOUT[language].script} script or in parentheses if helpful.`;
+
 const LANGUAGE_INSTRUCTIONS: Record<TutorLanguage, string> = {
   en: "Teach in clear, engaging, and friendly English. Be encouraging and concise.",
-  ta: `Teach in natural, everyday Tamil, in Tamil script.${tamilStyle} Keep essential modern technical terms transliterated in Tamil script or in parentheses if helpful.`,
+  ta: teachIn("ta"),
+  hi: teachIn("hi"),
+  te: teachIn("te"),
+  kn: teachIn("kn"),
 };
 
 const STAGE_INSTRUCTIONS: Record<TutorStage, { title: string; guide: string }> = {

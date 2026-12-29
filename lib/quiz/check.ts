@@ -1,6 +1,7 @@
 import { keywords } from "@/lib/bee/context";
 import { compact } from "@/lib/books/words";
 import { GAP, type Key, type Question, type QuestionType } from "./types";
+import type { Language } from "@/lib/languages";
 
 export interface RawQuestion {
   type: QuestionType;
@@ -17,13 +18,14 @@ export interface Checked {
   keys: Key[];
 }
 
-const TRUTH = { en: ["True", "False"], ta: ["சரி", "தவறு"] };
-const YES = new Set(["true", "yes", "சரி", "உண்மை"]);
-const NO = new Set(["false", "no", "தவறு", "பொய்"]);
-const LAZY = /\b(all|none|both|neither) (of|are|and)\b|\b[a-d] and [a-d]\b|மேற்கண்ட அனைத்தும்|மேற்கண்ட எதுவும்/i;
+/** What true and false are called on the buttons, in that order. */
+export const TRUTH: Record<Language, string[]> = { en: ["True", "False"], ta: ["சரி", "தவறு"], hi: ["सही", "गलत"], te: ["ఒప్పు", "తప్పు"], kn: ["ಸರಿ", "ತಪ್ಪು"] };
+const YES = new Set(["true", "yes", "சரி", "உண்மை", "सही", "सच", "ఒప్పు", "నిజం", "ಸರಿ", "ನಿಜ"]);
+const NO = new Set(["false", "no", "தவறு", "பொய்", "गलत", "ग़लत", "झूठ", "తప్పు", "అబద్ధం", "ತಪ್ಪು", "ಸುಳ್ಳು"]);
+const LAZY = /\b(all|none|both|neither) (of|are|and)\b|\b[a-d] and [a-d]\b|மேற்கண்ட அனைத்தும்|மேற்கண்ட எதுவும்|(उपरोक्त|ऊपर के|ये) सभी|इनमें से कोई|उपरोक्त में से|పైవన్నీ|పైవేవీ|ఇవన్నీ|ಮೇಲಿನ ಎಲ್ಲ|ಮೇಲಿನ ಯಾವುದೂ|ಇವೆಲ್ಲವೂ/i;
 
 const tidy = (text: string, max: number) => text.replace(/\s*\[[\d,\s]+\]/g, "").replace(/[*#`]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
-const tidyOption = (text: string) => tidy(text, 160).replace(/^\(?[a-dA-D1-4][.)]\s+/, "").replace(/\.$/, "");
+const tidyOption = (text: string) => tidy(text, 160).replace(/^\(?[a-dA-D1-4][.)]\s+/, "").replace(/[.।]$/, "");
 
 function shuffled<T>(items: T[], random: () => number): T[] {
   const out = [...items];
@@ -39,7 +41,7 @@ const MIN_PROOF = 12;
 
 /**
  * Whether the question is really about its passage: they share at least one telling word.
- * A Tamil question about an English book shares none, so there the quoted proof has to be in the passage.
+ * A question in another language about an English book shares none, so there the quoted proof has to be in the passage.
  */
 function grounded(raw: RawQuestion, passage: string): boolean {
   const proof = compact(raw.proof ?? "");
@@ -49,7 +51,7 @@ function grounded(raw: RawQuestion, passage: string): boolean {
 }
 
 /** Checks one question a model wrote. Anything doubtful is dropped, because a wrong mark costs a life. */
-export function checkQuestion(raw: RawQuestion, passages: Map<number, { paragraph: number; text: string }>, language: "en" | "ta", random = Math.random): { question: Question; key: Key } | null {
+export function checkQuestion(raw: RawQuestion, passages: Map<number, { paragraph: number; text: string }>, language: Language, random = Math.random): { question: Question; key: Key } | null {
   const passage = passages.get(raw.passage);
   const question = tidy(raw.question, 300).replace(/_{2,}|\.{4,}|…{2,}/g, GAP);
   const why = tidy(raw.why, 500);
@@ -57,7 +59,7 @@ export function checkQuestion(raw: RawQuestion, passages: Map<number, { paragrap
   const key = (answer: number): Key => ({ answer, why, paragraph: passage.paragraph });
 
   if (raw.type === "truth") {
-    const said = raw.answer.trim().toLowerCase().replace(/[.!]$/, "");
+    const said = raw.answer.trim().toLowerCase().normalize("NFC").replace(/[.!।]$/, "");
     if (!YES.has(said) && !NO.has(said)) return null;
     return { question: { type: "truth", question, options: TRUTH[language] }, key: key(YES.has(said) ? 0 : 1) };
   }
@@ -87,7 +89,7 @@ const MAX_QUESTIONS = 5;
 export type Good = { question: Question; key: Key };
 
 /** The questions that pass every check, without repeats. */
-export function goodQuestions(raw: RawQuestion[], passages: Map<number, { paragraph: number; text: string }>, language: "en" | "ta", random = Math.random): Good[] {
+export function goodQuestions(raw: RawQuestion[], passages: Map<number, { paragraph: number; text: string }>, language: Language, random = Math.random): Good[] {
   const seen = new Set<string>();
   return raw.flatMap((q) => {
     const checked = checkQuestion(q, passages, language, random);

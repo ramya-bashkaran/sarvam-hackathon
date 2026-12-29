@@ -5,6 +5,7 @@ import { startReading } from "@/lib/sarvam/documents";
 import { getReader } from "@/lib/supabase/server";
 import { explainPages } from "@/lib/pages/answer";
 import { problem } from "@/lib/talk/answer";
+import { isLanguage } from "@/lib/languages";
 
 export const maxDuration = 120;
 
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const pictures = form?.getAll("page").filter((p): p is File => typeof p !== "string") ?? [];
   const language = form?.get("language");
-  if (!pictures.length || pictures.length > PAGES_PER_JOB || (language !== "en" && language !== "ta")) {
+  if (!pictures.length || pictures.length > PAGES_PER_JOB || !isLanguage(language)) {
     return problem(400, "Something went wrong. Reload the page and try again.");
   }
   if (pictures.reduce((sum, p) => sum + p.size, 0) > MAX_BATCH_BYTES) return problem(413, "Those pictures are too large. Try fewer pages.");

@@ -8,6 +8,7 @@ import { wordChapters } from "@/lib/games/source";
 import { getLibrary } from "@/lib/library";
 import { today, WORD_COLUMNS, type WordReview } from "@/lib/recall/types";
 import { requireReader } from "@/lib/supabase/server";
+import { asLanguage } from "@/lib/languages";
 
 export const metadata: Metadata = { title: "Practise" };
 
@@ -35,7 +36,7 @@ export default async function PractisePage({ searchParams }: { searchParams: Pro
         <h2>Words from your books</h2>
         {(item && at) || words.data?.length
           ? (
-            <WordCards ready={words.data as WordReview[]} source={item && at ? { bookId: item.book_id, chapter: at.position } : null} preferred={profile.data?.language === "ta" ? "ta" : "en"}>
+            <WordCards ready={words.data as WordReview[]} source={item && at ? { bookId: item.book_id, chapter: at.position } : null} preferred={asLanguage(profile.data?.language)}>
               {item && at && <WordSource path="/practise" books={library.map((i) => ({ id: i.book_id, title: i.books.title }))} book={item.book_id} chapters={chapters} chapter={at.position} />}
             </WordCards>
           )

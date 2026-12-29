@@ -33,6 +33,7 @@ import { useMood } from "./useMood";
 import { useKeepReading } from "./useKeepReading";
 import { useProgress } from "./useProgress";
 import { useSettings, type Settings } from "./useSettings";
+import type { Language } from "@/lib/languages";
 
 interface Props {
   item: LibraryItem;
@@ -47,7 +48,7 @@ interface Props {
   /** Groups reading this book. `same` means their chapters match this copy's. */
   groups: { id: string; name: string; same: boolean }[];
   readerId: string;
-  language: "en" | "ta";
+  language: Language;
   /** The visitor chose "Try it in a minute". */
   tour: boolean;
 }
@@ -303,7 +304,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
           </button>
         )}
         {lang && (
-          <button className="bar-button roomy-only" aria-label="Side by side" title={lang === "ta" ? "See this page in English" : "See this page in Tamil"} aria-expanded={panel === "side"} onClick={() => setPanel(panel === "side" ? null : "side")}>
+          <button className="bar-button roomy-only" aria-label="Side by side" title="See this page in another language" aria-expanded={panel === "side"} onClick={() => setPanel(panel === "side" ? null : "side")}>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M3.5 5h17v14h-17ZM12 5v14M6.5 9h2.5M6.5 12.5h2.5M15 9h2.5M15 12.5h2.5" /></svg>
           </button>
         )}
@@ -322,7 +323,7 @@ export function Reader({ item, position, chapters, paragraphs, styles, initialAn
 
       {panel === "side" && (
         <SideBySide
-          bookId={item.book_id} chapter={position} paragraphs={paragraphs} lang={lang} showing={showing} onClose={() => setPanel(null)}
+          bookId={item.book_id} chapter={position} paragraphs={paragraphs} lang={lang} language={language} showing={showing} onClose={() => setPanel(null)}
           onTurn={(by) => (scrolling ? window.scrollBy({ top: by * window.innerHeight * 0.8 }) : pages.current?.turn(by))}
         />
       )}

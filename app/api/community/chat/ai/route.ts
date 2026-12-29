@@ -4,6 +4,7 @@ import { spendCommunityLimit } from "@/lib/community/ai/limits";
 import { MAX_SUMMARY_TEXT } from "@/lib/community/summary";
 import { chatJson } from "@/lib/sarvam/client";
 import { translateAll } from "@/lib/sarvam/translate";
+import { LANGUAGES } from "@/lib/languages";
 
 const questionsSchema = z.object({
   questions: z.array(z.string()).min(1).max(4),
@@ -16,7 +17,7 @@ const summarySchema = z.object({
 
 const request = z.discriminatedUnion("action", [
   z.object({ action: z.literal("suggest_questions"), bookTitle: z.string().max(200).optional(), chapterTitle: z.string().max(200).optional(), context: z.string().max(200).optional() }),
-  z.object({ action: z.literal("translate"), text: z.string().min(1).max(2000), targetLang: z.enum(["en", "ta"]).optional() }),
+  z.object({ action: z.literal("translate"), text: z.string().min(1).max(2000), targetLang: z.enum(LANGUAGES).optional() }),
   z.object({ action: z.literal("summarize"), messagesText: z.string().min(1).max(MAX_SUMMARY_TEXT), topic: z.string().max(200).optional() }),
 ]);
 
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
 
     if (action === "translate") {
       const { text, targetLang } = body;
-      const target = targetLang === "ta" ? "ta-IN" : "en-IN";
+      const target = `${targetLang ?? "en"}-IN` as const;
       const translated = await translateAll(text, target);
       return Response.json({ translated });
     }

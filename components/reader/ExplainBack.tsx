@@ -6,12 +6,14 @@ import { LEAST, MOST, readExplained, type Explained, type Mark } from "@/lib/exp
 import { createClient } from "@/lib/supabase/client";
 import type { ThemeKey } from "@/lib/themes";
 import { Panel } from "./Panel";
+import type { Language } from "@/lib/languages";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 interface Props {
   bookId: string;
   chapter: number;
   chapterTitle: string;
-  language: "en" | "ta";
+  language: Language;
   outfit: ThemeKey;
   onGo: (paragraph: number) => void;
   onTalk: () => void;
@@ -101,10 +103,7 @@ export function ExplainBack({ bookId, chapter, chapterTitle, language: preferred
           <p>Imagine a friend asks what <strong>{chapterTitle}</strong> was about. Tell them the main ideas in your own words. It&apos;s the best way to find out what stayed with you.</p>
           <label>
             Language
-            <select value={language} disabled={busy || recording} onChange={(e) => setLanguage(e.target.value as "en" | "ta")}>
-              <option value="en">English</option>
-              <option value="ta" lang="ta">தமிழ் (Tamil)</option>
-            </select>
+            <LanguageOptions value={language} disabled={busy || recording} onChange={setLanguage} />
           </label>
           <label>
             In your own words
