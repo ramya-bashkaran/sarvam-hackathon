@@ -208,6 +208,6 @@ Prism can be wrong about one talk. Trust it over ten.
 ## Limits
 
 - Each conversation can use one voice call of up to 5 minutes, which costs up to Rs 17.50.
-- Each reader gets 3 calls a day, and everyone together gets 12. The database counts them. Change the numbers in `private.daily_limits`, as `CLAUDE.md` shows.
+- Each reader gets 10 calls a day, and everyone together gets 60. The database counts them. Change the numbers in `private.daily_limits`, as `CLAUDE.md` shows.
 - The app also stops the call at 5 minutes, but the **Max call length** setting is the one a browser can't get around.
 - Phones allow the microphone only on `https` sites.
