@@ -1,8 +1,9 @@
 import "server-only";
 import { splitLongParagraph } from "@/lib/books/text";
 import { call, SarvamError } from "./client";
+import { type Language, lettersOf } from "@/lib/languages";
 
-export type Target = "en-IN" | "ta-IN";
+export type Target = `${Language}-IN`;
 
 /** Which of Sarvam's translators Readora uses, and how many characters it takes at once. Change it here. */
 const TRANSLATORS = { "mayura:v1": 900, "sarvam-translate:v1": 1900 };
@@ -25,14 +26,14 @@ async function inPieces(text: string, max: number, work: (piece: string) => Prom
 export const translate = (text: string, target: Target, signal?: AbortSignal) => ask("/translate", {
   input: text,
   // Only Mayura can work out the language by itself.
-  source_language_code: TRANSLATOR === "mayura:v1" ? "auto" : target === "en-IN" ? "ta-IN" : "en-IN",
+  source_language_code: TRANSLATOR === "mayura:v1" ? "auto" : `${lettersOf(text)}-IN`,
   target_language_code: target, model: TRANSLATOR, mode: "formal",
 }, "translated_text", signal);
 
 /** Translates a paragraph of any length. */
 export const translateAll = (text: string, target: Target) => inPieces(text, TRANSLATORS[TRANSLATOR], (piece) => translate(piece, target));
 
-/** Tamil written in English letters. The sounds stay, the script changes. */
+/** Tamil, Hindi, Telugu or Kannada written in English letters. The sounds stay, the script changes. */
 export const inEnglishLetters = (text: string) => inPieces(text, 900, (piece) => ask("/transliterate", {
-  input: piece, source_language_code: "ta-IN", target_language_code: "en-IN",
+  input: piece, source_language_code: `${lettersOf(text)}-IN`, target_language_code: "en-IN",
 }, "transliterated_text"));

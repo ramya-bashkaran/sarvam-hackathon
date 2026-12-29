@@ -5,12 +5,13 @@ import { createClient } from "@/lib/supabase/client";
 import { EMPTY_CARD, type CardDraft, type CardFields } from "@/lib/cards/types";
 import { CardRecall } from "@/components/practise/CardRecall";
 import { CardFieldsForm } from "./CardFieldsForm";
+import type { Language } from "@/lib/languages";
 
 const BLANK: CardDraft = { fields: EMPTY_CARD, source: null, links: [] };
 
 interface Props {
   talkId: string;
-  language: "en" | "ta";
+  language: Language;
   /** A draft that is already saved. Without one, BookieBee writes it now. */
   saved?: CardDraft;
   /** Hears the new card's id, or null when the reader chose not to keep one. */

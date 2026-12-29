@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES, type Language } from "@/lib/languages";
 
 export type QuestionType = "choice" | "truth" | "blank";
 export interface Question {
@@ -23,7 +24,7 @@ export interface Answered {
 }
 export interface Quiz {
   id: string;
-  language: "en" | "ta";
+  language: Language;
   difficulty: Difficulty;
   questions: Question[];
   answers: Answered[];
@@ -36,7 +37,7 @@ export const DIFFICULTY: Record<Difficulty, string> = { 1: "Gentle", 2: "Steady"
 export const GAP = "____";
 
 export const quizRequest = z.object({
-  bookId: z.uuid(), chapter: z.int().min(0).max(599), language: z.enum(["en", "ta"]),
+  bookId: z.uuid(), chapter: z.int().min(0).max(599), language: z.enum(LANGUAGES),
   /** Asks for new questions, after finishing the last ones. */
   fresh: z.boolean().default(false),
 });

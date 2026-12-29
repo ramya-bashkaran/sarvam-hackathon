@@ -13,6 +13,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { ChatMessage as ChatMessageType } from "@/lib/types";
 import { ChatPolls } from "./ChatPolls";
 import styles from "./ChatRoom.module.css";
+import { isIndian } from "@/lib/languages";
 
 const COMPOSER_EMOJIS = ["😊", "😂", "❤️", "👍", "👏", "🎉", "💡", "✨", "📚", "🙏"];
 const TYPING_SHOWN_MS = 4000;
@@ -292,10 +293,10 @@ export function ChatRoom({ channelId, title, subtitle, bookTitle, chapterTitle, 
     else loadMessages();
   };
 
-  /** Tamil becomes English, anything else becomes Tamil. The result stays on this screen, so only you see it. */
+  /** Indian languages become English, anything else becomes Tamil. The result stays on this screen, so only you see it. */
   const handleTranslate = async (messageId: number, body: string) => {
     setPop(null);
-    const targetLang = /[\u0B80-\u0BFF]/.test(body) ? "en" : "ta";
+    const targetLang = isIndian(body) ? "en" : "ta";
     try {
       const res = await fetch("/api/community/chat/ai", {
         method: "POST",

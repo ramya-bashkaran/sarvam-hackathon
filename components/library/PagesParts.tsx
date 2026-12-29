@@ -1,18 +1,17 @@
 "use client";
 import { useState } from "react";
+import type { Language } from "@/lib/languages";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 const KEPT = "go to Sarvam AI, which may keep them for up to 45 days.";
 export const PAGES_NOTICE = `Pictures of these pages ${KEPT} Your file isn't sent or saved.`;
 export const PHOTOS_NOTICE = `Your photos ${KEPT} Readora saves only the text.`;
 
-export function LanguageChoice({ value, onChange }: { value: "en" | "ta"; onChange: (language: "en" | "ta") => void }) {
+export function LanguageChoice({ value, onChange }: { value: Language; onChange: (language: Language) => void }) {
   return (
     <label>
       Language of the pages
-      <select value={value} onChange={(e) => onChange(e.target.value as "en" | "ta")}>
-        <option value="en">English</option>
-        <option value="ta" lang="ta">தமிழ் (Tamil)</option>
-      </select>
+      <LanguageOptions value={value} onChange={onChange} />
     </label>
   );
 }
@@ -30,8 +29,8 @@ export function PagesProgress({ done, total, onCancel }: { done: number; total: 
 interface RangeProps {
   count: number;
   left: number;
-  language: "en" | "ta";
-  onRead: (numbers: number[], language: "en" | "ta") => void;
+  language: Language;
+  onRead: (numbers: number[], language: Language) => void;
 }
 
 /** Chooses which pages of a PDF to read, within what's left today. */

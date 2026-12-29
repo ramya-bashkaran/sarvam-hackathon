@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES } from "@/lib/languages";
 
 /** The four learning modes for Professor Bee */
 export const TUTOR_MODES = ["teach", "book", "research", "voice"] as const;
@@ -92,7 +93,7 @@ export const TUTOR_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type TutorLevel = (typeof TUTOR_LEVELS)[number];
 
 /** Languages supported by Professor Bee */
-export const TUTOR_LANGUAGES = ["en", "ta"] as const;
+export const TUTOR_LANGUAGES = LANGUAGES;
 export type TutorLanguage = (typeof TUTOR_LANGUAGES)[number];
 
 /** Message roles */

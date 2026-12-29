@@ -1,6 +1,7 @@
 import { GENRES, type FavouriteGenre } from "@/lib/genres";
 import { THEMES, type ThemeKey } from "@/lib/themes";
 import type { Book, LibraryItem, Profile } from "@/lib/types";
+import { ABOUT, isLanguage } from "@/lib/languages";
 
 /** Which of our looks a favourite genre matches. Genres without one are matched by topic instead. */
 const LOOKS: Partial<Record<FavouriteGenre, ThemeKey>> = {
@@ -38,8 +39,8 @@ export function recommend(library: LibraryItem[], ready: Book[], profile: Pick<P
     const like = read.find((i) => i.books.genre === book.genre && book.genre !== "general");
     if (like) reasons.push([3, `You read "${like.books.title}", which is also ${THEMES[book.genre].name.toLowerCase()}.`]);
     if (owned) reasons.push([2, "It's waiting in your library."]);
-    if (profile.language === "ta" && book.language === "ta") reasons.push([2, "It's in Tamil."]);
-    if (profile.language !== "ta" && book.language === "ta" && !favourite) reasons.push([-2, ""]);
+    if (profile.language !== "en" && book.language === profile.language) reasons.push([2, `It's in ${ABOUT[profile.language].name}.`]);
+    if (isLanguage(book.language) && book.language !== "en" && book.language !== profile.language && !favourite) reasons.push([-2, ""]);
     const short = book.word_count > 0 && book.word_count < 20_000;
     if (profile.level === "beginner" && (short || /easy|beginner/i.test(book.reading_level))) reasons.push([1.5, "It's short and a good place to start."]);
     if (profile.level === "experienced" && /advanced|hard/i.test(book.reading_level)) reasons.push([1.5, "It asks more of you."]);

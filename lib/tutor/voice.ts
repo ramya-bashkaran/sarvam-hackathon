@@ -2,7 +2,7 @@ import { VOICES } from "@/lib/sarvam/speech";
 import type { Expression } from "@/lib/sarvam/expression";
 
 /** Professor Bee's voice in each language: warm, a little slower than chat, and steady. */
-export const PROFESSOR_VOICE = { en: VOICES.en.bee, ta: VOICES.ta.bee } as const;
+export const PROFESSOR_VOICE = { en: VOICES.en.bee, ta: VOICES.ta.bee, hi: VOICES.hi.bee, te: VOICES.te.bee, kn: VOICES.kn.bee } as const;
 export const PROFESSOR_EXPRESSION: Expression = { pace: 0.97, temperature: 0.6 };
 
 /** Most that one request to Bulbul may say. */

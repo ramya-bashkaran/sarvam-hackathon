@@ -7,7 +7,8 @@ import { chatJson } from "@/lib/sarvam/client";
 import { TONES, type Tone } from "@/lib/sarvam/expression";
 import type { Guide, Level } from "@/lib/talk/guide";
 import { FRIEND, type PodcastLine } from "./types";
-import { tamilStyle } from "@/lib/tamil";
+import { type IndianLanguage, type Language, countIn, lettersOf } from "@/lib/languages";
+import { everyday } from "@/lib/style";
 
 const answer = z.object({ lines: z.array(z.object({ host: z.enum(["bee", "friend"]), tone: z.enum(Object.keys(TONES) as [Tone, ...Tone[]]), text: z.string() })) });
 
@@ -16,12 +17,15 @@ const MAX_LINE = 450;
 const MAX_TOTAL = 3400;
 const MIN_TOTAL = 700;
 
+/** How many words fill 3 to 4 minutes. Tamil, Telugu and Kannada join small words onto longer ones. */
+const LENGTH: Record<Language, string> = { en: "480 to 560", ta: "380 to 440", hi: "480 to 560", te: "380 to 440", kn: "380 to 440" };
+
 const total = (lines: PodcastLine[]) => lines.reduce((sum, l) => sum + l.text.length, 0);
 
 /** Marks, stage directions and names before a line would be read aloud. */
 const spoken = (text: string) => text
   .replace(/\s*\[[^\]]*\]/g, "").replace(/\((laughs?|smiles?|pauses?|chuckles?|sighs?|excited(ly)?|music|buzz(es|ing)?)[^)]*\)/gi, "")
-  .replace(/^\s*(bookiebee|bee|friend|kavi|கவி)\s*:\s*/i, "").replace(/[*#_`]/g, "")
+  .replace(/^\s*(bookiebee|bee|friend|kavi|கவி|कवि|కవి|ಕವಿ)\s*:\s*/i, "").replace(/[*#_`]/g, "")
   // Trailing dots make the voice choppy.
   .replace(/\s*(…|\.{3,})\s*$/, ".").replace(/\s*(…|\.{3,})\s*/g, ", ").replace(/\s+/g, " ").trim();
 
@@ -33,11 +37,17 @@ function shorten(text: string): string {
   return end > MAX_LINE / 3 ? window.slice(0, end + 1) : `${window.slice(0, window.lastIndexOf(" "))}.`;
 }
 
-const closing = (question: string, language: "en" | "ta") =>
-  language === "ta" ? `படிக்கும்போது இந்தக் கேள்வியை மனதில் வைத்துக்கொள்ளுங்கள். ${question}` : `As you read, carry this question with you. ${question}`;
+const CARRY: Record<Language, string> = {
+  en: "As you read, carry this question with you.",
+  ta: "படிக்கும்போது இந்தக் கேள்வியை மனதில் வைத்துக்கொள்ளுங்கள்.",
+  hi: "पढ़ते समय यह सवाल अपने साथ रखिए।",
+  te: "చదివేటప్పుడు ఈ ప్రశ్నను మనసులో ఉంచుకోండి.",
+  kn: "ಓದುವಾಗ ಈ ಪ್ರಶ್ನೆಯನ್ನು ಮನಸ್ಸಿನಲ್ಲಿಟ್ಟುಕೊಳ್ಳಿ.",
+};
+const closing = (question: string, language: Language) => `${CARRY[language]} ${question}`;
 
 /** Checks a script and makes it fit. The last words are always the question, written here and not by the model. */
-export function tidyScript(raw: PodcastLine[], question: string, language: "en" | "ta"): PodcastLine[] | null {
+export function tidyScript(raw: PodcastLine[], question: string, language: Language): PodcastLine[] | null {
   const last: PodcastLine = { host: "bee", text: closing(question, language), tone: "warm" };
   const lines: PodcastLine[] = [];
   let room = MAX_TOTAL - last.text.length;
@@ -51,8 +61,8 @@ export function tidyScript(raw: PodcastLine[], question: string, language: "en" 
     if (before?.host === host && before.text.length + line.length < MAX_LINE) before.text += ` ${line}`;
     else lines.push({ host, text: line, ...(tone && { tone }) });
   }
-  const tamil = lines.map((l) => l.text).join("").match(/\p{Script=Tamil}/gu)?.length ?? 0;
-  const right = language === "ta" ? tamil > total(lines) * 0.4 : tamil < total(lines) * 0.1;
+  const words = lines.map((l) => l.text).join("");
+  const right = language === "en" ? countIn(words, lettersOf(words) === "en" ? "ta" : (lettersOf(words) as IndianLanguage)) < total(lines) * 0.1 : countIn(words, language) > total(lines) * 0.4;
   if (lines.length < 6 || total(lines) < MIN_TOTAL || !right || !lines.some((l) => l.host === "friend") || !lines.some((l) => l.host === "bee")) return null;
   return [...lines, last];
 }
@@ -70,7 +80,7 @@ interface Episode {
   book: Reading["book"];
   chapterTitle: string;
   paragraphs: string[];
-  language: "en" | "ta";
+  language: Language;
   level: Level;
   guide: Guide;
 }
@@ -126,8 +136,8 @@ async function write({ book, chapterTitle, paragraphs, language, level, guide }:
           content: [
             "You write a short two-host podcast that someone hears just before reading one chapter of a book. Reply only with the JSON asked for.",
             `The hosts: "bee" is BookieBee, a warm bee who loves books. "friend" is ${friend}, a curious friend who asks what a new reader would ask, and says so when something doesn't convince them.`,
-            language === "ta" ? `Write in natural, everyday spoken Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple spoken English that suits listeners in India.",
-            `lines: 24 to 30 turns that take 3 to 4 minutes to say aloud, ${language === "ta" ? "380 to 440" : "480 to 560"} words in all. The hosts take turns. A listener will notice if the episode is too short, so talk each idea through.`,
+            language !== "en" ? `Write in ${everyday(language, "everyday spoken")}${language === "hi" ? ` ${friend} speaks as a man would.` : ""}` : "Write in clear, simple spoken English that suits listeners in India.",
+            `lines: 24 to 30 turns that take 3 to 4 minutes to say aloud, ${LENGTH[language]} words in all. The hosts take turns. A listener will notice if the episode is too short, so talk each idea through.`,
             "Make it sound like two friends talking, not two people reading in turn. Vary the length of the turns: about eight are quick reactions of two to eight words, most are one or two sentences, and four or five are longer stories or explanations of three or four sentences. Let the hosts answer what the other just said, finish each other's thoughts, laugh at themselves and change their minds. Use the small words people say, and short sentences. Never start two turns the same way.",
             "tone: how the turn is said. warm for most talk, curious for questions, excited for a discovery, playful for a joke, thoughtful for a hard idea, hushed for a secret or suspense. Change it when the feeling changes, and use at least four different ones.",
             "Go through these steps: the hook, the place and people or the big question, two or three things to watch for with an everyday example for each, a real disagreement where each host gives a reason and neither simply gives in, and what the listener could notice about their own life.",

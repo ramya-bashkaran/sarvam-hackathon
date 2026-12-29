@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES } from "@/lib/languages";
 
 export const GAMES = ["match", "guess", "ladder", "number", "equation", "builder", "honey", "reflex"] as const;
 export type GameKind = (typeof GAMES)[number];
@@ -66,5 +67,5 @@ export const gameRequest = z.object({
   kind: z.enum(GAMES),
   bookId: z.uuid().optional(),
   chapter: z.int().min(0).max(599).optional(),
-  language: z.enum(["en", "ta"]).default("en"),
+  language: z.enum(LANGUAGES).default("en"),
 });

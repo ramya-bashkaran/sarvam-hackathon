@@ -5,6 +5,8 @@ import { chatJson, SarvamError } from "@/lib/sarvam/client";
 import { embed } from "@/lib/sarvam/embed";
 import { checkMystery, cosine, parseVector, TOO_MANY_SHARED_WORDS, TOO_SIMILAR, wordOverlap, type WrittenType } from "./check";
 import type { BuiltMystery, MysteryDifficulty } from "./types";
+import type { Language } from "@/lib/languages";
+import { everyday } from "@/lib/style";
 
 const answer = z.object({
   question: z.string(),
@@ -55,20 +57,20 @@ export function chapterText(paragraphs: string[]): string {
 
 /** Writes one challenge from a chapter the reader has reached. Only that chapter is sent, so nothing later can slip in. */
 export async function writeMystery({ type, book, chapterTitle, text, difficulty, language }: {
-  type: WrittenType; book: { title: string; author: string }; chapterTitle: string; text: string; difficulty: MysteryDifficulty; language: "en" | "ta";
+  type: WrittenType; book: { title: string; author: string }; chapterTitle: string; text: string; difficulty: MysteryDifficulty; language: Language;
 }): Promise<BuiltMystery> {
   const made: { value: BuiltMystery | null } = { value: null };
   await chatJson(
     {
       model: "sarvam-105b",
-      maxTokens: language === "ta" ? 2400 : 1200,
+      maxTokens: language !== "en" ? 2400 : 1200,
       temperature: 0.7,
       messages: [
         {
           role: "system",
           content: [
             "You write one small mystery challenge for a reader of a book. Reply only with the JSON asked for.",
-            language === "ta" ? "Write in natural, everyday Tamil, in Tamil script." : "Write in clear, simple English.",
+            language !== "en" ? `Write in ${everyday(language)}` : "Write in clear, simple English.",
             ...TASK[type],
             type === "prediction" ? "hints: empty." : "hints: exactly 2, the first gentle and the second clearer. Neither says the answer.",
             HOW_HARD[difficulty],

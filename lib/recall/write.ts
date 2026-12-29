@@ -3,9 +3,10 @@ import { z } from "zod";
 import { chatJson } from "@/lib/sarvam/client";
 import { CHOICES, checkSituation } from "./check";
 import type { RecallCard } from "./types";
-import { tamilStyle } from "@/lib/tamil";
+import type { Language } from "@/lib/languages";
+import { everyday } from "@/lib/style";
 
-const script = (language: "en" | "ta") => (language === "ta" ? `Write in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple English.");
+const script = (language: Language) => (language !== "en" ? `Write in ${everyday(language)}` : "Write in clear, simple English.");
 const about = (c: RecallCard) => `${c.name}: ${c.idea}${c.use_when ? ` Use it when: ${c.use_when}` : ""}${c.fails_when ? ` It fails when: ${c.fails_when}` : ""}`;
 
 const made = z.object({ situation: z.string(), why: z.string(), other_names: z.array(z.string()) });
@@ -17,7 +18,7 @@ export async function writeSituation(card: RecallCard, others: RecallCard[]) {
   await chatJson(
     {
       model: "sarvam-105b",
-      maxTokens: card.language === "ta" ? 1800 : 700,
+      maxTokens: card.language !== "en" ? 1800 : 700,
       temperature: 0.8,
       messages: [
         {
@@ -51,7 +52,7 @@ export async function writeFeedback(card: RecallCard, situation: string, reply: 
   const { feedback } = await chatJson(
     {
       model: "sarvam-105b",
-      maxTokens: card.language === "ta" ? 1200 : 400,
+      maxTokens: card.language !== "en" ? 1200 : 400,
       temperature: 0.5,
       messages: [
         {

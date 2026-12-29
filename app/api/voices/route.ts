@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { heardConsent } from "@/lib/loved/consent";
+import { heardConsent, isSpoken } from "@/lib/loved/consent";
 import { removeLovedVoice } from "@/lib/loved/remove";
 import { must } from "@/lib/must";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
@@ -29,7 +29,7 @@ export async function POST(httpRequest: Request) {
   const audio = form?.get("audio");
   const language = form?.get("language");
   const name = String(form?.get("name") ?? "").replace(/\s+/g, " ").trim();
-  if (!(audio instanceof Blob) || !audio.type.startsWith("audio/wav") || audio.size < 1000 || (language !== "en" && language !== "ta")) return problem(400, "We didn't hear anything. Try again.");
+  if (!(audio instanceof Blob) || !audio.type.startsWith("audio/wav") || audio.size < 1000 || !isSpoken(language)) return problem(400, "We didn't hear anything. Try again.");
   if (audio.size > MAX_RECORDING) return problem(413, "That recording is too long.");
   if (!name || name.length > 40) return problem(400, "Give the voice a name of up to 40 letters.");
 

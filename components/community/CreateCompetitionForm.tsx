@@ -6,6 +6,7 @@ import {
   type CompetitionType, type Scoring,
 } from "@/lib/community/scoring";
 import styles from "./Compete.module.css";
+import { asLanguage } from "@/lib/languages";
 
 export interface MyClub { id: string; name: string }
 export interface MyBook { id: string; title: string; language: string; reached: number; chapters: number; ready: boolean }
@@ -56,7 +57,7 @@ export function CreateCompetitionForm({ clubs, books }: { clubs: MyClub[]; books
         title, about, type, visibility, genre, scoring,
         startsAt: new Date(starts).toISOString(), endsAt: new Date(ends).toISOString(),
         ...(type === "club" ? { groupId } : {}),
-        ...(type === "quiz_battle" ? { bookId: book?.id, chapter: Math.min(chapter, book?.reached ?? 0), language: book?.language === "ta" ? "ta" : "en" } : {}),
+        ...(type === "quiz_battle" ? { bookId: book?.id, chapter: Math.min(chapter, book?.reached ?? 0), language: asLanguage(book?.language) } : {}),
       }),
     }).catch(() => null);
     const body = (await response?.json().catch(() => null)) as { id?: string; error?: string; message?: string } | null;

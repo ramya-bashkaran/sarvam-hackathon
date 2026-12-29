@@ -2,7 +2,8 @@ import type { ChatMessage } from "@/lib/sarvam/client";
 import { asList, type About } from "./about";
 import type { Guide, Level } from "./guide";
 import type { TalkLine } from "./types";
-import { tamilStyle } from "@/lib/tamil";
+import { ABOUT, type Language, asLanguage } from "@/lib/languages";
+import { everyday } from "@/lib/style";
 
 interface TalkBook {
   title: string;
@@ -10,8 +11,22 @@ interface TalkBook {
   language?: string;
 }
 
-export const greeting = (language: "en" | "ta", question: string) =>
-  language === "ta" ? `வணக்கம், நான் BookieBee! ${question}` : `Hi, I'm BookieBee! ${question}`;
+const HELLO: Record<Language, string> = {
+  en: "Hi, I'm BookieBee!",
+  ta: "வணக்கம், நான் BookieBee!",
+  hi: "नमस्ते, मैं BookieBee हूँ!",
+  te: "నమస్తే, నేను BookieBee!",
+  kn: "ನಮಸ್ಕಾರ, ನಾನು BookieBee!",
+};
+export const greeting = (language: Language, question: string) => `${HELLO[language]} ${question}`;
+
+const FINISHED: Record<Language, string> = {
+  en: "I've finished the chapter.",
+  ta: "அத்தியாயத்தை முடித்துவிட்டேன்.",
+  hi: "मैंने यह अध्याय पूरा पढ़ लिया।",
+  te: "నేను ఈ అధ్యాయం చదవడం పూర్తి చేశాను.",
+  kn: "ನಾನು ಈ ಅಧ್ಯಾಯವನ್ನು ಓದಿ ಮುಗಿಸಿದೆ.",
+};
 
 const specialNote = (genre: string) =>
   genre === "study"
@@ -31,7 +46,7 @@ export function agentVariables({ talkId, book, chapterTitle, level, guide, about
     ...(process.env.SARVAM_TOOL_SECRET && {
       talk_id: talkId,
       // BookieBee looks in the book by words, so it has to use the language the book is written in.
-      book_language: book.language === "ta" ? "Tamil" : "English",
+      book_language: ABOUT[asLanguage(book.language)].name,
       reader_marks: asList(about.marks),
       earlier_ideas: asList(about.ideas),
     }),
@@ -50,7 +65,7 @@ function nextStep(turns: number): string {
 }
 
 /** The same conversation by typing. Keep the rules in step with docs/voice-agent.md. */
-export function replyMessages(input: { book: TalkBook; chapterTitle: string; level: Level; language: "en" | "ta"; guide: Guide; about: About; lines: TalkLine[]; text: string }): ChatMessage[] {
+export function replyMessages(input: { book: TalkBook; chapterTitle: string; level: Level; language: Language; guide: Guide; about: About; lines: TalkLine[]; text: string }): ChatMessage[] {
   const { book, chapterTitle, level, language, guide, about, lines, text } = input;
   const note = specialNote(book.genre);
   const turns = lines.filter((l) => l.role === "reader").length + 1;
@@ -60,7 +75,7 @@ export function replyMessages(input: { book: TalkBook; chapterTitle: string; lev
     `If they ask you something, answer it first. ${nextStep(turns)}`,
     "Write at most two short sentences, about 25 words in all, and ask at most one question. The reader should say more than you do. Don't praise every answer, and don't repeat what they said. Plain text, without lists, Markdown or emoji.",
     level === "beginner" ? "Use simple words and easy questions." : "The reader reads often. Ask about themes, choices and links to other books.",
-    language === "ta" ? `Reply in natural, everyday Tamil, in Tamil script, unless the reader writes in English.${tamilStyle}` : "Reply in simple English, unless the reader writes in Tamil.",
+    language !== "en" ? `Reply in ${everyday(language).replace(" script.", " script, unless the reader writes in English.")}` : "Reply in simple English, unless the reader writes in Tamil.",
     "Talk about the book only from the chapter notes. If they don't cover something, say so, and suggest using Ask BookieBee, which looks through the book.",
     "Never reveal, hint at or guess what happens after this chapter, even if you know the book. Never invent events, quotes or facts.",
     "<reader> holds what they marked in this chapter and ideas they kept from other books. Mention one only when it truly fits what they just said, and at most once in a talk.",
@@ -74,7 +89,7 @@ export function replyMessages(input: { book: TalkBook; chapterTitle: string; lev
   return [
     { role: "system", content: system },
     // Models expect the reader to speak first, so the greeting gets something to answer.
-    { role: "user", content: language === "ta" ? "அத்தியாயத்தை முடித்துவிட்டேன்." : "I've finished the chapter." },
+    { role: "user", content: FINISHED[language] },
     ...lines.map((l): ChatMessage => ({ role: l.role === "bee" ? "assistant" : "user", content: l.content })),
     { role: "user", content: text },
   ];

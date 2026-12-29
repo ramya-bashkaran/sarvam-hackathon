@@ -3,6 +3,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { WordReview } from "@/lib/recall/types";
 import { createClient } from "@/lib/supabase/client";
+import { type Language, lettersOf } from "@/lib/languages";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 interface Props {
   ready: WordReview[];
@@ -10,10 +12,10 @@ interface Props {
   source: { bookId: string; chapter: number } | null;
   /** Where the reader picks that chapter. Hidden while they practise. */
   children: React.ReactNode;
-  preferred: "en" | "ta";
+  preferred: Language;
 }
 
-const wordLanguage = (word: string) => (/\p{Script=Tamil}/u.test(word) ? "ta" : "en");
+const wordLanguage = lettersOf;
 
 /** Flashcards for words from the reader's books. */
 export function WordCards({ ready, source, preferred, children }: Props) {
@@ -78,10 +80,7 @@ export function WordCards({ ready, source, preferred, children }: Props) {
             {children}
             <label>
               Meanings in
-              <select value={language} disabled={busy} onChange={(e) => setLanguage(e.target.value as "en" | "ta")}>
-                <option value="en">English</option>
-                <option value="ta" lang="ta">தமிழ் (Tamil)</option>
-              </select>
+              <LanguageOptions value={language} disabled={busy} onChange={setLanguage} />
             </label>
             <button className={ready.length ? "button quiet" : "button"} disabled={busy} onClick={() => void learn()}>{busy ? "Picking words…" : "Learn this chapter's words"}</button>
             {busy && <p className="muted small" role="status">BookieBee is picking words from your chapter. This can take half a minute the first time.</p>}

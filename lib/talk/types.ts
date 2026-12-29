@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { LANGUAGES, type Language } from "@/lib/languages";
 
 export const talkRequest = z.object({
   bookId: z.uuid(),
   chapter: z.int().min(0).max(599),
-  language: z.enum(["en", "ta"]),
+  language: z.enum(LANGUAGES),
   mode: z.enum(["voice", "type"]),
 });
 export type TalkRequest = z.infer<typeof talkRequest>;
@@ -21,7 +22,7 @@ export interface TalkLine {
 /** Everything the browser needs to hold one conversation. */
 export interface TalkStart {
   talkId: string;
-  language: "en" | "ta";
+  language: Language;
   lines: TalkLine[];
   /** What BookieBee's voice agent is told. Null when talking by typing. */
   variables: Record<string, string> | null;

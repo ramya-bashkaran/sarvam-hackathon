@@ -4,10 +4,11 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { CardDraft } from "@/lib/cards/types";
 import { CardMaker } from "./CardMaker";
+import type { Language } from "@/lib/languages";
 
 export interface WaitingDraft {
   talkId: string;
-  language: "en" | "ta";
+  language: Language;
   bookTitle: string;
   chapter: number;
   /** Null for a conversation that hasn't been turned into a card yet. */

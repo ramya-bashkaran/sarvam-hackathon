@@ -18,6 +18,7 @@ import {
   TutorModeIcon,
 } from "./TutorIcons";
 import styles from "./TutorHeader.module.css";
+import { ABOUT, LANGUAGES, UNCHECKED } from "@/lib/languages";
 
 export interface TutorHeaderProps {
   currentMode: TutorMode;
@@ -129,26 +130,9 @@ export function TutorHeader({
             <option value="advanced">{LEVEL_LABELS.advanced}</option>
           </select>
 
-          <div className={styles.langToggle} role="group" aria-label="Language selection">
-            <button
-              type="button"
-              className={`${styles.langOption} ${language === "en" ? styles.active : ""}`}
-              onClick={() => onLanguageChange("en")}
-              aria-pressed={language === "en"}
-              title="Learn in English"
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              className={`${styles.langOption} ${language === "ta" ? styles.active : ""}`}
-              onClick={() => onLanguageChange("ta")}
-              aria-pressed={language === "ta"}
-              title="தமிழில் கற்கவும்"
-            >
-              தமிழ்
-            </button>
-          </div>
+          <select className={styles.levelSelect} value={language} onChange={(e) => onLanguageChange(e.target.value as TutorLanguage)} aria-label="Language">
+            {LANGUAGES.map((l) => <option key={l} value={l} lang={l}>{ABOUT[l].own}{UNCHECKED.includes(l) ? " · New" : ""}</option>)}
+          </select>
         </div>
       </div>
 

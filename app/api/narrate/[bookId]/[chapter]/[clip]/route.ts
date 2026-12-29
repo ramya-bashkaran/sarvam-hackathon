@@ -7,12 +7,13 @@ import { clipsOf } from "@/lib/narrate";
 import { SarvamError } from "@/lib/sarvam/client";
 import { hearWords } from "@/lib/sarvam/listen";
 import { READING, readingExpression } from "@/lib/sarvam/expression";
-import { speak, STORYTELLERS } from "@/lib/sarvam/speech";
+import { speak, STORYTELLERS, tellersFor } from "@/lib/sarvam/speech";
 import { speakAs } from "@/lib/sarvam/voices";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
 import { timeWords } from "@/lib/timing";
+import type { Language } from "@/lib/languages";
 
 export const maxDuration = 60;
 
@@ -21,7 +22,7 @@ const audio = (body: Blob | Uint8Array<ArrayBuffer>, narration: string) =>
   new Response(body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=3600", "X-Narration": narration } });
 
 /** Works out when each word is said, after the sound has gone out. The page follows the voice by guesswork until this is saved, or if it fails. */
-async function saveTimes(narration: string, clip: number, text: string, language: "en" | "ta", sound: Uint8Array<ArrayBuffer>) {
+async function saveTimes(narration: string, clip: number, text: string, language: Language, sound: Uint8Array<ArrayBuffer>) {
   try {
     const places = timeWords(text, await hearWords(new Blob([sound], { type: "audio/mpeg" }), language));
     if (places) must(await createAdminClient().from("narration_words").insert({ narration_id: narration, clip, places }));
@@ -51,7 +52,7 @@ export async function GET(httpRequest: Request, { params }: RouteContext<"/api/n
     const loved = z.uuid().safeParse(asking).success
       ? (must(await supabase.from("reader_voices").select("id").eq("id", asking!).maybeSingle()) as { id: string } | null)
       : null;
-    const version = createHash("sha256").update(JSON.stringify([loved ? loved.id : STORYTELLERS, READING, clips.map((c) => c.text)])).digest("hex").slice(0, 16);
+    const version = createHash("sha256").update(JSON.stringify([loved ? loved.id : tellersFor(clips.map((c) => c.language)), READING, clips.map((c) => c.text)])).digest("hex").slice(0, 16);
     const find = async () => must(await supabase.from("narrations").select("id, user_id, folder").eq("book_id", asked.bookId).eq("chapter_position", chapter).eq("version", version)
       .order("user_id", { nullsFirst: true }).limit(1).maybeSingle()) as { id: string; user_id: string | null; folder: string } | null;
     let narration = await find();

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { Tone } from "@/lib/sarvam/expression";
+import { LANGUAGES, type Language } from "@/lib/languages";
 
 export type Host = "bee" | "friend";
 /** BookieBee's co-host, who asks what a new reader would. */
-export const FRIEND = { en: "Kavi", ta: "கவி" };
+export const FRIEND: Record<Language, string> = { en: "Kavi", ta: "கவி", hi: "कवि", te: "కవి", kn: "ಕವಿ" };
 
 export interface PodcastLine {
   host: Host;
@@ -13,8 +14,8 @@ export interface PodcastLine {
 }
 export interface Podcast {
   id: string;
-  language: "en" | "ta";
+  language: Language;
   lines: PodcastLine[];
 }
 
-export const podcastRequest = z.object({ bookId: z.uuid(), chapter: z.int().min(0).max(599), language: z.enum(["en", "ta"]) });
+export const podcastRequest = z.object({ bookId: z.uuid(), chapter: z.int().min(0).max(599), language: z.enum(LANGUAGES) });

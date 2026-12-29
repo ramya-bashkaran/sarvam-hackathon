@@ -8,12 +8,14 @@ import type { PlayStatus } from "@/lib/play/types";
 import { DIFFICULTY, GAP, type Answered, type Marked, type Quiz as QuizData } from "@/lib/quiz/types";
 import { createClient } from "@/lib/supabase/client";
 import type { ThemeKey } from "@/lib/themes";
+import type { Language } from "@/lib/languages";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 interface Props {
   bookId: string;
   chapter: number;
   chapterTitle: string;
-  language: "en" | "ta";
+  language: Language;
   outfit: ThemeKey;
   onGo: (paragraph: number) => void;
   onTalk: () => void;
@@ -73,10 +75,7 @@ export function Quiz({ bookId, chapter, chapterTitle, language: preferred, outfi
           <p>Up to five questions about <strong>{chapterTitle}</strong>. A wrong answer costs a life, and BookieBee shows you why.</p>
           <label>
             Language
-            <select value={language} disabled={busy} onChange={(e) => setLanguage(e.target.value as "en" | "ta")}>
-              <option value="en">English</option>
-              <option value="ta" lang="ta">தமிழ் (Tamil)</option>
-            </select>
+            <LanguageOptions value={language} disabled={busy} onChange={setLanguage} />
           </label>
           {problem && <p className="error" role="alert">{problem}</p>}
           {lives === 0 && <Link className="button quiet" href={`/play?book=${bookId}&chapter=${chapter}`}>Play for a life</Link>}

@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { HeardWord } from "@/lib/timing";
 import { call, SarvamError } from "./client";
+import type { Language } from "@/lib/languages";
 
 /** A form with one recording in it. */
 export function recording(audio: Blob): FormData {
@@ -13,7 +14,7 @@ export function recording(audio: Blob): FormData {
 }
 
 /** Turns a recording of up to 30 seconds into text. `names` are words it should listen for, up to 50. https://docs.sarvam.ai/api-reference/speech-to-text/transcribe */
-export async function transcribe(audio: Blob, language: "en" | "ta", names: string[] = []): Promise<string> {
+export async function transcribe(audio: Blob, language: Language, names: string[] = []): Promise<string> {
   const form = recording(audio);
   form.set("model", "saaras:v4");
   form.set("mode", "transcribe");
@@ -28,7 +29,7 @@ export async function transcribe(audio: Blob, language: "en" | "ta", names: stri
 const timed = z.object({ words: z.array(z.object({ text: z.string(), start: z.number(), end: z.number() })) });
 
 /** When each word of a recording of up to 30 seconds is said. https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/how-to/word-level-timestamps */
-export async function hearWords(audio: Blob, language: "en" | "ta"): Promise<HeardWord[]> {
+export async function hearWords(audio: Blob, language: Language): Promise<HeardWord[]> {
   const form = recording(audio);
   form.set("model", "saaras:v4");
   form.set("mode", "transcribe");

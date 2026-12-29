@@ -8,13 +8,14 @@ import { aboutReader } from "@/lib/talk/about";
 import { getGuide } from "@/lib/talk/guide";
 import { replyMessages } from "@/lib/talk/prompts";
 import { MAX_LINE, MAX_LINES, talkReply, type TalkLine } from "@/lib/talk/types";
+import type { Language } from "@/lib/languages";
 
 export const maxDuration = 120;
 
 interface Talk {
   book_id: string;
   chapter_position: number;
-  language: "en" | "ta";
+  language: Language;
   finished_at: string | null;
   talk_lines: TalkLine[];
 }
@@ -55,7 +56,7 @@ export async function POST(httpRequest: Request, { params }: RouteContext<"/api/
     const next = (lines.at(-1)?.position ?? -1) + 1;
     return streamEvents(httpRequest.signal, async (send, signal) => {
       let answer = "";
-      const pieces = chatStream({ model: "sarvam-105b-conversations", maxTokens: talk.language === "ta" ? 700 : 350, temperature: 0.5, messages, signal });
+      const pieces = chatStream({ model: "sarvam-105b-conversations", maxTokens: talk.language !== "en" ? 700 : 350, temperature: 0.5, messages, signal });
       for (let piece = await pieces.next(); !piece.done; piece = await pieces.next()) {
         answer += piece.value;
         send({ type: "text", text: piece.value });

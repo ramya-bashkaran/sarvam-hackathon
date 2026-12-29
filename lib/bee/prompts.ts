@@ -1,6 +1,6 @@
 import type { ChatMessage } from "@/lib/sarvam/client";
 import type { BeeMessage, BeeRequest } from "./types";
-import { tamilStyle } from "@/lib/tamil";
+import { everyday } from "@/lib/style";
 
 interface PromptInput {
   request: BeeRequest;
@@ -21,7 +21,10 @@ const LEVEL = {
 
 const LANGUAGE = {
   en: 'Answer in clear, simple English. If you add general knowledge that is not in the book, start that sentence with "Beyond the book:". Otherwise leave those words out.',
-  ta: `Answer in natural, everyday Tamil, in Tamil script.${tamilStyle} If you add general knowledge that is not in the book, start that sentence with "புத்தகத்துக்கு வெளியே:". Otherwise leave those words out.`,
+  ta: `Answer in ${everyday("ta")} If you add general knowledge that is not in the book, start that sentence with "புத்தகத்துக்கு வெளியே:". Otherwise leave those words out.`,
+  hi: `Answer in ${everyday("hi")} If you add general knowledge that is not in the book, start that sentence with "किताब से बाहर:". Otherwise leave those words out.`,
+  te: `Answer in ${everyday("te")} If you add general knowledge that is not in the book, start that sentence with "పుస్తకానికి బయట:". Otherwise leave those words out.`,
+  kn: `Answer in ${everyday("kn")} If you add general knowledge that is not in the book, start that sentence with "ಪುಸ್ತಕದ ಹೊರಗೆ:". Otherwise leave those words out.`,
 };
 
 export const MAY_LOOK = "Answer straight away when the passages below contain the answer. Only when they don't, use look_in_book before you answer, and don't write anything first.";

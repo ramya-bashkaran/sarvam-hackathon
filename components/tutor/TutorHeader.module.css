@@ -150,31 +150,8 @@
   font-weight: 600;
 }
 
-.langToggle {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  border: 1.5px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--bg);
-}
 
-.langOption {
-  padding: 0.25rem 0.6rem;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
 
-.langOption.active {
-  background: var(--accent);
-  color: var(--on-accent);
-}
 
 /* History drawer / modal */
 .historyDrawer {

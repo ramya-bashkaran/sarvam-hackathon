@@ -1,4 +1,5 @@
 import { THEMES, type Palette, type ThemeKey } from "./themes";
+import { isIndian } from "@/lib/languages";
 
 export const MOODS = ["calm", "joyful", "tense", "sad", "wonder", "dark"] as const;
 export type Mood = (typeof MOODS)[number];
@@ -41,8 +42,8 @@ export function scenesOf(paragraphs: string[]): number[] {
 
 /** The chapter as Sarvam reads it. Long scenes are shortened evenly, to stay under its limit in any script. */
 export function sceneText(paragraphs: string[], starts: number[]): string {
-  const tamil = /\p{Script=Tamil}/u.test(paragraphs.join(" ").slice(0, 5000));
-  const share = Math.floor((tamil ? 20_000 : 60_000) / Math.max(1, starts.length));
+  const indian = isIndian(paragraphs.join(" ").slice(0, 5000));
+  const share = Math.floor((indian ? 20_000 : 60_000) / Math.max(1, starts.length));
   return starts.map((from, i) => `[Scene ${i + 1}]\n${paragraphs.slice(from, starts[i + 1]).join("\n").slice(0, share)}`).join("\n\n");
 }
 

@@ -1,4 +1,5 @@
 import type { Annotation } from "./types";
+import { isIndian } from "@/lib/languages";
 
 export interface Segment {
   text: string;
@@ -44,8 +45,8 @@ export interface PickedText {
   quote: string;
 }
 
-/** A Tamil book can hold paragraphs with no Tamil in them, which need the English font. */
-export const passageLang = (lang: string | undefined, text: string) => (lang === "ta" && !/\p{Script=Tamil}/u.test(text) ? "en" : undefined);
+/** A book in an Indian language can hold paragraphs in English, which need the English font. */
+export const passageLang = (lang: string | undefined, text: string) => (lang && lang !== "en" && !isIndian(text) ? "en" : undefined);
 
 /**
  * The reader's current selection, split by paragraph. Paragraph elements carry `data-p`.

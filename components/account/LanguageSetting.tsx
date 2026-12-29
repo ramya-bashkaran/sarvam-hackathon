@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 export function LanguageSetting({ readerId, language }: { readerId: string; language: Profile["language"] }) {
   const router = useRouter();
@@ -22,10 +23,7 @@ export function LanguageSetting({ readerId, language }: { readerId: string; lang
       <label>
         BookieBee speaks
         <span className="muted small">Select your preferred conversation language.</span>
-        <select value={value} disabled={state === "saving"} onChange={(e) => change(e.target.value as Profile["language"])}>
-          <option value="en">English</option>
-          <option value="ta" lang="ta">தமிழ்</option>
-        </select>
+        <LanguageOptions value={value} disabled={state === "saving"} onChange={(next) => void change(next)} />
       </label>
       <p role="status" className={state === "failed" ? "error" : "muted"}>
         {state === "saved" && "Saved."}

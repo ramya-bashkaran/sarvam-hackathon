@@ -2,6 +2,7 @@ import type { Block, BookFormat, BookLanguage, ParagraphStyle, ParsedBook, Parse
 import { BookError } from "./types";
 import { foldContents, frame, splitAtNumbers } from "./frame";
 import { countWords, textOf } from "./words";
+import { countIn, lettersOf } from "@/lib/languages";
 
 export { countWords, textOf } from "./words";
 
@@ -35,11 +36,15 @@ export function splitLongParagraph(text: string, max = MAX_PARAGRAPH): string[] 
   return parts;
 }
 
+const wordsIn = (text: string, words: string) => text.match(new RegExp(`(?<![\\p{L}\\p{M}])(?:${words})(?![\\p{L}\\p{M}])`, "gu"))?.length ?? 0;
+/** Marathi, Nepali and Sanskrit use the same letters as Hindi. Their commonest small words tell them apart. */
+const isHindi = (text: string) => wordsIn(text, "आहे|आहेत|आणि|नाही|होता|होती|होते|मध्ये|च्या|छ|छन्|थियो|गर्न|अस्ति|इति|एव") <= wordsIn(text, "है|हैं|और|का|की|के|में|को|से|ने|नहीं|था|थी|थे|हूँ|क्या|यह|वह|हो|पर");
+
 export function detectLanguage(text: string): BookLanguage {
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
   if (!letters) return "other";
-  const tamil = text.match(/\p{Script=Tamil}/gu)?.filter((c) => /\p{L}/u.test(c)).length ?? 0;
-  if (tamil / letters > 0.3) return "ta";
+  const main = lettersOf(text);
+  if (main !== "en" && countIn(text.replace(/\P{L}/gu, ""), main) / letters > 0.3) return main === "hi" && !isHindi(text) ? "other" : main;
   const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
   return latin / letters > 0.6 ? "en" : "other";
 }
@@ -52,6 +57,8 @@ const HEADING = new RegExp(
     `^(prologue|epilogue|introduction|preface|foreword|afterword|conclusion)$`,
     `^(அத்தியாயம்|பகுதி|பாகம்|அதிகாரம்|இயல்)\\s*[-:–.]?\\s*\\S{1,20}.{0,80}$`,
     `^(முன்னுரை|முடிவுரை|அணிந்துரை)$`,
+    `^(अध्याय|भाग|खंड|खण्ड|परिच्छेद|అధ్యాయం|భాగం|ప్రకరణం|ಅಧ್ಯಾಯ|ಭಾಗ|ಪ್ರಕರಣ)\\s*[-:–.]?\\s*\\S{1,20}.{0,80}$`,
+    `^(प्रस्तावना|भूमिका|आमुख|उपसंहार|ముందుమాట|పరిచయం|ముగింపు|ಮುನ್ನುಡಿ|ಪೀಠಿಕೆ|ಉಪಸಂಹಾರ)$`,
     `^(?=[ivxlc])(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})\\.\\s+\\S.{0,80}$`,
   ].join("|"),
   "iu",

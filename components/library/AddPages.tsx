@@ -9,6 +9,7 @@ import type { Book } from "@/lib/types";
 import { LanguageChoice, PageRange, PagesProgress, PHOTOS_NOTICE } from "./PagesParts";
 import { Preview } from "./Preview";
 import { useReadPages } from "./useReadPages";
+import type { Language } from "@/lib/languages";
 
 const MOST = 10;
 /** iPhones turn their own photo format into JPEG when it isn't listed here. */
@@ -28,7 +29,7 @@ type Step =
 
 interface Props {
   book: Pick<Book, "id" | "title" | "language" | "chapter_count"> | null;
-  language: "en" | "ta";
+  language: Language;
 }
 
 /** Turns photographs of a printed book into a chapter, or adds scanned pages to a book. */
@@ -105,7 +106,7 @@ export function AddPages({ book, language: usual }: Props) {
     }
   }
 
-  async function readPdf({ file, pdf }: { file: File; pdf: PdfPages }, numbers: number[], chosen: "en" | "ta") {
+  async function readPdf({ file, pdf }: { file: File; pdf: PdfPages }, numbers: number[], chosen: Language) {
     setError("");
     try {
       const { drawPages } = await import("@/lib/books/pictures");

@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { BeeProblem, checkReading, must } from "@/lib/bee/prepare";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
-import { inEnglishLetters, translateAll, TRANSLATOR } from "@/lib/sarvam/translate";
+import { inEnglishLetters, translateAll } from "@/lib/sarvam/translate";
 import { needsWork, sideRequest, type SideAnswer, type SideLine } from "@/lib/side";
 import { getReader } from "@/lib/supabase/server";
 import { explain, problem } from "@/lib/talk/answer";
+import { sideVersion } from "@/lib/sideVersion";
 
 export const maxDuration = 120;
 
@@ -31,7 +31,7 @@ export async function POST(httpRequest: Request) {
     const todo: { paragraph: number; text: string; version: string }[] = [];
     for (const paragraph of asked) {
       const text = row!.paragraphs[paragraph];
-      const version = createHash("sha256").update(`${into === "letters" ? "letters" : TRANSLATOR}\n${text}`).digest("hex").slice(0, 16);
+      const version = sideVersion(text, into);
       const found = saved.find((s) => s.paragraph === paragraph && s.version === version);
       if (found) lines.push({ paragraph, text: found.content });
       else if (needsWork(text, into)) todo.push({ paragraph, text, version });
@@ -45,7 +45,7 @@ export async function POST(httpRequest: Request) {
         const { paragraph, text, version } = next;
         try {
           if (!must(await supabase.rpc("claim_side", { characters: text.length }))) throw new BeeProblem(429, FULL);
-          const made = await (into === "letters" ? inEnglishLetters(text) : translateAll(text, into === "en" ? "en-IN" : "ta-IN"));
+          const made = await (into === "letters" ? inEnglishLetters(text) : translateAll(text, `${into}-IN`));
           const content = made.slice(0, 12_000);
           lines.push({ paragraph, text: content });
           const { error } = await supabase.from("side_texts").insert({ ...key, paragraph, version, content });

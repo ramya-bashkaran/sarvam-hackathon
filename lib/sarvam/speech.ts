@@ -1,6 +1,7 @@
 import "server-only";
 import { call, SarvamError } from "./client";
 import type { Expression } from "./expression";
+import { LANGUAGES, type Language } from "@/lib/languages";
 
 /** Sarvam text to speech. https://docs.sarvam.ai/api-reference/text-to-speech/convert */
 
@@ -8,13 +9,20 @@ import type { Expression } from "./expression";
 export const VOICES = {
   en: { bee: "simran_en_conversation", friend: "dev_en_conversational" },
   ta: { bee: "meenakshi_ta_narration", friend: "gokul_ta_narration" },
-} as const;
+  hi: { bee: "simran_hi_conversation", friend: "kabir_hi_conversational" },
+  te: { bee: "kavitha_te_conversation", friend: "raviteja_te_narration" },
+  kn: { bee: "chaitra_kn_conversation", friend: "chetan_kn_conversation" },
+} as const satisfies Record<Language, unknown>;
 
 /** Who reads the book aloud. After a change, chapters are voiced again in the new voice. */
-export const STORYTELLERS = { en: "chandrika_en_stories", ta: "vijay_ta_narration" } as const;
+export const STORYTELLERS = {
+  en: "chandrika_en_stories", ta: "vijay_ta_narration", hi: "roopa_hi_narration", te: "chiranjeevi_te_stories", kn: "prajwal_kn_narration",
+} as const satisfies Record<Language, string>;
+/** The storytellers for these languages. Goes into the version of saved audio. English and Tamil always count, as they did before the others came, so audio from then is still found. */
+export const tellersFor = (languages: Language[]) => Object.fromEntries(LANGUAGES.filter((l) => l === "en" || l === "ta" || languages.includes(l)).map((l) => [l, STORYTELLERS[l]]));
 
 /** Turns up to 2,500 characters into an MP3. Without an expression, Sarvam uses its own. */
-export async function speak(text: string, language: "en" | "ta", speaker: string, expression?: Expression): Promise<Uint8Array<ArrayBuffer>> {
+export async function speak(text: string, language: Language, speaker: string, expression?: Expression): Promise<Uint8Array<ArrayBuffer>> {
   const json = { text, language_code: `${language}-IN`, model: "bulbul:v4-flash", speaker, output_audio_codec: "mp3", enable_preprocessing: true, ...expression };
   // How to say the names in names.json. Made with scripts/say-names.mjs.
   const names = process.env.SARVAM_DICTIONARY_ID?.trim();

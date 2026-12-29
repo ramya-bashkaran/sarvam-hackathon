@@ -4,6 +4,7 @@ import { getLibrary } from "@/lib/library";
 import { requireReader } from "@/lib/supabase/server";
 import { listSessions } from "@/lib/tutor/session";
 import type { TutorLanguage, TutorLevel } from "@/lib/tutor/types";
+import { asLanguage } from "@/lib/languages";
 
 export const metadata: Metadata = {
   title: "Professor Bee | AI Tutor",
@@ -29,7 +30,7 @@ export default async function TutorPage() {
       : "beginner";
 
   const initialLanguage: TutorLanguage =
-    profile?.language === "ta" ? "ta" : "en";
+    asLanguage(profile?.language);
 
   return (
     <TutorHub

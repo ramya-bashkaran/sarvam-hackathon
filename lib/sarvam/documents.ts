@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { ReadBlock } from "@/lib/books/blocks";
 import { call, SarvamError } from "./client";
+import type { Language } from "@/lib/languages";
 
 /** Sarvam Document AI. It reads pictures of pages. https://docs.sarvam.ai/doc-ai/parse/overview */
 
@@ -22,7 +23,7 @@ const results = z.object({
 });
 
 /** Sends pictures of pages. `id` makes a retry safe: Sarvam won't start or charge for the same job twice. */
-export async function startReading(id: string, pictures: Blob[], language: "en" | "ta"): Promise<string> {
+export async function startReading(id: string, pictures: Blob[], language: Language): Promise<string> {
   const form = new FormData();
   pictures.forEach((picture, i) => form.append("file", new File([picture], `page-${i + 1}.jpg`, { type: "image/jpeg" })));
   form.append("language", `${language}-IN`);

@@ -4,7 +4,8 @@ import { chatJson } from "@/lib/sarvam/client";
 import type { Guide } from "@/lib/talk/guide";
 import type { TalkLine } from "@/lib/talk/types";
 import { MAX_FIELD, MAX_NAME, MAX_SOURCE, type CardDraft } from "./types";
-import { tamilStyle } from "@/lib/tamil";
+import type { Language } from "@/lib/languages";
+import { everyday } from "@/lib/style";
 
 export interface OtherCard {
   id: string;
@@ -15,7 +16,7 @@ export interface OtherCard {
 interface Input {
   book: { title: string; genre: string };
   chapter: { title: string; paragraphs: string[] };
-  language: "en" | "ta";
+  language: Language;
   guide: Guide;
   lines: TalkLine[];
   others: OtherCard[];
@@ -59,14 +60,14 @@ async function writeCard(input: Input, drifted = ""): Promise<CardDraft> {
   const result = await chatJson(
     {
       model: "sarvam-105b",
-      maxTokens: language === "ta" ? 3000 : 1200,
+      maxTokens: language !== "en" ? 3000 : 1200,
       temperature: 0.3,
       messages: [
         {
           role: "system",
           content: [
             "A reader has just talked about a chapter with BookieBee, a friendly bee. Turn what the reader took from it into one small card they can use later. Reply only with the JSON asked for.",
-            language === "ta" ? `Write in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple English.",
+            language !== "en" ? `Write in ${everyday(language)}` : "Write in clear, simple English.",
             "name: a short, memorable name for the idea, at most 6 words.",
             `idea: the idea in one or two sentences, as close as possible to how the reader put it. Write it as a lesson they could use anywhere. Never say "the reader", and leave their example for the example field. ${story ? "For stories and poetry, this is what a choice, event or verse taught them." : ""}`,
             ...(drifted ? [`An earlier try gave this idea, which nobody said and the chapter doesn't show: "${drifted}". Stay closer to the reader's own words and the numbered ideas.`] : []),

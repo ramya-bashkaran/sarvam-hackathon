@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readPages, type PagesRead } from "@/lib/pages/read";
 import { createClient } from "@/lib/supabase/client";
+import type { Language } from "@/lib/languages";
 
 /** Reads pages with Sarvam, and knows how many are left today. */
 export function useReadPages() {
@@ -17,7 +18,7 @@ export function useReadPages() {
   useEffect(() => () => stop.current?.abort(), []);
 
   /** Returns null when the reader stops it. */
-  async function read(pictures: AsyncIterable<Blob>, total: number, language: "en" | "ta"): Promise<PagesRead | null> {
+  async function read(pictures: AsyncIterable<Blob>, total: number, language: Language): Promise<PagesRead | null> {
     const controller = new AbortController();
     stop.current = controller;
     setProgress({ done: 0, total });
