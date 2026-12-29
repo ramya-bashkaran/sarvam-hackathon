@@ -14,6 +14,8 @@ export interface VoiceClassroomProps {
   latestAnswer?: string | null;
   onSpokenQuestion: (text: string) => void;
   isBusy?: boolean;
+  /** Whether the latest answer is whole, so it can be read aloud by itself. */
+  readAloud?: boolean;
   className?: string;
 }
 
@@ -22,6 +24,7 @@ export function VoiceClassroom({
   latestAnswer,
   onSpokenQuestion,
   isBusy = false,
+  readAloud = true,
   className,
 }: VoiceClassroomProps) {
   const [speaking, setSpeaking] = useState(false);
@@ -98,8 +101,8 @@ export function VoiceClassroom({
   useEffect(() => {
     const finished = wasBusyRef.current && !isBusy;
     wasBusyRef.current = isBusy;
-    if (finished && latestAnswer) void speakText(latestAnswer);
-  }, [isBusy, latestAnswer, speakText]);
+    if (finished && readAloud && latestAnswer) void speakText(latestAnswer);
+  }, [isBusy, latestAnswer, readAloud, speakText]);
 
   const recorder = useRecorder({
     seconds: MAX_SECONDS,

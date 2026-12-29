@@ -18,14 +18,15 @@ async function bee(): Promise<HTMLImageElement | null> {
   return image.decode().then(() => image, () => null);
 }
 
-const family = (name: string) => getComputedStyle(document.body).getPropertyValue(name).trim() || "sans-serif";
+/** The font, then the ones for Hindi, Telugu and Kannada letters. */
+const family = (name: string) => [name, "--font-hindi", "--font-telugu", "--font-kannada"].map((n) => getComputedStyle(document.body).getPropertyValue(n).trim()).filter(Boolean).join(", ") || "sans-serif";
 
 /** Draws the card in the book's colours. Everything happens in the browser, and nothing is sent anywhere. */
 async function draw(canvas: HTMLCanvasElement, blocks: Block[], credit: string, colours: Palette, lang: string) {
   const { width, height, margin } = PICTURE;
   const fonts = { name: `700 %px ${family("--font-display")}`, idea: `400 %px ${family("--font-ui")}`, label: `600 %px ${family("--font-ui")}`, text: `400 %px ${family("--font-ui")}` };
   const font = (kind: Block["kind"], size: number) => fonts[kind].replace("%", String(size));
-  // Tamil letters come in their own font files, which load only when they are used.
+  // Indian letters come in their own font files, which load only when they are used.
   await Promise.all([...blocks, { kind: "label" as const, text: `${credit} Readora` }].map(({ kind, text }) => document.fonts.load(font(kind, 40), text))).catch(() => {});
   const icon = await bee();
   canvas.width = width;

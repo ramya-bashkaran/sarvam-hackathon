@@ -64,7 +64,7 @@ describe("Tutor Constants and Metadata", () => {
 
   it("defines supported levels, languages, and roles", () => {
     expect(TUTOR_LEVELS).toEqual(["beginner", "intermediate", "advanced"]);
-    expect(TUTOR_LANGUAGES).toEqual(["en", "ta"]);
+    expect(TUTOR_LANGUAGES).toEqual(["en", "ta", "hi", "te", "kn"]);
     expect(TUTOR_ROLES).toEqual(["reader", "bee"]);
   });
 });

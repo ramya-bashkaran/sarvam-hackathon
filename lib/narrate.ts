@@ -1,19 +1,19 @@
 import type { Fragment } from "./pagination";
+import { type Language, lettersOf } from "@/lib/languages";
 
 /** One stretch of the chapter that is voiced together. */
 export interface Clip {
   text: string;
-  language: "en" | "ta";
+  language: Language;
   /** Which pieces of the book it reads. `at` is where each one starts inside `text`. */
   parts: (Fragment & { at: number })[];
 }
 
 /**
  * The most letters in a clip. Short lines are joined up to this length, so a page of dialogue isn't dozens of requests, and longer paragraphs are cut.
- * Small clips start sooner, and stay under the 30 seconds in which Sarvam can time each word. Tamil takes longer to say.
+ * Small clips start sooner, and stay under the 30 seconds in which Sarvam can time each word. Indian languages take longer to say.
  */
-const LONGEST = { en: 320, ta: 260 };
-const languageOf = (text: string) => (/\p{Script=Tamil}/u.test(text) ? "ta" : "en");
+const LONGEST: Record<Language, number> = { en: 320, ta: 260, hi: 260, te: 260, kn: 260 };
 
 /** Where the last match ends, if it isn't so early that the voice would stop after a few words. */
 const endOf = (text: string, mark: RegExp) => [...text.matchAll(mark)].map((m) => m.index + m[0].length).findLast((end) => end > text.length / 3);
@@ -21,11 +21,11 @@ const endOf = (text: string, mark: RegExp) => [...text.matchAll(mark)].map((m) =
 /** Cuts a long paragraph between sentences. A very long sentence is cut at a comma, or else between words. */
 function pieces(text: string): [number, number][] {
   const cuts: [number, number][] = [];
-  const most = LONGEST[languageOf(text)];
+  const most = LONGEST[lettersOf(text)];
   let start = 0;
   while (text.length - start > most) {
     const window = text.slice(start, start + most);
-    const end = endOf(window, /[.!?…]["'”’)\]]*\s+/gu) ?? endOf(window, /[,;:—]["'”’)\]]*\s+/gu) ?? window.lastIndexOf(" ") + 1;
+    const end = endOf(window, /[.!?…।]["'”’)\]]*\s+/gu) ?? endOf(window, /[,;:—]["'”’)\]]*\s+/gu) ?? window.lastIndexOf(" ") + 1;
     const next = start + (end || most);
     cuts.push([start, next]);
     start = next;
@@ -42,7 +42,7 @@ export function clipsOf(paragraphs: string[]): Clip[] {
       // Marks such as _this_ and *that* would be read out. A space keeps every letter in its place.
       const text = paragraph.slice(start, end).replace(/[*_#|]/g, " ");
       if (!/[\p{L}\p{N}]/u.test(text)) continue;
-      const language = languageOf(text);
+      const language = lettersOf(text);
       const last = clips.at(-1);
       if (last && last.language === language && last.text.length + text.length <= LONGEST[language]) {
         last.parts.push({ paragraph: index, start, end, at: last.text.length + 2 });

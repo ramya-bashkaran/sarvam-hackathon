@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES } from "@/lib/languages";
 
 export const ACTIONS = ["ask", "explain", "simplify", "summarise", "translate"] as const;
 export type BeeAction = (typeof ACTIONS)[number];
@@ -14,7 +15,7 @@ export const beeRequest = z
     action: z.enum(ACTIONS),
     question: z.string().trim().max(MAX_QUESTION).default(""),
     quote: z.string().trim().max(MAX_QUOTE).default(""),
-    language: z.enum(["en", "ta"]).default("en"),
+    language: z.enum(LANGUAGES).default("en"),
     wholeBook: z.boolean().default(false),
     /** Takes longer over the answer. */
     think: z.boolean().default(false),

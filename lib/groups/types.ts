@@ -1,5 +1,6 @@
 import { isExtra } from "@/lib/books/extras";
 import type { ThemeKey } from "@/lib/themes";
+import type { Language } from "@/lib/languages";
 
 export interface Group {
   id: string;
@@ -49,7 +50,7 @@ export interface SharedCard {
   idea: string;
   useWhen: string;
   failsWhen: string;
-  language: "en" | "ta";
+  language: Language;
 }
 export interface Post {
   id: number;

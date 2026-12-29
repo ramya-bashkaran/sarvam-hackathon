@@ -1,6 +1,7 @@
 import type { Block, RawChapter } from "./types";
 import { BEFORE, AFTER, isExtra } from "./extras";
 import { compact, countWords, textOf } from "./words";
+import { CHAPTER_WORD, lettersOf } from "@/lib/languages";
 
 type Paragraph = string | Block;
 
@@ -68,20 +69,20 @@ export function splitAtNumbers(paragraphs: Paragraph[], outer = ""): RawChapter[
   const starts = countingUp(found, (chain) => gapsBetween(chain) >= 120);
   if (!starts.length) return null;
 
-  const tamil = /\p{Script=Tamil}/u.test(paragraphs.slice(0, 200).map(textOf).join(" "));
-  const inside = /^(part|book|section|volume|பாகம்|பகுதி)/i.test(outer) ? `${outer}: ` : "";
+  const word = CHAPTER_WORD[lettersOf(paragraphs.slice(0, 200).map(textOf).join(" "))];
+  const inside = /^(part|book|section|volume|பாகம்|பகுதி|भाग|खंड|భాగం|ಭಾಗ)/i.test(outer) ? `${outer}: ` : "";
   const chapters = starts.map(({ value, index }, i): RawChapter => {
     const rest = paragraphs.slice(index + 1, starts[i + 1]?.index);
     const name = rest[0];
     const named = name && typeof name !== "string" && name.style === "heading" && rest.length > 1 && textOf(name).length <= 90;
-    const title = `${inside}${tamil ? "அத்தியாயம்" : "Chapter"} ${value}`;
+    const title = `${inside}${word} ${value}`;
     return named ? { title: `${title}: ${textOf(name)}`, paragraphs: rest.slice(1) } : { title, paragraphs: rest };
   });
   const before = paragraphs.slice(0, starts[0].index);
   if (before.length) {
     // The first number is often drawn as a picture, so a long beginning before "2" is chapter 1.
     const first = starts[0].value === 2 && wordsIn(before) > 300;
-    chapters.unshift({ title: first ? `${inside}${tamil ? "அத்தியாயம்" : "Chapter"} 1` : outer || "Opening", paragraphs: before });
+    chapters.unshift({ title: first ? `${inside}${word} 1` : outer || "Opening", paragraphs: before });
   }
   return chapters.filter((c) => c.paragraphs.length > 0);
 }

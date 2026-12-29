@@ -2,6 +2,7 @@ import { keywords } from "@/lib/bee/context";
 import { compact } from "@/lib/books/words";
 import { shuffled } from "@/lib/games/puzzles";
 import { KIND_FOR, type BuiltMystery, type MysteryType } from "./types";
+import { isIndian } from "@/lib/languages";
 
 /** What a model writes for a character, clue, riddle or prediction challenge. Every field is always present. */
 export interface RawMystery {
@@ -29,8 +30,8 @@ function leaks(text: string, answer: string): boolean {
 function grounded(text: string, chapter: string): boolean {
   const body = chapter.normalize("NFC").toLowerCase();
   const words = new Set(body.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? []);
-  // Tamil words are cut short for searching, so they are looked for inside words.
-  return keywords(text).some((word) => (/\p{Script=Tamil}/u.test(word) ? body.includes(word) : words.has(word)));
+  // Words in Indian languages are cut short for searching, so they are looked for inside words.
+  return keywords(text).some((word) => (isIndian(word) ? body.includes(word) : words.has(word)));
 }
 
 /**

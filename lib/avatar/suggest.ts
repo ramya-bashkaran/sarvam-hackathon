@@ -17,7 +17,7 @@ export async function suggestTraits(description: string): Promise<Partial<Traits
         {
           role: "system",
           content: [
-            "You turn a reader's description into choices for a cartoon avatar. Reply only with the JSON asked for. The description may be in English or Tamil.",
+            "You turn a reader's description into choices for a cartoon avatar. Reply only with the JSON asked for. The description may be in English, Tamil, Hindi, Telugu or Kannada.",
             "Use only these values:",
             ...TRAIT_KEYS.map((t) => `${t}: ${TRAITS[t].options.join(", ")}`),
             `Choose the closest value for each thing the description says. Use "${UNSAID}" for everything else.`,

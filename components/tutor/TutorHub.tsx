@@ -44,6 +44,8 @@ export function TutorHub({
   const [selectedChapter, setSelectedChapter] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
+  /** The reader stopped the latest answer, so half of it isn't read aloud. */
+  const [stopped, setStopped] = useState(false);
   const [currentTool, setCurrentTool] = useState<string | null>(null);
   /** Goes up with every new lesson, so the voice classroom starts afresh. */
   const [lesson, setLesson] = useState(0);
@@ -148,6 +150,7 @@ export function TutorHub({
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setIsStreaming(true);
+    setStopped(false);
     setCurrentTool(null);
 
     const readerMsgId = crypto.randomUUID();
@@ -288,7 +291,7 @@ export function TutorHub({
 
   const quizMe = () => void ask(stageAsk("quiz", language), "quiz", false, mode, true);
 
-  const latestBeeMessage = [...messages].reverse().find((m) => m.role === "bee")?.content ?? null;
+  const latestBeeMessage = [...messages].reverse().find((m) => m.role === "bee") ?? null;
 
   return (
     <div className={styles.hub}>
@@ -345,7 +348,8 @@ export function TutorHub({
           <VoiceClassroom
             key={lesson}
             language={language}
-            latestAnswer={latestBeeMessage}
+            latestAnswer={latestBeeMessage?.content ?? null}
+            readAloud={!stopped && !latestBeeMessage?.error}
             onSpokenQuestion={(q) => void ask(q)}
             isBusy={isStreaming}
           />
@@ -357,7 +361,10 @@ export function TutorHub({
           currentTool={currentTool}
           onSendMessage={ask}
           onQuiz={quizMe}
-          onStopStreaming={() => abortControllerRef.current?.abort()}
+          onStopStreaming={() => {
+            setStopped(true);
+            abortControllerRef.current?.abort();
+          }}
           onStageSelect={(st) => {
             if (st === "quiz") return quizMe();
             ask(stageAsk(st, language), st);

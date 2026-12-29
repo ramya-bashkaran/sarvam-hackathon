@@ -5,6 +5,7 @@ import { must } from "@/lib/must";
 import type { Question } from "@/lib/sarvam/decide";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TalkLine } from "./types";
+import { ABOUT, type Language } from "@/lib/languages";
 
 /** What we can count ourselves. BookieBee should use about 25 words a turn and ask one question, and the reader should talk more. */
 export function countTalk(lines: TalkLine[]) {
@@ -23,12 +24,12 @@ const QUESTIONS: Record<string, string> = {
   own_life: "Does BookieBee help the reader find an example from the reader's own life?",
   true_to_book: "Is everything BookieBee says about the book supported by the chapter? Its questions and opinions don't count.",
 };
-const TAMIL = "Does BookieBee speak everyday spoken Tamil, the way friends talk, and not formal written Tamil?";
+const natural = (name: string) => `Does BookieBee speak everyday spoken ${name}, the way friends talk, and not formal written ${name}?`;
 
 interface Talk {
   id: string;
   voice: boolean;
-  language: "en" | "ta";
+  language: Language;
   lines: TalkLine[];
   paragraphs: string[];
 }
@@ -38,7 +39,7 @@ export async function rateTalk(supabase: SupabaseClient, talk: Talk) {
   try {
     const chapter = evidence(talk.paragraphs);
     const spoken = talk.lines.map((l) => `${l.role === "bee" ? "BookieBee" : "Reader"}: ${l.content}`).join("\n");
-    const questions = Object.fromEntries(Object.entries({ ...QUESTIONS, ...(talk.language === "ta" && { natural: TAMIL }) })
+    const questions = Object.fromEntries(Object.entries({ ...QUESTIONS, ...(talk.language !== "en" && { natural: natural(ABOUT[talk.language].name) }) })
       .filter(([key]) => chapter || key !== "true_to_book")
       .map(([key, instructions]): [string, Question] => [key, { type: "noul", instructions }]));
     const chances = await ask(supabase, { ...(chapter && { chapter }), conversation: spoken }, questions);

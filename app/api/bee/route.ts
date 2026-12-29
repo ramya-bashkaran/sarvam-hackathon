@@ -1,12 +1,13 @@
-import { detectLanguage, splitLongParagraph } from "@/lib/books/text";
+import { splitLongParagraph } from "@/lib/books/text";
 import { BeeProblem, checkReading, prepareChat } from "@/lib/bee/prepare";
 import { beeRequest, readSources, usedSources, type BeeRequest, type Source } from "@/lib/bee/types";
 import { answerWithLooks } from "@/lib/bee/look";
 import { fits } from "@/lib/check";
 import { sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
-import { translate } from "@/lib/sarvam/translate";
+import { type Target, translate } from "@/lib/sarvam/translate";
 import { streamEvents } from "@/lib/bee/stream";
 import { getReader } from "@/lib/supabase/server";
+import { isIndian } from "@/lib/languages";
 
 /** "Go deeper" can take over a minute. */
 export const maxDuration = 120;
@@ -61,7 +62,8 @@ export async function POST(httpRequest: Request) {
           onSources: (more) => send({ type: "sources", sources: more }),
         }));
       } else {
-        const target = detectLanguage(request.quote) === "ta" ? "en-IN" : "ta-IN";
+        // An Indian language becomes English. English becomes the reader's language, or Tamil if that is English too.
+        const target: Target = isIndian(request.quote) ? "en-IN" : `${request.language === "en" ? "ta" : request.language}-IN`;
         for (const part of splitLongParagraph(request.quote, 900)) {
           const text = `${answer ? " " : ""}${await translate(part, target, signal)}`;
           answer += text;

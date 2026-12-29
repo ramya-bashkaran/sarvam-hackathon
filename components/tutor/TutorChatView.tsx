@@ -27,6 +27,7 @@ import {
   StopIcon,
   TutorStageIcon,
 } from "./TutorIcons";
+import { ABOUT, LANGUAGES, UNCHECKED } from "@/lib/languages";
 import styles from "./TutorChatView.module.css";
 
 export interface ChatMessage {
@@ -262,8 +263,7 @@ export function TutorChatView({
             <option value="advanced">Advanced</option>
           </select>
           <select aria-label="Language" value={language} onChange={(e) => onLanguageChange(e.target.value as TutorLanguage)}>
-            <option value="en">English</option>
-            <option value="ta">தமிழ்</option>
+            {LANGUAGES.map((l) => <option key={l} value={l} lang={l}>{ABOUT[l].own}{UNCHECKED.includes(l) ? " · New" : ""}</option>)}
           </select>
         </div>
 

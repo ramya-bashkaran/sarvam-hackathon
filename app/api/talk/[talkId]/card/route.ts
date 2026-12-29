@@ -11,13 +11,14 @@ import { explain, problem } from "@/lib/talk/answer";
 import { getGuide } from "@/lib/talk/guide";
 import { rateTalk } from "@/lib/talk/rate";
 import type { TalkLine } from "@/lib/talk/types";
+import type { Language } from "@/lib/languages";
 
 export const maxDuration = 120;
 
 interface Talk {
   book_id: string;
   chapter_position: number;
-  language: "en" | "ta";
+  language: Language;
   voice_at: string | null;
   talk_lines: TalkLine[];
   card_drafts: { content: CardDraft } | null;

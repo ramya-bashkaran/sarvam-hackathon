@@ -5,6 +5,7 @@ import { BEFORE } from "@/lib/books/extras";
 import type { ParagraphStyle } from "@/lib/books/types";
 import { requireReader } from "@/lib/supabase/server";
 import type { Annotation, LibraryItem } from "@/lib/types";
+import { asLanguage } from "@/lib/languages";
 
 export const metadata: Metadata = { title: "Reading" };
 
@@ -46,7 +47,7 @@ export default async function ReadPage({ params, searchParams }: PageProps<"/rea
       styles={(chapter.data.styles ?? {}) as Record<string, ParagraphStyle>}
       initialAnnotations={annotations.data as Annotation[]}
       readerId={reader.id}
-      language={profile.data?.language === "ta" || (!profile.data && entry.data.books.language === "ta") ? "ta" : "en"}
+      language={asLanguage(profile.data?.language ?? entry.data.books.language)}
       startAt={passage ?? (position === entry.data.chapter_position ? entry.data.paragraph : 0)}
       visiting={passage !== null}
       tour={tour === "1" && passage === null}

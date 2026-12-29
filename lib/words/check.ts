@@ -1,5 +1,6 @@
 import { letters } from "@/lib/games/puzzles";
 import type { ChapterWord } from "@/lib/games/types";
+import { isIndian } from "@/lib/languages";
 
 const tidy = (text: string, max: number) => text.replace(/\s*\[[\d,\s]+\]/g, "").replace(/[*#_`"“”]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 export const MIN_WORDS = 6;
@@ -15,7 +16,7 @@ export function checkWords(raw: { word: string; meaning: string; clue: string }[
     const clue = tidy(item.clue, 300);
     const size = letters(word).length;
     // Letters only: a phrase or a hyphen can't be spelt with tiles.
-    if (!/^[\p{L}\p{M}]+$/u.test(word) || size < (/\p{Script=Tamil}/u.test(word) ? 2 : 3) || size > 12 || meaning.length < 3 || meaning.length > 80 || clue.length < 5 || clue.length > 180) continue;
+    if (!/^[\p{L}\p{M}]+$/u.test(word) || size < (isIndian(word) ? 2 : 3) || size > 12 || meaning.length < 3 || meaning.length > 80 || clue.length < 5 || clue.length > 180) continue;
     const whole = new RegExp(`(?<![\\p{L}\\p{M}])${word}(?![\\p{L}\\p{M}])`, "u");
     const paragraph = texts.findIndex((t) => whole.test(t));
     const stem = word.slice(0, Math.max(4, word.length - 2));

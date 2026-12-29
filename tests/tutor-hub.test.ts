@@ -118,6 +118,16 @@ describe("a lesson with Professor Bee", () => {
     expect(box.querySelector("textarea")!.value).toBe("Who is he?");
   });
 
+  it("offers all five languages, and asks in the one that is chosen", async () => {
+    await open();
+    expect([...box.querySelectorAll<HTMLOptionElement>("[aria-label='Language'] option")].map((o) => o.value)).toEqual(["en", "ta", "hi", "te", "kn"]);
+    await choose("[aria-label='Language']", "te");
+    await type("ఆకాశం నీలంగా ఎందుకు ఉంటుంది?");
+    await press("Real-world Analogy");
+    expect(sent.map((s) => s.language)).toEqual(["te", "te"]);
+    expect(sent[1].message).toMatch(/^[\u0C00-\u0C7F\s.?,-]+$/);
+  });
+
   it("speaks for a Tamil reader in Tamil", async () => {
     await open({ initialLanguage: "ta" });
     await type("வானம் ஏன் நீலம்?");
@@ -152,6 +162,28 @@ describe("a lesson with Professor Bee", () => {
     expect(said).toHaveLength(2);
     await act(async () => root.render(null));
     expect(pause).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read half an answer aloud after the reader presses Stop", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      urls.push(url);
+      return new Response(new ReadableStream({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: "text", text: "Half an" })}\n\n`));
+          init!.signal!.addEventListener("abort", () => stream.error(new Error("stopped")));
+        },
+      }));
+    }));
+    await open();
+    await way("voice");
+    await type("Why do we dream?");
+    await act(async () => {});
+    expect(box.textContent).toContain("Half an");
+    await press("Stop");
+    await act(async () => {});
+    expect(box.querySelector("textarea")!.disabled).toBe(false);
+    expect(urls).toEqual(["/api/tutor"]);
   });
 
   it("does not read aloud outside the voice classroom", async () => {

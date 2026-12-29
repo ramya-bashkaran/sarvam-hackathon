@@ -4,6 +4,7 @@ import { GameRoom } from "@/components/games/GameRoom";
 import { Arcade } from "@/components/play/Arcade";
 import { ABOUT, GAMES, type GameKind } from "@/lib/games/types";
 import { requireReader } from "@/lib/supabase/server";
+import { asLanguage } from "@/lib/languages";
 
 interface Props {
   params: Promise<{ kind: string }>;
@@ -22,5 +23,5 @@ export default async function GamePage({ params, searchParams }: Props) {
   const { supabase, reader } = await requireReader();
   if (ABOUT[kind].words && (!book || !/^\d{1,3}$/.test(chapter ?? ""))) redirect("/play");
   const { data } = await supabase.from("profiles").select("language").eq("id", reader.id).maybeSingle();
-  return <Arcade><GameRoom kind={kind} bookId={book} chapter={chapter === undefined ? undefined : Number(chapter)} preferred={data?.language === "ta" ? "ta" : "en"} /></Arcade>;
+  return <Arcade><GameRoom kind={kind} bookId={book} chapter={chapter === undefined ? undefined : Number(chapter)} preferred={asLanguage(data?.language)} /></Arcade>;
 }

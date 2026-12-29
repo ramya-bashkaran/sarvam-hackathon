@@ -10,12 +10,14 @@ import { hear, MAX_LINES, MAX_REPLY, type TalkLine, type TalkStart } from "@/lib
 import type { ThemeKey } from "@/lib/themes";
 import { untilReady } from "./ready";
 import { checkMicrophone, useVoice, type VoiceEnd } from "./useVoice";
+import { type Language, ON_CALLS } from "@/lib/languages";
+import { LanguageTabs } from "@/components/LanguagePicker";
 
 interface Props {
   bookId: string;
   chapter: number;
   chapterTitle: string;
-  language: "en" | "ta";
+  language: Language;
   isStudy: boolean;
   outfit: ThemeKey;
   onKept?: (cardId: string) => void;
@@ -38,6 +40,9 @@ const TURN = { off: "", connecting: "Connecting…", listening: "Your turn. I'm 
 const IDEAS = {
   en: ["I was surprised when…", "It reminds me of…", "Ask me something easier"],
   ta: ["எனக்கு ஆச்சரியமாக இருந்தது…", "இது எனக்கு நினைவுபடுத்துவது…", "எளிதாக ஒரு கேள்வி கேளுங்கள்"],
+  hi: ["मुझे हैरानी हुई जब…", "इससे मुझे याद आता है…", "थोड़ा आसान सवाल पूछिए"],
+  te: ["నాకు ఆశ్చర్యం కలిగించింది…", "ఇది నాకు గుర్తు చేసేది…", "కొంచెం సులభమైన ప్రశ్న అడగండి"],
+  kn: ["ನನಗೆ ಆಶ್ಚರ್ಯವಾಗಿದ್ದು…", "ಇದು ನನಗೆ ನೆನಪಿಸುವುದು…", "ಸ್ವಲ್ಪ ಸುಲಭವಾದ ಪ್ರಶ್ನೆ ಕೇಳಿ"],
 };
 const QUIET_FOR = 7000;
 
@@ -213,6 +218,8 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
     setPhase("start");
   }
 
+  /** Live calls speak fewer languages than typing does. */
+  const calls = ON_CALLS.includes(language);
   const live = phase === "voice" && voice.state !== "off";
   const spoken = lines.some((l) => l.role === "reader");
   const full = lines.length >= MAX_LINES;
@@ -224,12 +231,9 @@ export function Talk({ bookId, chapter, chapterTitle, language: preferred, isStu
         <div className="talk-start">
           <Bee outfit={outfit} size={120} />
           <p>BookieBee asks one question about <strong>{chapterTitle}</strong>, then helps you find an idea you can use.</p>
-          <div className="tabs" role="group" aria-label="Talk in">
-            <button aria-pressed={language === "en"} disabled={busy !== null} onClick={() => setLanguage("en")}>English</button>
-            <button aria-pressed={language === "ta"} disabled={busy !== null} lang="ta" onClick={() => setLanguage("ta")}>தமிழ்</button>
-          </div>
-          <button className="button big" disabled={busy !== null} onClick={() => void begin("voice")}>{busy === "voice" ? "Getting ready…" : "Talk out loud"}</button>
-          <button className="button quiet" disabled={busy !== null} onClick={() => void begin("type")}>{busy === "type" ? "Getting ready…" : "Talk by typing"}</button>
+          <LanguageTabs label="Talk in" value={language} disabled={busy !== null} onChange={setLanguage} />
+          {calls && <button className="button big" disabled={busy !== null} onClick={() => void begin("voice")}>{busy === "voice" ? "Getting ready…" : "Talk out loud"}</button>}
+          <button className={calls ? "button quiet" : "button big"} disabled={busy !== null} onClick={() => void begin("type")}>{busy === "type" ? "Getting ready…" : "Talk by typing"}</button>
           {message && <p className="error" role="alert">{message}</p>}
           <p className="muted small">When you talk out loud, your voice goes to Sarvam AI, which may keep a recording. BookieBee also sees your highlights and notes in this chapter, and the names of your latest cards. A call lasts up to 5 minutes. Only you can see the conversation in Readora, and you can delete it here.</p>
           {isStudy && <p className="muted small">BookieBee explains this book. It doesn&apos;t give medical advice.</p>}

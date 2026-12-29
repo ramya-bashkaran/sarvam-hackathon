@@ -1,4 +1,5 @@
 import type { ThemeKey } from "@/lib/themes";
+import type { Language } from "@/lib/languages";
 
 /** The parts of a card a reader writes or edits. */
 export interface CardFields {
@@ -29,7 +30,7 @@ export interface Card extends CardFields {
   book_title: string;
   chapter_position: number;
   chapter_title: string;
-  language: "en" | "ta";
+  language: Language;
   source_paragraph: number | null;
   source_quote: string;
   created_at: string;

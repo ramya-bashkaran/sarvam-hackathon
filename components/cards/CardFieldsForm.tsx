@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { SayIt } from "@/components/voice/SayIt";
 import { MAX_FIELD, MAX_NAME, type CardFields } from "@/lib/cards/types";
+import type { Language } from "@/lib/languages";
 
 const FIELDS: { key: keyof CardFields; label: string; hint: string; rows: number }[] = [
   { key: "name", label: "Name", hint: "A few words you'll remember", rows: 1 },
@@ -14,7 +15,7 @@ const FIELDS: { key: keyof CardFields; label: string; hint: string; rows: number
 
 interface Props {
   initial: CardFields;
-  language: "en" | "ta";
+  language: Language;
   saveLabel: string;
   /** Asks for the reader's own example when the talk didn't bring one up. */
   askExample?: boolean;

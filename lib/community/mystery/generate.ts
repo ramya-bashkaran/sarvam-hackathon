@@ -11,6 +11,7 @@ import { buildOrdering, buildWord } from "./build";
 import { isWritten } from "./check";
 import { MYSTERY_TYPES, pickDifficulty, pickType, type BuiltMystery, type MysteryChallenge, type MysteryDifficulty, type MysteryType } from "./types";
 import { chapterText, isRepeat, readable, writeMystery } from "./write";
+import { asLanguage } from "@/lib/languages";
 
 interface Book { title: string; author: string; language: string; chapter_count: number }
 interface Entry {
@@ -33,7 +34,7 @@ async function written(
   const text = chapterText(chapter.paragraphs);
   for (let attempt = 1; attempt <= TRIES_PER_CHAPTER; attempt++) {
     try {
-      const made = await writeMystery({ type, book: entry.books, chapterTitle: chapter.title, text, difficulty, language: entry.books.language === "ta" ? "ta" : "en" });
+      const made = await writeMystery({ type, book: entry.books, chapterTitle: chapter.title, text, difficulty, language: asLanguage(entry.books.language) });
       if (!(await isRepeat(readable(made), recent))) return made;
     } catch (error) {
       console.error(`Mystery ${type} could not be written`, (error as Error).message);

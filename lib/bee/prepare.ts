@@ -119,7 +119,7 @@ export async function prepareChat(
     chat: {
       model: summary || request.think ? "sarvam-105b" : "sarvam-105b-conversations",
       think: request.think,
-      maxTokens: request.think ? MOST_TOKENS : request.language === "ta" ? 2000 : 1000,
+      maxTokens: request.think ? MOST_TOKENS : request.language !== "en" ? 2000 : 1000,
       messages: buildMessages({ request, book: reading.book, chapterTitle: chapter.title, lastChapter, level, passages: text, history, canLook }),
     },
   };

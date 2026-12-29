@@ -5,9 +5,10 @@ import { aroundFocus, budgetFor, numberPassages } from "@/lib/bee/context";
 import type { Reading } from "@/lib/bee/prepare";
 import { chatJson } from "@/lib/sarvam/client";
 import { ask, evidence } from "@/lib/check";
-import { agrees, askWhich, goodQuestions, MIN_QUESTIONS, pickQuiz, type Checked, type Good } from "./check";
+import { type Checked, type Good, MIN_QUESTIONS, TRUTH, agrees, askWhich, goodQuestions, pickQuiz } from "./check";
 import { GAP, type Difficulty } from "./types";
-import { tamilStyle } from "@/lib/tamil";
+import { type Language, lettersOf } from "@/lib/languages";
+import { everyday } from "@/lib/style";
 
 const written = z.object({
   type: z.enum(["choice", "truth", "blank"]), question: z.string(), options: z.array(z.string()), answer: z.string(), passage: z.number(), why: z.string(),
@@ -23,7 +24,7 @@ const HOW_HARD: Record<Difficulty, string> = {
 
 /** Writes a quiz about one chapter. Only this chapter is sent, so nothing later in the book can slip in. */
 export async function writeQuiz(supabase: SupabaseClient, { book, chapter, language, difficulty, before }: {
-  book: Reading["book"]; chapter: { title: string; paragraphs: string[] }; language: "en" | "ta"; difficulty: Difficulty;
+  book: Reading["book"]; chapter: { title: string; paragraphs: string[] }; language: Language; difficulty: Difficulty;
   /** Questions the reader has already had. */
   before: string[];
 }): Promise<Checked> {
@@ -33,14 +34,14 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
   const passages = new Map(sources.map((s) => [s.label, { paragraph: s.paragraph, text: chapter.paragraphs[s.paragraph] }]));
 
   // A quiz in another language than the book can't share words with it, so each question brings a quote instead, and no gap is filled with a word from the book.
-  const across = /\p{Script=Tamil}/u.test(sample) !== (language === "ta");
+  const across = lettersOf(sample) !== language;
   const shape = across ? answerWithProof : answer;
 
   let good: Good[] = [];
   await chatJson(
     {
       model: "sarvam-105b",
-      maxTokens: language === "ta" ? 4000 : 2600,
+      maxTokens: language !== "en" ? 4000 : 2600,
       temperature: 0.5,
       fewerWillDo: true,
       messages: [
@@ -48,13 +49,13 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
           role: "system",
           content: [
             "You write a short quiz for a reader who has just finished one chapter of a book. Reply only with the JSON asked for.",
-            language === "ta" ? `Write every question, option and reason in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple English.",
+            language !== "en" ? `Write every question, option and reason in ${everyday(language)}` : "Write in clear, simple English.",
             across
               ? "questions: exactly 7. Five of type choice and two of type truth, none of type blank. Spread them over the whole chapter."
               : "questions: exactly 8. Four of type choice, two of type blank and two of type truth. Spread them over the whole chapter.",
             "choice: a question with 4 short options, only one of them right. The options are alike in length and style.",
             ...(across ? [] : [`blank: one sentence from the passage with one important word or name replaced by ${GAP}, and 4 options of the same kind. Copy the right word exactly from the passage.`]),
-            `truth: a statement that is clearly true or clearly false according to the passage. Leave options empty. answer is ${language === "ta" ? "சரி or தவறு" : "True or False"}. Make one true and one false.`,
+            `truth: a statement that is clearly true or clearly false according to the passage. Leave options empty. answer is ${TRUTH[language].join(" or ")}. Make one true and one false.`,
             "answer: the right option, copied exactly.",
             "passage: the number of the one passage that proves the answer.",
             ...(across ? ["proof: 5 to 15 words in a row that prove the answer, copied letter by letter from that passage in the book's own language. Never translate them."] : []),

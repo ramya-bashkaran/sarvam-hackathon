@@ -7,11 +7,12 @@ import { isExtra } from "@/lib/books/extras";
 import type { ChapterWord } from "@/lib/games/types";
 import { chatJson, sarvamIsReady, SarvamError } from "@/lib/sarvam/client";
 import { checkWords } from "./check";
+import { ABOUT, type Language } from "@/lib/languages";
 
 const answer = z.object({ words: z.array(z.object({ word: z.string(), meaning: z.string(), clue: z.string() })) });
 
 /** Eight useful words from a chapter, for games and flashcards. Written once, then reused. */
-export async function getWords(supabase: SupabaseClient, where: { bookId: string; chapter: number; language: "en" | "ta" }, reading: Reading): Promise<ChapterWord[]> {
+export async function getWords(supabase: SupabaseClient, where: { bookId: string; chapter: number; language: Language }, reading: Reading): Promise<ChapterWord[]> {
   const key = { book_id: where.bookId, chapter_position: where.chapter, language: where.language };
   const saved = must(await supabase.from("chapter_words").select("words").match(key).order("created_at").limit(1)) as { words: ChapterWord[] }[];
   if (saved[0]) return saved[0].words;
@@ -24,7 +25,7 @@ export async function getWords(supabase: SupabaseClient, where: { bookId: string
 
   const sample = chapter.paragraphs.slice(0, 20).join(" ").slice(0, 4000);
   const { from, to } = aroundFocus(chapter.paragraphs, 0, Math.min(40_000, budgetFor(sample, "chapter")));
-  const help = where.language === "ta" ? "simple, everyday Tamil, in Tamil script" : "simple English";
+  const help = where.language !== "en" ? `simple, everyday ${ABOUT[where.language].name}, in ${ABOUT[where.language].script} script` : "simple English";
   let words: ChapterWord[] | null = null;
   await chatJson(
     {

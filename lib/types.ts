@@ -1,6 +1,7 @@
 import type { BookFormat, BookLanguage } from "./books";
 import type { FavouriteGenre } from "./genres";
 import type { ThemeKey } from "./themes";
+import type { Language } from "@/lib/languages";
 
 export type Shelf = "want" | "reading" | "finished";
 
@@ -52,7 +53,7 @@ export interface Profile {
   id: string;
   display_name: string;
   level: "beginner" | "experienced";
-  language: "en" | "ta";
+  language: Language;
   daily_minutes: number;
   favourite_genres: FavouriteGenre[];
   /** Avatar choices, or null until the reader makes one. Read them with `toTraits`. */

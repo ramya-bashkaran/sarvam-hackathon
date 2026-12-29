@@ -71,7 +71,7 @@ export async function POST(httpRequest: Request) {
         }
       }
       const { answer, cut } = await runTutor(
-        { model: request.think ? "sarvam-105b" : "sarvam-105b-conversations", think: request.think, maxTokens: request.think ? MOST_TOKENS : lesson.language === "ta" ? 2000 : 1000, messages },
+        { model: request.think ? "sarvam-105b" : "sarvam-105b-conversations", think: request.think, maxTokens: request.think ? MOST_TOKENS : lesson.language !== "en" ? 2000 : 1000, messages },
         signal,
         { bookPassages: search },
         {

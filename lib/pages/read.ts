@@ -1,6 +1,7 @@
 import { fromSarvam, type ReadBlock } from "@/lib/books/blocks";
 import type { PageBlock } from "@/lib/books/layout";
 import { MAX_BATCH_BYTES, PAGES_PER_JOB } from "./limits";
+import type { Language } from "@/lib/languages";
 
 export interface PagesRead {
   /** One entry for each picture, in order. Null where nothing could be read. */
@@ -11,7 +12,7 @@ export interface PagesRead {
 
 interface Options {
   total: number;
-  language: "en" | "ta";
+  language: Language;
   signal: AbortSignal;
   onProgress: (done: number) => void;
 }

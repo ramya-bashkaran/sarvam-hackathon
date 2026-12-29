@@ -10,6 +10,7 @@ import { DriveModal } from "./DriveModal";
 import { PageRange, PAGES_NOTICE, PagesProgress } from "./PagesParts";
 import { Preview } from "./Preview";
 import { useReadPages } from "./useReadPages";
+import { type Language, asLanguage } from "@/lib/languages";
 
 type Step =
   | { name: "choose"; error?: string }
@@ -71,7 +72,7 @@ export function AddBook({ drive }: { drive?: DriveNotice }) {
   }
 
   /** Has Sarvam read some pages, then builds the book again with them in place. */
-  async function readAgain(from: Extract<Step, { name: "scanned" | "check" }>, numbers: number[], language: "en" | "ta") {
+  async function readAgain(from: Extract<Step, { name: "scanned" | "check" }>, numbers: number[], language: Language) {
     const pdf = from.name === "scanned" ? from.pdf : from.book.pdf;
     if (!pdf) return;
     const before = from.name === "check" ? { ...from, choosing: false, error: undefined } : { ...from, error: undefined };
@@ -123,7 +124,7 @@ export function AddBook({ drive }: { drive?: DriveNotice }) {
     const busy = step.name === "saving" || progress !== null;
     const untidy = book.untidyPages ?? [];
     const now = untidy.slice(0, left ?? 0);
-    const usual = book.language === "ta" ? "ta" : "en";
+    const usual = asLanguage(book.language);
     return (
       <form className="card stack" onSubmit={(event) => { event.preventDefault(); void save({ ...book, title: book.title.trim(), author: book.author.trim() }, file); }}>
         <h2>Does this look right?</h2>

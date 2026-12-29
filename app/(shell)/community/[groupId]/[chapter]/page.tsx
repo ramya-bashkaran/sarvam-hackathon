@@ -5,6 +5,7 @@ import { Discussion } from "@/components/groups/Discussion";
 import { loadGroup } from "@/lib/groups/load";
 import type { Post } from "@/lib/groups/types";
 import { requireReader } from "@/lib/supabase/server";
+import { asLanguage } from "@/lib/languages";
 
 export const metadata: Metadata = { title: "Discussion" };
 
@@ -30,7 +31,7 @@ export default async function DiscussionPage({ params }: { params: Promise<{ gro
       {talk.data === null ? (
         <p className="notice">This discussion opens when you reach the chapter. {group.myBookId && <Link href={`/read/${group.myBookId}`}>Keep reading</Link>}</p>
       ) : (
-        <Discussion key={at} groupId={groupId} chapter={at} initial={talk.data as Post[]} cards={(cards.data ?? []) as { id: string; name: string }[]} isAdmin={group.isAdmin} language={profile.data?.language === "ta" ? "ta" : "en"} />
+        <Discussion key={at} groupId={groupId} chapter={at} initial={talk.data as Post[]} cards={(cards.data ?? []) as { id: string; name: string }[]} isAdmin={group.isAdmin} language={asLanguage(profile.data?.language)} />
       )}
     </>
   );

@@ -16,12 +16,14 @@ import { Match } from "./Match";
 import { NumberGame } from "./NumberGame";
 import { Reflex } from "./Reflex";
 import styles from "./GameRoom.module.css";
+import type { Language } from "@/lib/languages";
+import { LanguageOptions } from "@/components/LanguagePicker";
 
 interface Props {
   kind: GameKind;
   bookId?: string;
   chapter?: number;
-  preferred: "en" | "ta";
+  preferred: Language;
 }
 
 interface Sparkle {
@@ -155,16 +157,7 @@ export function GameRoom({ kind, bookId, chapter, preferred }: Props) {
             {about.words && (
               <label className={styles.languagePicker}>
                 <span>Meanings and clues in</span>
-                <select
-                  value={language}
-                  disabled={busy}
-                  onChange={(e) => setLanguage(e.target.value as "en" | "ta")}
-                >
-                  <option value="en">English</option>
-                  <option value="ta" lang="ta">
-                    தமிழ் (Tamil)
-                  </option>
-                </select>
+                <LanguageOptions value={language} disabled={busy} onChange={setLanguage} />
               </label>
             )}
 
