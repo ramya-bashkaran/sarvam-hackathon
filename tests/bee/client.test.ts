@@ -58,6 +58,16 @@ describe("JSON answers", () => {
     await expect(chatJson({ ...chat, maxTokens: 4000 }, "x", shape)).rejects.toMatchObject({ code: "invalid" });
     expect(limits()).toEqual([4000, 4096]);
   });
+  it("keeps the finished items of a list that ran out of room, without asking again", async () => {
+    const list = z.object({ ideas: z.array(z.object({ idea: z.string(), passage: z.number() })).min(1) });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stuck = () => Response.json({ choices: [{ message: { content: `{"ideas": [{"idea": "Share.", "passage": 8}, {"idea": "Be kind.", "passage": 14.${"0".repeat(900)}` }, finish_reason: "length" }] });
+    fetchMock.mockImplementation(async () => stuck());
+    expect(await chatJson({ ...chat, fewerWillDo: true }, "x", list)).toEqual({ ideas: [{ idea: "Share.", passage: 8 }, { idea: "Be kind.", passage: 14 }] });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.join()).not.toMatch(/Share|kind/);
+    await expect(chatJson(chat, "x", list)).rejects.toMatchObject({ code: "invalid" });
+  });
   it("keeps the same room when the answer was only the wrong shape", async () => {
     fetchMock.mockImplementationOnce(async () => answer("nonsense")).mockImplementationOnce(async () => answer('{"ok": true}'));
     await chatJson({ ...chat, maxTokens: 700 }, "x", shape);

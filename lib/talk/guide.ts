@@ -73,6 +73,7 @@ async function writeGuide(supabase: SupabaseClient, book: Reading["book"], chapt
       model: "sarvam-105b",
       maxTokens: language === "ta" ? 3500 : 1800,
       temperature: 0.4,
+      fewerWillDo: true,
       messages: [
         {
           role: "system",

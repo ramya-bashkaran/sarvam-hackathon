@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { faultIn, readJson, salvage, type Shape } from "./json";
+import { around, faultIn, finished, readJson, salvage, type Shape } from "./json";
 
 /** The only place that talks to Sarvam. Documentation: https://docs.sarvam.ai */
 
@@ -35,6 +35,8 @@ export interface ChatRequest {
   signal?: AbortSignal;
   /** Thinks before it answers. Slower, and the thinking uses up maxTokens too. Only sarvam-105b can. */
   think?: boolean;
+  /** The answer is a list where fewer items will do. If it runs out of room, the finished ones are kept. */
+  fewerWillDo?: boolean;
   /** Tools the model may ask for while it streams. `onCall` hears what it asked for. */
   tools?: Tool[];
   /** False when the model must answer now, with what its tools have given it. */
@@ -165,6 +167,18 @@ export async function chatJson<T extends z.ZodType>(request: ChatRequest, name: 
     } catch (error) {
       // Only broken JSON is worth saving. Good JSON with a wrong answer in it is asked for again.
       const fault = written && !cut ? faultIn(written) : null;
+      if (written && cut) {
+        const kept = request.fewerWillDo ? finished(written).flatMap((text) => {
+          try {
+            const read = schema.safeParse(JSON.parse(text));
+            return read.success ? [read.data] : [];
+          } catch {
+            return [];
+          }
+        })[0] : undefined;
+        console.warn(`Sarvam's JSON for ${name} ran out of room, and ${kept ? "its finished part was kept" : "was lost"}. It ended with`, around(written, `position ${written.length}`));
+        if (kept) return kept;
+      }
       if (fault) {
         const saved = schema.safeParse(attemptToSave(written, shape as Shape));
         console.warn(`Sarvam's JSON for ${name} was broken, and ${saved.success ? "saved" : "lost"}.`, fault);
