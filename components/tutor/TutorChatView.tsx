@@ -12,6 +12,7 @@ import {
 import { useRecorder } from "@/components/voice/useRecorder";
 import { hearQuestion } from "@/lib/tutor/hear";
 import { MAX_SECONDS } from "@/lib/voice";
+import { LessonText } from "./LessonText";
 import { ProfessorBee, type ProfessorBeeAction } from "./ProfessorBee";
 import { QuizCard } from "./QuizCard";
 import { StageCard } from "./StageCard";
@@ -156,10 +157,10 @@ export function TutorChatView({
                   stage={m.stage}
                   onNextStage={(next) => onStageSelect?.(next)}
                 >
-                  <p>{m.content}</p>
+                  <LessonText>{m.content}</LessonText>
                 </StageCard>
               ) : m.content && (
-                <div className={styles.bubble}>{m.content}</div>
+                <div className={styles.bubble}><LessonText>{m.content}</LessonText></div>
               )}
 
               {m.error && <div className={styles.errorBanner}>{m.error.replace("BookieBee", "Professor Bee")}</div>}

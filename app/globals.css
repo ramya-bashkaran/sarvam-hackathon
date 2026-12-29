@@ -1456,3 +1456,8 @@ p.spread { max-width: none; }
   .loved .lv-saved { gap: 0.6rem; padding: 0.7rem; }
   .loved .lv-buttons .lv-btn { flex: 1 1 8rem; }
 }
+
+/* The situation stays clear of the bar at the top, and gets the width on a phone. */
+.recall { scroll-margin-top: 5rem; }
+.panel .recall { scroll-margin-top: 0.5rem; }
+@media (max-width: 30rem) { .recall-ask .bee { width: 3.25rem; height: auto; } }
