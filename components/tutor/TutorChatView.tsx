@@ -14,7 +14,6 @@ import {
   type TutorStage,
 } from "@/lib/tutor/types";
 import { useRecorder } from "@/components/voice/useRecorder";
-import { stageAsk } from "@/lib/tutor/asks";
 import { hearQuestion } from "@/lib/tutor/hear";
 import { MAX_SECONDS } from "@/lib/voice";
 import { LessonText } from "./LessonText";
@@ -23,15 +22,9 @@ import { QuizCard } from "./QuizCard";
 import { StageCard } from "./StageCard";
 import {
   BrainIcon,
-  BridgeIcon,
   GearIcon,
-  GlobeIcon,
-  HelpCircleIcon,
   MicrophoneIcon,
-  RefreshIcon,
-  RulerIcon,
   StopIcon,
-  TargetIcon,
   TutorStageIcon,
 } from "./TutorIcons";
 import styles from "./TutorChatView.module.css";
@@ -65,16 +58,6 @@ export interface TutorChatViewProps {
   onLanguageChange: (language: TutorLanguage) => void;
   className?: string;
 }
-
-const DEFAULT_CHIPS = [
-  { label: "Give me an analogy", text: "Can you explain this with a real-world analogy?", stage: "analogy" as TutorStage, Icon: BridgeIcon },
-  { label: "Technical depth", text: "How does this work in technical detail under the hood?", stage: "depth" as TutorStage, Icon: GearIcon },
-  { label: "Concrete example", text: "Give me a step-by-step concrete example.", stage: "example" as TutorStage, Icon: RulerIcon },
-  { label: "Knowledge check", text: "Give me a reflection question to test my understanding.", stage: "check" as TutorStage, Icon: HelpCircleIcon },
-  { label: "Quiz me", text: "Test my mastery with a challenge question.", stage: "quiz" as TutorStage, Icon: TargetIcon },
-  { label: "What next", text: "What should I learn next?", stage: "sources" as TutorStage, Icon: GlobeIcon },
-  { label: "Simplify", text: "Can you explain that more simply?", stage: "intro" as TutorStage, Icon: RefreshIcon },
-];
 
 export function TutorChatView({
   messages,
@@ -122,12 +105,6 @@ export function TutorChatView({
     }
   };
 
-  const handleChipClick = (chip: (typeof DEFAULT_CHIPS)[0]) => {
-    if (isStreaming) return;
-    if (chip.stage === "quiz") onQuiz();
-    else onSendMessage(stageAsk(chip.stage, language, chip.text), chip.stage, thinkDeeper);
-  };
-
   const dictation = useRecorder({
     seconds: MAX_SECONDS,
     otherwise: ", or type instead",
@@ -169,7 +146,7 @@ export function TutorChatView({
               ) : m.stage ? (
                 <StageCard
                   stage={m.stage}
-                  onNextStage={(next) => onStageSelect?.(next)}
+                  onNextStage={isStreaming || !m.content ? undefined : (next) => onStageSelect?.(next)}
                 >
                   <LessonText>{m.content}</LessonText>
                 </StageCard>
@@ -202,28 +179,6 @@ export function TutorChatView({
 
         <div ref={messagesEndRef} />
       </div>
-
-      {!isStreaming && messages.length > 0 && (
-        <div className={styles.chipsSection}>
-          <span className={styles.chipsLabel}>Suggested next steps:</span>
-          <div className={styles.chipsList}>
-            {DEFAULT_CHIPS.map((chip, idx) => {
-              const ChipIcon = chip.Icon;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  className={styles.chipBtn}
-                  onClick={() => handleChipClick(chip)}
-                >
-                  <ChipIcon size={14} />
-                  <span>{chip.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       <form className={styles.inputArea} onSubmit={handleSubmit}>
         {/* The stages belong to a lesson, so they wait until there is one. */}

@@ -86,11 +86,20 @@ export function VoiceClassroom({
         // Stopping in the middle isn't a problem to tell about.
         if (stops !== stopsRef.current) return;
         setSpeaking(false);
-        setErrorText((err as Error).message || "Could not play voice response");
+        // A browser may hold back sound it wasn't asked for. The button below still works.
+        setErrorText((err as Error).name === "NotAllowedError" ? "Tap Listen to Lesson to hear Professor Bee." : (err as Error).message || "Could not play voice response");
       }
     },
     [language, stopAudioPlayback],
   );
+
+  // Each new answer is read aloud as soon as it is complete. An answer that was already there when this opened is not.
+  const wasBusyRef = useRef(isBusy);
+  useEffect(() => {
+    const finished = wasBusyRef.current && !isBusy;
+    wasBusyRef.current = isBusy;
+    if (finished && latestAnswer) void speakText(latestAnswer);
+  }, [isBusy, latestAnswer, speakText]);
 
   const recorder = useRecorder({
     seconds: MAX_SECONDS,

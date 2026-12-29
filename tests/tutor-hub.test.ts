@@ -63,7 +63,7 @@ describe("a lesson with Professor Bee", () => {
   it("uses a step for one answer, so the reply to a check gets marked", async () => {
     await open();
     await type("Why is the sky blue?");
-    await press("Knowledge check");
+    await press("Knowledge Check");
     await type("Because blue scatters");
     expect(sent.map((s) => s.stage)).toEqual([undefined, "check", undefined]);
     expect(sent[2].sessionId).toBe("s1");
@@ -121,29 +121,43 @@ describe("a lesson with Professor Bee", () => {
   it("speaks for a Tamil reader in Tamil", async () => {
     await open({ initialLanguage: "ta" });
     await type("வானம் ஏன் நீலம்?");
-    await press("Give me an analogy");
-    await press("Quiz me");
+    await press("Real-world Analogy");
+    await press("Quiz & Challenge");
     expect(sent.slice(1).every((s) => /^[\u0B80-\u0BFF\s.?-]+$/.test(String(s.message)))).toBe(true);
     expect(sent[2]).toMatchObject({ stage: "quiz", quizCard: true });
   });
 
-  it("stops speaking when a new lesson starts or the page closes", async () => {
+  it("reads each answer aloud in the voice classroom, and stops when a new lesson starts or the page closes", async () => {
     const pause = vi.fn();
     vi.stubGlobal("Audio", class { play = async () => {}; pause = pause; });
     URL.createObjectURL = () => "blob:x";
+    const answer = fetch;
+    const said: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url !== "/api/tutor/voice") return answer(url, init);
+      said.push(JSON.parse(String(init!.body)).text);
+      return new Response("mp3");
+    }));
     await open();
     await way("voice");
     await type("Why do we dream?");
-    const answer = fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (url === "/api/tutor/voice" ? new Response("mp3") : answer(url, init))));
-    await press("Listen to Lesson");
+    await act(async () => {});
+    expect(said).toEqual(["An answer"]);
     expect(button("Pause Voice")).toBeTruthy();
     expect(pause).not.toHaveBeenCalled();
     await press("New lesson");
     expect(pause).toHaveBeenCalledOnce();
     await type("Why do we sleep?");
-    await press("Listen to Lesson");
+    await act(async () => {});
+    expect(said).toHaveLength(2);
     await act(async () => root.render(null));
     expect(pause).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read aloud outside the voice classroom", async () => {
+    await open();
+    await type("Why do we dream?");
+    await act(async () => {});
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => url === "/api/tutor/voice")).toBe(false);
   });
 });
