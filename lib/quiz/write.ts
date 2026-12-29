@@ -9,11 +9,11 @@ import { agrees, askWhich, goodQuestions, MIN_QUESTIONS, pickQuiz, type Checked,
 import { GAP, type Difficulty } from "./types";
 import { tamilStyle } from "@/lib/tamil";
 
-const answer = z.object({
-  questions: z.array(z.object({
-    type: z.enum(["choice", "truth", "blank"]), question: z.string(), options: z.array(z.string()), answer: z.string(), passage: z.number(), why: z.string(),
-  })),
+const written = z.object({
+  type: z.enum(["choice", "truth", "blank"]), question: z.string(), options: z.array(z.string()), answer: z.string(), passage: z.number(), why: z.string(),
 });
+const answer = z.object({ questions: z.array(written) });
+const answerWithProof = z.object({ questions: z.array(written.extend({ proof: z.string() })) });
 
 const HOW_HARD: Record<Difficulty, string> = {
   1: "Ask about the main events and ideas, in simple words. The answer is stated plainly in the passage.",
@@ -32,6 +32,10 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
   const { sources, text } = numberPassages(chapter.paragraphs.slice(from, to).map((p, i) => ({ chapter: 0, paragraph: from + i, text: p })));
   const passages = new Map(sources.map((s) => [s.label, { paragraph: s.paragraph, text: chapter.paragraphs[s.paragraph] }]));
 
+  // A quiz in another language than the book can't share words with it, so each question brings a quote instead, and no gap is filled with a word from the book.
+  const across = /\p{Script=Tamil}/u.test(sample) !== (language === "ta");
+  const shape = across ? answerWithProof : answer;
+
   let good: Good[] = [];
   await chatJson(
     {
@@ -44,12 +48,15 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
           content: [
             "You write a short quiz for a reader who has just finished one chapter of a book. Reply only with the JSON asked for.",
             language === "ta" ? `Write every question, option and reason in natural, everyday Tamil, in Tamil script.${tamilStyle}` : "Write in clear, simple English.",
-            "questions: exactly 8. Four of type choice, two of type blank and two of type truth. Spread them over the whole chapter.",
+            across
+              ? "questions: exactly 7. Five of type choice and two of type truth, none of type blank. Spread them over the whole chapter."
+              : "questions: exactly 8. Four of type choice, two of type blank and two of type truth. Spread them over the whole chapter.",
             "choice: a question with 4 short options, only one of them right. The options are alike in length and style.",
-            `blank: one sentence from the passage with one important word or name replaced by ${GAP}, and 4 options of the same kind. Copy the right word exactly from the passage.`,
+            ...(across ? [] : [`blank: one sentence from the passage with one important word or name replaced by ${GAP}, and 4 options of the same kind. Copy the right word exactly from the passage.`]),
             `truth: a statement that is clearly true or clearly false according to the passage. Leave options empty. answer is ${language === "ta" ? "சரி or தவறு" : "True or False"}. Make one true and one false.`,
             "answer: the right option, copied exactly.",
             "passage: the number of the passage that proves the answer.",
+            ...(across ? ["proof: 5 to 15 words in a row that prove the answer, copied letter by letter from that passage in the book's own language. Never translate them."] : []),
             "why: one or two kind sentences that explain the answer from the passage. Don't mention passage numbers.",
             HOW_HARD[difficulty],
             "Never ask about page numbers, chapter titles, the author or anything outside the passages. Never use options such as \"all of the above\". Never mention anything that happens later in the book.",
@@ -62,7 +69,7 @@ export async function writeQuiz(supabase: SupabaseClient, { book, chapter, langu
       ],
     },
     "chapter_quiz",
-    answer.refine((a) => pickQuiz(good = goodQuestions(a.questions, passages, language)) !== null, "Too few good questions"),
+    shape.refine((a) => pickQuiz(good = goodQuestions(a.questions, passages, language)) !== null, "Too few good questions"),
     60_000,
   );
   // Prism takes the quiz too, without seeing our answers. Questions it answers differently are left out, because a wrong mark costs a life.

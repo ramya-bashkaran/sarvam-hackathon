@@ -9,6 +9,8 @@ export interface RawQuestion {
   answer: string;
   passage: number;
   why: string;
+  /** Words copied from the passage. Asked for when the quiz and the book are in different languages. */
+  proof?: string;
 }
 export interface Checked {
   questions: Question[];
@@ -32,8 +34,16 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return out;
 }
 
-/** Whether the question is really about its passage: they share at least one telling word. */
+/** The shortest quote that proves anything, in letters. */
+const MIN_PROOF = 12;
+
+/**
+ * Whether the question is really about its passage: they share at least one telling word.
+ * A Tamil question about an English book shares none, so there the quoted proof has to be in the passage.
+ */
 function grounded(raw: RawQuestion, passage: string): boolean {
+  const proof = compact(raw.proof ?? "");
+  if (proof.length >= MIN_PROOF && compact(passage).includes(proof)) return true;
   const text = passage.normalize("NFC").toLowerCase();
   return keywords(`${raw.answer} ${raw.question} ${raw.why}`).some((word) => text.includes(word));
 }
