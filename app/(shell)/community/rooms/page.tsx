@@ -4,7 +4,7 @@ import { RoomsHub } from "@/components/community/RoomsHub";
 import type { ReadingRoomSummary } from "@/lib/community/rooms";
 
 export const metadata: Metadata = {
-  title: "Virtual Reading Rooms | Readora Community",
+  title: "Reading rooms",
   description: "Shared 25-minute quiet reading sprints with presence, timers, and weekly streaks.",
 };
 

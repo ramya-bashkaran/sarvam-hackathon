@@ -24,7 +24,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.6; }
 .button {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.4rem 1.15rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0.4rem 1.15rem;
   border: 2px solid var(--accent); border-radius: 12px; background: var(--accent); color: var(--on-accent);
   font-weight: 600; text-decoration: none;
 }

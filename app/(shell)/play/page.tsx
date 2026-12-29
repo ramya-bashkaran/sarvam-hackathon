@@ -29,7 +29,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
           <h1>Let&apos;s rescue your hearts! <Glyph name="heart" size={28} filled /></h1>
           <p>
             {heartsFull
-              ? "Your hearts are full, but you can still play to earn XP and practice!"
+              ? "Your hearts are full, but you can still play to practise and earn XP."
               : "Play a quick brain game, collect honey, and restore your lives with BookieBee."}
           </p>
         </div>

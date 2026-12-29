@@ -1,127 +1,35 @@
-"use client";
-
-import {
-  TUTOR_MODES,
-  TUTOR_MODE_INFO,
-  type TutorMode,
-} from "@/lib/tutor/types";
-import { ArrowRightIcon, CheckIcon, TutorModeIcon } from "./TutorIcons";
+import { TUTOR_MODE_INFO, type TutorLanguage, type TutorMode } from "@/lib/tutor/types";
 import styles from "./ModeSelector.module.css";
 
-export interface ModeSelectorProps {
-  selectedMode: TutorMode;
-  onSelectMode: (mode: TutorMode) => void;
-  onSelectSampleTopic?: (mode: TutorMode, topic: string) => void;
-  className?: string;
-}
-
-const SAMPLE_TOPICS: Record<TutorMode, string[]> = {
-  teach: [
-    "How does quantum superposition work?",
-    "Why is the sky blue?",
-    "Photosynthesis made simple",
-  ],
-  book: [
-    "Explain this chapter's main ideas",
-    "Character motivations & history",
-    "Deep-dive difficult vocabulary",
-  ],
-  research: [
-    "Timeline of Fusion Energy breakthroughs",
-    "Origin of the Tamil language scripts",
-    "CRISPR gene editing ethics & progress",
-  ],
-  voice: [
-    "Practice speaking about relativity",
-    "Ask questions in Tamil / தமிழ்",
-    "Socratic dialogue on philosophy",
-  ],
+const SAMPLES: Record<TutorMode, Record<TutorLanguage, string[]>> = {
+  teach: {
+    en: ["Why is the sky blue?", "How do plants make food?", "What is quantum superposition?"],
+    ta: ["வானம் ஏன் நீலமாக இருக்கிறது?", "செடிகள் எப்படி உணவு தயாரிக்கின்றன?", "மின்னல் எப்படி உருவாகிறது?"],
+  },
+  book: {
+    en: ["What are the main ideas in this chapter?", "Why do the people in it act as they do?", "Which words here are hard, and what do they mean?"],
+    ta: ["இந்த அத்தியாயத்தின் முக்கியக் கருத்துகள் என்ன?", "இதில் வருபவர்கள் ஏன் அப்படி நடந்துகொள்கிறார்கள்?", "இதில் உள்ள கடினமான சொற்களின் பொருள் என்ன?"],
+  },
+  research: {
+    en: ["Where did the Tamil script come from?", "How was the telescope invented?", "What do people disagree on about gene editing?"],
+    ta: ["தமிழ் எழுத்துகள் எப்படித் தோன்றின?", "தொலைநோக்கி எப்படிக் கண்டுபிடிக்கப்பட்டது?", "மரபணு திருத்தம் பற்றி என்ன கருத்து வேறுபாடுகள் உள்ளன?"],
+  },
+  voice: {
+    en: ["What is relativity?", "Why do we dream?", "How do bees make honey?"],
+    ta: ["நாம் ஏன் கனவு காண்கிறோம்?", "தேனீக்கள் எப்படித் தேன் தயாரிக்கின்றன?", "சார்பியல் கோட்பாடு என்றால் என்ன?"],
+  },
 };
 
-export function ModeSelector({
-  selectedMode,
-  onSelectMode,
-  onSelectSampleTopic,
-  className,
-}: ModeSelectorProps) {
+/** What the chosen way of learning does, and three questions to start with. The ways themselves are in the header. */
+export function ModeSelector({ mode, language, onAsk }: { mode: TutorMode; language: TutorLanguage; onAsk: (question: string) => void }) {
   return (
-    <section className={`${styles.container} ${className ?? ""}`.trim()} aria-label="Select Learning Mode">
-      <div className={styles.intro}>
-        <h2 className={styles.heading}>Choose Your Learning Journey</h2>
-        <p className={styles.lead}>
-          Professor Bee adapts pedagogy and tools to guide you through any concept, book chapter, or curiosity.
-        </p>
-      </div>
-
-      <ul className={styles.grid}>
-        {TUTOR_MODES.map((mode) => {
-          const info = TUTOR_MODE_INFO[mode];
-          const isSelected = mode === selectedMode;
-          const samples = SAMPLE_TOPICS[mode] ?? [];
-
-          return (
-            <li key={mode}>
-              <div
-                className={`${styles.modeCard} ${isSelected ? styles.selected : ""}`}
-                onClick={() => onSelectMode(mode)}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isSelected}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelectMode(mode);
-                  }
-                }}
-              >
-                <div>
-                  <div className={styles.cardHeader}>
-                    <div className={styles.iconWrapper} aria-hidden="true">
-                      <TutorModeIcon mode={mode} size={26} />
-                    </div>
-                    <h3 className={styles.cardTitle}>{info.title}</h3>
-                  </div>
-                  <p className={styles.cardDesc}>{info.description}</p>
-                </div>
-
-                <div className={styles.samplesArea}>
-                  <span className={styles.sampleLabel}>Example prompts:</span>
-                  <div className={styles.sampleChips}>
-                    {samples.map((topic, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        className={styles.sampleChip}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectMode(mode);
-                          onSelectSampleTopic?.(mode, topic);
-                        }}
-                        title={`Start lesson on: "${topic}"`}
-                      >
-                        {topic}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className={styles.selectIndicator}>
-                  {isSelected ? (
-                    <>
-                      <CheckIcon size={14} />
-                      <span>Active Mode</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Select Mode</span>
-                      <ArrowRightIcon size={14} />
-                    </>
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
+    <section className={styles.start} aria-labelledby="tutor-start">
+      <h2 id="tutor-start">{TUTOR_MODE_INFO[mode].title}</h2>
+      <p className="muted">{TUTOR_MODE_INFO[mode].description}</p>
+      <ul className={styles.samples} aria-label="Questions to start with">
+        {SAMPLES[mode][language].map((question) => (
+          <li key={question}><button type="button" lang={language} onClick={() => onAsk(question)}>{question}</button></li>
+        ))}
       </ul>
     </section>
   );

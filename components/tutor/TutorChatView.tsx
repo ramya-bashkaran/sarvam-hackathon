@@ -88,7 +88,7 @@ export function TutorChatView({
   useEffect(() => {
     // A quiz is taller than a line of chat, so its question goes to the middle of the screen.
     if (messages.at(-1)?.quiz) quizRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    else messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    else if (messages.length) messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, currentTool, isStreaming]);
 
   const handleSubmit = (e?: FormEvent) => {
@@ -158,11 +158,11 @@ export function TutorChatView({
                 >
                   <p>{m.content}</p>
                 </StageCard>
-              ) : (
+              ) : m.content && (
                 <div className={styles.bubble}>{m.content}</div>
               )}
 
-              {m.error && <div className={styles.errorBanner}>{m.error}</div>}
+              {m.error && <div className={styles.errorBanner}>{m.error.replace("BookieBee", "Professor Bee")}</div>}
               {m.note && <div className="notice small">{m.note}</div>}
             </div>
           );
@@ -286,7 +286,7 @@ export function TutorChatView({
 
         <div className={styles.inputControls}>
           <div className={styles.optionsGroup}>
-            <label className={styles.thinkToggle} title="Use deep Sarvam-105B reasoning">
+            <label className={styles.thinkToggle} title="Takes longer, and thinks harder">
               <input
                 type="checkbox"
                 checked={thinkDeeper}
@@ -294,11 +294,11 @@ export function TutorChatView({
               />
               <span className={styles.thinkLabel}>
                 <BrainIcon size={16} />
-                <span>Deep Think</span>
+                <span>Think longer</span>
               </span>
             </label>
           </div>
-          <span className="small muted">Press Enter to send, Shift+Enter for a new line. Professor Bee can make mistakes, so check important facts.</span>
+          <span className="small muted"><span className={styles.keys}>Press Enter to send, Shift+Enter for a new line. </span>Professor Bee can make mistakes, so check important facts.</span>
         </div>
       </form>
     </div>
