@@ -1362,6 +1362,8 @@ p.spread { max-width: none; }
   select option:hover, select option:focus-visible { background: var(--mark); }
   select option:checked { color: var(--accent); font-weight: 700; }
   select option::checkmark { color: var(--accent); }
+  /* The player sits at the bottom of the screen, so its lists open upward. */
+  .read-aloud select::picker(select), .picks-up select::picker(select) { position-area: block-start span-inline-end; margin: 0 0 0.3rem; }
 }
 
 .deeper { justify-self: start; align-self: start; margin-inline: 0; padding-inline: 0; }

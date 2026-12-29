@@ -23,7 +23,7 @@ export const ABOUT: Record<Language, About> = {
 /** Languages that no fluent speaker has checked yet. The pickers mark them "New". Take one out once it is checked. */
 export const UNCHECKED: readonly Language[] = ["hi", "te", "kn"];
 /** The languages our voice agent at Sarvam speaks on a live call. Keep in step with docs/voice-agent.md. */
-export const ON_CALLS: readonly Language[] = ["en", "ta"];
+export const ON_CALLS: readonly Language[] = LANGUAGES;
 
 export const isLanguage = (value: unknown): value is Language => LANGUAGES.includes(value as Language);
 /** A saved or posted value as a language. English when it isn't one. */
