@@ -270,8 +270,8 @@
 }
 
 .day[data-done] .dayMark {
-  background: light-dark(#a9e6c5, #1f4a33);
-  color: light-dark(#1f6a47, #8fe0b4);
+  background: light-dark(#ffe08a, #4a3711);
+  color: light-dark(#c77700, #f2b53c);
 }
 
 .day[data-today] {

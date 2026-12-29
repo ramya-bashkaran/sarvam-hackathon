@@ -20,6 +20,7 @@ const choose = (label: string, value: string) => act(async () => {
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 });
+const way = (mode: string) => choose("[aria-label=\"Way to learn\"]", mode);
 const type = async (words: string) => {
   const area = box.querySelector("textarea")!;
   await act(async () => {
@@ -54,6 +55,7 @@ afterEach(async () => {
 describe("a lesson with Professor Bee", () => {
   it("starts from an example question, in the way it belongs to", async () => {
     await open();
+    await way("research");
     await press("Origin of the Tamil language scripts");
     expect(sent).toMatchObject([{ mode: "research", message: "Origin of the Tamil language scripts" }]);
   });
@@ -70,7 +72,7 @@ describe("a lesson with Professor Bee", () => {
   it("starts a new lesson when the way, the book or the chapter changes", async () => {
     await open();
     await type("Why is the sky blue?");
-    await press("Teach from my book");
+    await way("book");
     expect(box.textContent).not.toContain("An answer");
     await type("Who is he?");
     expect(sent[1]).toMatchObject({ mode: "book", bookId: "b1", subject: "Who is he?" });
@@ -89,14 +91,14 @@ describe("a lesson with Professor Bee", () => {
   it("goes on with the lesson when the open way is tapped again", async () => {
     await open();
     await type("Why is the sky blue?");
-    await press("Teach me anything");
+    await way("teach");
     await type("And at sunset?");
     expect(sent[1].sessionId).toBe("s1");
   });
 
   it("opens an old lesson with its own book and chapter", async () => {
     await open({ initialSessions: [old] });
-    await press("Teach from my book");
+    await way("book");
     await choose("#tutor-chapter-select", "1");
     await press("Lessons");
     await press("Resume");
@@ -108,6 +110,7 @@ describe("a lesson with Professor Bee", () => {
 
   it("shows where to get a book instead of failing, and keeps what was typed", async () => {
     await open({ library: [] });
+    await way("book");
     await press("Explain this chapter's main ideas");
     expect(box.textContent).toContain("Add a book first");
     await type("Who is he?");
@@ -129,7 +132,7 @@ describe("a lesson with Professor Bee", () => {
     vi.stubGlobal("Audio", class { play = async () => {}; pause = pause; });
     URL.createObjectURL = () => "blob:x";
     await open();
-    await press("Voice classroom");
+    await way("voice");
     await type("Why do we dream?");
     const answer = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (url === "/api/tutor/voice" ? new Response("mp3") : answer(url, init))));

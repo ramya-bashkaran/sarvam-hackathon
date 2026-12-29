@@ -187,6 +187,37 @@
   padding: 0.55rem 0.85rem;
 }
 
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.picks select {
+  width: auto;
+  min-height: 36px;
+  padding-block: 0.2rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Phones: the way to learn takes a full row, then level and language share the next one. */
+@media (max-width: 40rem) {
+  .picks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .picks select {
+    width: 100%;
+  }
+
+  .picks select:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .inputControls {
   display: flex;
   align-items: center;

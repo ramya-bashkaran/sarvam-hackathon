@@ -89,11 +89,6 @@ export function TutorHub({
     return true;
   };
 
-  const handleSelectSample = (selectedMode: TutorMode, topic: string) => {
-    setMode(selectedMode);
-    ask(topic, undefined, false, selectedMode);
-  };
-
   const handleLoadSession = async (targetSessionId: string) => {
     try {
       const res = await fetch(`/api/tutor/session?sessionId=${targetSessionId}`);
@@ -298,12 +293,6 @@ export function TutorHub({
   return (
     <div className={styles.hub}>
       <TutorHeader
-        currentMode={mode}
-        onModeChange={changeMode}
-        level={level}
-        onLevelChange={setLevel}
-        language={language}
-        onLanguageChange={setLanguage}
         onNewLesson={startNewLesson}
         sessions={sessions}
         onLoadSession={handleLoadSession}
@@ -347,8 +336,7 @@ export function TutorHub({
       {messages.length === 0 && (
         <ModeSelector
           selectedMode={mode}
-          onSelectMode={setMode}
-          onSelectSampleTopic={handleSelectSample}
+          onSelectSampleTopic={(topic) => void ask(topic)}
         />
       )}
 
@@ -374,7 +362,12 @@ export function TutorHub({
             if (st === "quiz") return quizMe();
             ask(stageAsk(st, language), st);
           }}
+          mode={mode}
+          onModeChange={changeMode}
+          level={level}
+          onLevelChange={setLevel}
           language={language}
+          onLanguageChange={setLanguage}
         />
       </div>
     </div>

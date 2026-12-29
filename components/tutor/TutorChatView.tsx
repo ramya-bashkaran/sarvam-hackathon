@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
+  TUTOR_MODES,
+  TUTOR_MODE_INFO,
   TUTOR_STAGES,
   TUTOR_STAGE_INFO,
   type TutorLanguage,
+  type TutorLevel,
+  type TutorMode,
   type TutorQuizEvaluation,
   type TutorQuizQuestion,
   type TutorStage,
@@ -53,7 +57,12 @@ export interface TutorChatViewProps {
   onQuiz: () => void;
   onStopStreaming?: () => void;
   onStageSelect?: (stage: TutorStage) => void;
+  mode: TutorMode;
+  onModeChange: (mode: TutorMode) => void;
+  level: TutorLevel;
+  onLevelChange: (level: TutorLevel) => void;
   language: TutorLanguage;
+  onLanguageChange: (language: TutorLanguage) => void;
   className?: string;
 }
 
@@ -75,7 +84,12 @@ export function TutorChatView({
   onQuiz,
   onStopStreaming,
   onStageSelect,
+  mode,
+  onModeChange,
+  level,
+  onLevelChange,
   language,
+  onLanguageChange,
   className,
 }: TutorChatViewProps) {
   const [inputText, setInputText] = useState("");
@@ -282,6 +296,21 @@ export function TutorChatView({
         <p className="small muted" role="status">
           {recordingDictation ? `Listening. ${dictation.left} seconds left.` : dictation.state === "working" ? "Writing down what you said…" : ""}
         </p>
+
+        <div className={`${styles.picks} picks-up`}>
+          <select aria-label="Way to learn" value={mode} onChange={(e) => onModeChange(e.target.value as TutorMode)}>
+            {TUTOR_MODES.map((m) => <option key={m} value={m}>{TUTOR_MODE_INFO[m].title}</option>)}
+          </select>
+          <select aria-label="Your level" value={level} onChange={(e) => onLevelChange(e.target.value as TutorLevel)}>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+          <select aria-label="Language" value={language} onChange={(e) => onLanguageChange(e.target.value as TutorLanguage)}>
+            <option value="en">English</option>
+            <option value="ta">தமிழ்</option>
+          </select>
+        </div>
 
         <div className={styles.inputControls}>
           <div className={styles.optionsGroup}>
